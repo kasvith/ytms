@@ -1,5 +1,5 @@
-// Everything the pages and /llms.txt say about ytms. Keep it true to PLAN.md: nothing has shipped yet, so
-// features carry the milestone they're planned for.
+// Everything the pages and /llms.txt say about ytms. Keep it true to PLAN.md: nothing has shipped yet. The
+// milestones are for /llms.txt only: the landing page doesn't mention them.
 
 // Latest release, parsed from the git-cliff CHANGELOG.md on GitHub at build time. Until the first release
 // the file doesn't exist (404), and a failed fetch just hides the version and "What's new" rather than

@@ -1,7 +1,8 @@
 ## This project
 
-The landing page for ytms (see `README.md`). Keep the copy honest: ytms is unreleased, so features say which
-milestone they're planned for (`src/data/site.ts`). Never use YouTube or YouTube Music logos, wordmarks or brand
+The landing page for ytms (see `README.md`). Keep the copy honest: ytms is unreleased, so the page says nothing has
+shipped yet. Don't mention milestones on the landing page (M0–M6, "planned for M1", a roadmap): they stay in
+`/llms.txt` only (`src/data/site.ts`). Never use YouTube or YouTube Music logos, wordmarks or brand
 colours, and keep the footer's trademark line. The app mockups are HTML replicas of the design prototype.
 
 ## Development

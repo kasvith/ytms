@@ -14,8 +14,8 @@ pnpm deploy       # build + wrangler deploy (needs `pnpm exec wrangler login` on
 - The latest version and "What's new" come from `CHANGELOG.md` on GitHub at build time, so redeploy after a
   release. Until the first release that file is a 404: the build still passes, "What's new" is hidden, and
   the install card says the first release is coming and links to the repo.
-- The copy lives in `src/data/site.ts`. Nothing has shipped yet, so every feature names the `PLAN.md`
-  milestone it's planned for; keep it that way until it's true.
+- The copy lives in `src/data/site.ts`. Nothing has shipped yet, and the page says so, but it doesn't
+  mention milestones; they're listed in `/llms.txt` only.
 - The window, Up Next, Now Playing and menu bar mockups are HTML replicas of the design prototype
   (`Main.dc.html` and `glass.css` in the design canvas linked from `PLAN.md`), with its accent red and
   real album covers (`public/art/`, for illustration). 1em is 10 design px at each replica's root, so each scales as one picture.

@@ -8,7 +8,7 @@ import MenuBar from '../components/MenuBar.astro';
 import InstallCard from '../components/InstallCard.astro';
 import MiniPlayer from '../components/MiniPlayer.astro';
 import Icon from '../components/Icon.astro';
-import { site, release, features, integrations, highlights, milestones, faqs, nowPlaying } from '../data/site';
+import { site, release, features, integrations, highlights, faqs, nowPlaying } from '../data/site';
 
 const id = (name: string) => `${site.url}/#${name}`;
 const ogImage = { '@type': 'ImageObject', url: `${site.url}/og.png`, width: 1200, height: 630 };
@@ -64,11 +64,8 @@ const jsonLd = {
   ],
 };
 
-const status = (m: string) => (milestones.find((x) => x.id === m)?.now ? 'Being built' : 'Planned');
 const h2 = 'text-[clamp(2rem,4.6vw,3.4rem)] font-bold leading-[1.05] tracking-[-0.03em] text-balance';
 const h3 = 'text-[clamp(1.5rem,2.6vw,2rem)] font-bold leading-tight tracking-[-0.02em] text-balance';
-const badge = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1';
-const planned = `${badge} text-muted ring-line`;
 const panel = 'relative overflow-hidden rounded-2xl bg-surface p-5 ring-1 ring-line sm:rounded-3xl sm:p-8';
 const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 font-semibold transition';
 ---
@@ -117,7 +114,7 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
     <p class="captions mt-4 min-h-12 max-w-xl px-3 text-center text-pretty font-medium">
       <span data-for="toolbar">The player sits in the toolbar, like Apple’s Music, and Home slides under the glass.</span>
       <span data-for="bar">Or it floats over the page as a glass bar.</span>
-      <span data-for="sidebar">Or it docks in the sidebar as a card. You pick in Settings, planned for M5.</span>
+      <span data-for="sidebar">Or it docks in the sidebar as a card. You pick one in Settings.</span>
     </p>
     <p class="mt-2 px-3 text-center text-sm text-muted">An HTML mock-up of the design, not a screenshot: ytms is still being built. Album art is shown for illustration.</p>
     </div>
@@ -128,14 +125,13 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
   <section id="features" class="scroll-mt-20 border-t border-line">
     <div class="mx-auto max-w-6xl px-5 py-16 sm:py-24">
       <h2 class:list={[h2, 'max-w-3xl']}>Everything a music app on the Mac should be</h2>
-      <p class="mt-5 max-w-2xl text-lg leading-relaxed text-muted text-pretty">Nothing below has shipped yet. Each feature carries the milestone it’s planned for, from the <a href="#roadmap" class="text-fg underline underline-offset-4">roadmap</a>.</p>
+      <p class="mt-5 max-w-2xl text-lg leading-relaxed text-muted text-pretty">Nothing below has shipped yet: it’s what ytms is being built to do.</p>
 
       <div class="mt-12 flex flex-col gap-16 sm:mt-16 sm:gap-24">
         {features.map((f, i) => (
           <article id={f.id} class="grid scroll-mt-20 items-center gap-8 lg:grid-cols-2 lg:gap-16">
             <div class:list={['max-w-lg', { 'lg:order-2': i % 2 }]}>
-              <p class={planned}>{status(f.milestone)} · {f.milestone}</p>
-              <h3 class:list={[h3, 'mt-4']}>{f.title}</h3>
+              <h3 class={h3}>{f.title}</h3>
               <p class="mt-4 leading-relaxed text-muted text-pretty sm:text-lg">{f.body}</p>
               {f.points && (
                 <ul class="mt-5 space-y-2">
@@ -171,35 +167,9 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
             <span class="grid size-10 place-items-center rounded-xl bg-tint/12 text-tint"><Icon name={h.icon as 'glass'} class="ic size-5" /></span>
             <h3 class="mt-4 text-lg font-semibold tracking-tight">{h.title}</h3>
             <p class="mt-2 flex-1 leading-relaxed text-muted">{h.body}</p>
-            {h.milestone && <p class:list={[planned, 'mt-4 self-start']}>{status(h.milestone)} · {h.milestone}</p>}
           </li>
         ))}
       </ul>
-    </div>
-  </section>
-
-  <section id="roadmap" class="mx-auto max-w-6xl scroll-mt-20 px-5 py-16 sm:py-24">
-    <div class="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
-      <div class="lg:sticky lg:top-24 lg:self-start">
-        <h2 class={h2}>{release ? 'Roadmap' : 'In development'}</h2>
-        <p class="mt-5 max-w-md text-lg leading-relaxed text-muted text-pretty">
-          Each milestone ends with an app you can use, not a half-built layer. The full plan, decisions included, is <a href={site.plan} class="text-fg underline underline-offset-4">PLAN.md on GitHub</a>.
-        </p>
-      </div>
-      <ol class="divide-y divide-line border-y border-line">
-        {milestones.map((m) => (
-          <li class="grid grid-cols-[3rem_1fr] gap-x-4 py-4 sm:py-5">
-            <span class:list={['pt-0.5 font-mono text-sm font-semibold', m.now ? 'text-wip' : 'text-muted']}>{m.id}</span>
-            <div>
-              <p class="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
-                {m.name}
-                {m.now && <span class={`${badge} bg-[var(--wip-dot)]/14 text-wip ring-[var(--wip-dot)]/30`}>Being built now</span>}
-              </p>
-              <p class="mt-1 leading-relaxed text-muted">{m.body}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
     </div>
   </section>
 
