@@ -178,13 +178,17 @@ final class DevHarness {
             "filter": ["type": "string", "enum": SearchFilter.allCases.map(\.rawValue)],
         ], required: ["query"]),
         tool("home", "Home's shelves as the app gets them: each item's kind, title and cover (host, size).", [:]),
-        tool("play", "Replace the queue and play: a videoID, or the first song a search finds.", [
-            "videoID": ["type": "string"], "query": ["type": "string"],
+        tool("play", "Replace the queue and play: a videoID, or the first song a search finds (all: every song it finds).", [
+            "videoID": ["type": "string"], "query": ["type": "string"], "all": ["type": "boolean"],
         ]),
-        tool("control", "Transport: toggle, next, previous, or seek (with seconds).", [
-            "action": ["type": "string", "enum": ["toggle", "next", "previous", "seek"]],
-            "seconds": ["type": "number"],
+        tool("control", "Transport: toggle, next, previous, seek (with seconds), or volume (with level, 0–1).", [
+            "action": ["type": "string", "enum": ["toggle", "next", "previous", "seek", "volume"]],
+            "seconds": ["type": "number"], "level": ["type": "number"],
         ], required: ["action"]),
+        tool("ui", "Show a page, open or close Up Next and Now Playing, as clicking them would.", [
+            "page": ["type": "string", "enum": ["home", "explore", "liked", "search"]],
+            "upNext": ["type": "boolean"], "nowPlaying": ["type": "boolean"],
+        ]),
     ]
 
     private static func tool(_ name: String, _ description: String, _ properties: [String: Any],
@@ -212,24 +216,27 @@ final class DevHarness {
                 }] as [String: Any]
             }
         case "play":
-            var item: QueueItem
+            var items: [QueueItem]
             if let videoID = arguments["videoID"] as? String {
-                item = QueueItem(videoID: videoID, title: videoID, artist: "")
+                items = [QueueItem(videoID: videoID, title: videoID, artist: "")]
             } else {
                 let found = try await ytm.search(arguments["query"] as? String ?? "", filter: .songs)
-                guard let track = found.sections.flatMap(\.items).compactMap(\.track).first else {
-                    throw DevError("no song found")
-                }
-                item = QueueItem(track)
+                let tracks = found.sections.flatMap(\.items).compactMap(\.track)
+                guard let first = tracks.first else { throw DevError("no song found") }
+                items = (arguments["all"] as? Bool == true ? tracks : [first]).map(QueueItem.init)
             }
-            player.play([item])
-            return "playing \(item.title)"
+            player.play(items, from: arguments["query"] as? String)
+            return "playing \(items[0].title), \(items.count) queued"
+        case "ui":
+            NotificationCenter.default.post(name: .devUI, object: nil, userInfo: arguments)
+            return "ok"
         case "control":
             switch arguments["action"] as? String {
             case "toggle": player.togglePlay()
             case "next": player.next()
             case "previous": player.previous()
             case "seek": player.seek(to: arguments["seconds"] as? Double ?? 0)
+            case "volume": player.volume = Float(arguments["level"] as? Double ?? 1)
             default: throw DevError("unknown action")
             }
             return state()["player"] ?? [:]
@@ -289,5 +296,10 @@ final class DevHarness {
         let description: String
         init(_ description: String) { self.description = description }
     }
+}
+
+extension Notification.Name {
+    /// The harness's `ui` tool: the main window shows what its userInfo asks for.
+    static let devUI = Notification.Name("ytms.dev.ui")
 }
 #endif
