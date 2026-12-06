@@ -1,0 +1,78 @@
+---
+// A corner of the Mac desktop: ytms's menu bar extra open under its status item, and the mini player
+// floating at the bottom. 1em = 10 design px at 720 wide.
+import Icon from './Icon.astro';
+import { art } from '../data/site';
+---
+
+<div class="scene w-full">
+  <div class="mac desk" role="img" aria-label="ytms in the menu bar: its menu shows the song playing, transport controls, Up Next, a Crossfade switch and a sleep timer. A mini player floats at the bottom of the desktop.">
+    <div class="menubar t12">
+      <b>Finder</b><span>File</span><span>Edit</span><span>View</span><span>Go</span><span>Window</span>
+      <span class="grow"></span>
+      <span class="status"><Icon name="note" /></span><span>Sat 6 Dec</span><span>9:41</span>
+    </div>
+
+    <div class="extra g">
+      <div class="row">
+        <span class="art" style={`background:${art[0]}`}></span>
+        <span class="lines"><span class="t13 w6 ell">Paper Lanterns</span><span class="t12 dim ell">Mira Sol — Lowlight Hours</span></span>
+      </div>
+      <div class="progress t105 dim"><span>1:24</span><span class="track"><i></i></span><span>-2:17</span></div>
+      <div class="row around">
+        <Icon name="shuffle" /><Icon name="prev" /><span class="play tint"><Icon name="pause" /></span><Icon name="next" /><Icon name="airplay" />
+      </div>
+      <hr />
+      <div class="t11 w6 dim label">Up Next</div>
+      <div class="row small"><span class="art-xs" style={`background:${art[0]}`}></span><span class="t12 ell grow">Neon on Wet Streets</span><span class="t11 green">gapless</span></div>
+      <div class="row small"><span class="art-xs" style={`background:${art[2]}`}></span><span class="t12 ell grow">Halflight</span><span class="t11 accent">⤫ 6 s</span></div>
+      <hr />
+      <div class="row small"><Icon name="crossfade" class="ic accent" /><span class="t13 grow">Crossfade</span><span class="sw"><i></i></span></div>
+      <div class="row small"><Icon name="moon" class="ic dim" /><span class="t13 grow">Sleep timer</span><span class="t12 dim">Off</span></div>
+    </div>
+
+    <div class="mini g">
+      <span class="art-md" style={`background:${art[0]}`}></span>
+      <span class="lines"><span class="t13 w6 ell">Paper Lanterns</span><span class="t12 dim ell">Mira Sol</span></span>
+      <Icon name="prev" /><span class="play tint"><Icon name="pause" /></span><Icon name="next" />
+    </div>
+  </div>
+</div>
+
+<style>
+  .desk {
+    position: relative; aspect-ratio: 720 / 500; overflow: hidden; font-size: calc(100cqw / 72); border-radius: 1.4em;
+    background:
+      radial-gradient(60% 80% at 15% 15%, light-dark(#a9c8ff, #2b3f8f) 0%, transparent 60%),
+      radial-gradient(55% 70% at 90% 25%, light-dark(#e4c2ff, #5b2a86) 0%, transparent 60%),
+      radial-gradient(70% 70% at 55% 110%, light-dark(#ffc9a6, #8a3a3a) 0%, transparent 60%),
+      light-dark(#c9d6f0, #1b2140);
+    box-shadow: 0 0 0 1px var(--w-line);
+  }
+  .menubar { display: flex; align-items: center; gap: 1.5em; height: 2.6em; padding: 0 1.4em; background: light-dark(rgb(255 255 255 / 0.35), rgb(0 0 0 / 0.25)); -webkit-backdrop-filter: blur(2em); backdrop-filter: blur(2em); }
+  .menubar span, .menubar b { font-size: 1em; }
+  .grow { flex: 1; min-width: 0; }
+  .status { display: grid; place-items: center; width: 2.6em; height: 2.1em; border-radius: 0.5em; background: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.18)); }
+  .status .ic { width: 1.5em; height: 1.5em; }
+
+  .extra { position: absolute; top: 3.2em; right: 10em; width: 28em; display: flex; flex-direction: column; gap: 0.7em; padding: 1.2em; border-radius: 1.6em; }
+  .row { display: flex; align-items: center; gap: 1em; min-width: 0; }
+  .row.around { justify-content: space-around; padding: 0.2em 0; }
+  .row.small { gap: 0.8em; min-height: 2.4em; }
+  .lines { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .art { flex: none; width: 5.2em; height: 5.2em; border-radius: 0.8em; box-shadow: 0 0.6em 1.4em var(--sh); }
+  .art-xs { flex: none; width: 2.4em; height: 2.4em; border-radius: 0.4em; }
+  .art-md { flex: none; width: 4.4em; height: 4.4em; border-radius: 0.7em; }
+  .progress { display: flex; align-items: center; gap: 0.6em; font-variant-numeric: tabular-nums; }
+  .track { flex: 1; height: 0.3em; border-radius: 0.2em; background: var(--w-line); }
+  .track i { display: block; width: 38%; height: 100%; border-radius: inherit; background: var(--w-fg); }
+  .play { display: grid; place-items: center; width: 3.6em; height: 3.6em; border-radius: 50%; }
+  hr { margin: 0.2em 0; border: 0; border-top: 1px solid var(--w-line); }
+  .label { padding: 0 0.1em; }
+  .green { color: var(--green); font-weight: 500; }
+  .accent { color: var(--ac); font-weight: 500; }
+  .sw { position: relative; flex: none; width: 3.2em; height: 1.9em; border-radius: 1em; background: var(--ac); }
+  .sw i { position: absolute; top: 0.2em; right: 0.2em; width: 1.5em; height: 1.5em; border-radius: 50%; background: #fff; box-shadow: 0 0.1em 0.3em rgb(0 0 0 / 0.3); }
+
+  .mini { position: absolute; left: 3.4em; bottom: 3.4em; width: 30em; display: flex; align-items: center; gap: 1.2em; padding: 0.8em 1.6em 0.8em 0.8em; border-radius: 1.8em; }
+</style>

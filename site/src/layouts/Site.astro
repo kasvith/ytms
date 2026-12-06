@@ -1,0 +1,87 @@
+---
+// Base plus the site header and footer, shared by every indexable page.
+import Base from './Base.astro';
+import Icon from '../components/Icon.astro';
+import { site, release } from '../data/site';
+
+interface Props {
+  title?: string;
+  description?: string;
+  jsonLd?: object;
+}
+const { title, description, jsonLd } = Astro.props;
+const link = 'rounded-md hover:text-fg';
+---
+
+<Base title={title} description={description} jsonLd={jsonLd}>
+  <a href="#main" class="sr-only z-50 rounded-lg bg-accent-fill px-3 py-2 text-on-accent focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
+
+  <header class="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur-xl backdrop-saturate-150">
+    <div class="mx-auto flex h-14 max-w-6xl items-center gap-8 px-5">
+      <a href="/" class="flex items-center gap-2 rounded-md text-[17px] font-semibold tracking-tight">
+        <img src="/favicon.svg" alt="" width="28" height="28" class="size-7" />
+        ytms
+      </a>
+      <nav aria-label="Primary" class="hidden items-center gap-6 text-sm text-muted md:flex">
+        <a href="/#features" class={link}>Features</a>
+        <a href="/#crossfade" class={link}>Crossfade</a>
+        <a href="/#roadmap" class={link}>Roadmap</a>
+        <a href="/#faq" class={link}>FAQ</a>
+      </nav>
+      <div class="ml-auto flex items-center gap-4">
+        <a href={site.repo} class:list={[link, 'flex items-center gap-1.5 text-sm text-muted']} aria-label="ytms on GitHub"><Icon name="github" class="size-5" /><span class="max-sm:hidden">GitHub</span></a>
+        <a href="/#install" class="inline-flex min-h-8 items-center rounded-full bg-accent-fill px-4 text-sm font-semibold text-on-accent transition hover:brightness-110">{release ? 'Install' : 'Coming soon'}</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <slot />
+  </main>
+
+  <footer class="border-t border-line">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-3 px-5 py-8 text-sm text-muted">
+      <p>ytms is made by <a href={site.author.url} class="rounded-sm text-fg underline underline-offset-4">{site.author.name}</a> and released under the MIT license.</p>
+      <nav aria-label="Footer" class="flex flex-wrap gap-6 sm:ml-auto">
+        <a href={site.repo} class={link}>GitHub</a>
+        <a href={site.plan} class={link}>Plan</a>
+        <a href={site.releases} class={link}>Releases</a>
+        <a href="/llms.txt" class={link}>llms.txt</a>
+      </nav>
+      <p class="w-full">{site.legal}</p>
+    </div>
+  </footer>
+</Base>
+
+<script>
+  // Shared by every page: segmented controls (`data-set="key=value"` sets `data-key` on `data-target`),
+  // switches (`data-switch="key"` flips `data-key` between on and off on `data-target`) and Copy buttons
+  // (`data-copy`).
+  document.addEventListener('click', (event) => {
+    const target = event.target as Element;
+
+    const setter = target.closest<HTMLElement>('[data-set]');
+    if (setter) {
+      const [key, value] = setter.dataset.set!.split('=');
+      document.getElementById(setter.dataset.target!)!.dataset[key] = value;
+      setter.parentElement!.querySelectorAll('[data-set]').forEach((b) => b.setAttribute('aria-pressed', String(b === setter)));
+      return;
+    }
+
+    const toggle = target.closest<HTMLElement>('[data-switch]');
+    if (toggle) {
+      const on = toggle.getAttribute('aria-checked') !== 'true';
+      toggle.setAttribute('aria-checked', String(on));
+      document.getElementById(toggle.dataset.target!)!.dataset[toggle.dataset.switch!] = on ? 'on' : 'off';
+      return;
+    }
+
+    const copy = target.closest<HTMLButtonElement>('[data-copy]');
+    if (copy) {
+      navigator.clipboard.writeText(copy.dataset.copy!).then(() => {
+        copy.textContent = 'Copied';
+        setTimeout(() => (copy.textContent = 'Copy'), 1500);
+      });
+    }
+  });
+</script>

@@ -1,0 +1,67 @@
+---
+// Fixed vs Smart, drawn: the end of one song and the start of the next on a 30-second timeline. Song A's
+// music stops at 56% and its file at 80%, and the fade is 6 s (20%). Fixed fades over the file's last 6 s
+// (60–80%: all silence); Smart over the music's last 6 s (36–56%), the way PLAN.md's crossfade spec
+// describes. The Fixed/Smart control is the app's own Settings › Playback › Start the fade.
+const wave = (i: number, k: number) => 28 + Math.round(62 * Math.abs(Math.sin(i * k) * Math.cos(i * 0.37)));
+// 64 bars over the first 80%: music (with the song's own short fade-out) to bar 45 = 56%, then silence.
+const a = Array.from({ length: 64 }, (_, i) => (i < 45 ? Math.max(6, Math.round(wave(i, 1.7) * Math.min(1, (45 - i) / 6))) : 3));
+const b = Array.from({ length: 52 }, (_, i) => Math.round(wave(i + 7, 1.3) * Math.min(1, (i + 2) / 4)));
+---
+
+<div id="xf-demo" data-mode="smart" class="xf w-full">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <span id="xf-label" class="text-sm font-semibold">Start the fade</span>
+    <div role="group" aria-labelledby="xf-label" class="seg">
+      <button type="button" data-set="mode=fixed" data-target="xf-demo" aria-pressed="false">Fixed</button>
+      <button type="button" data-set="mode=smart" data-target="xf-demo" aria-pressed="true">Smart</button>
+    </div>
+  </div>
+
+  <div class="chart" aria-hidden="true">
+    <div class="lane a">
+      <span class="silence"><span>Silence</span></span>
+      <div class="bars">{a.map((h) => <i style={`height:${h}%`} />)}</div>
+      <span class="name">Paper Lanterns</span>
+    </div>
+    <div class="lane b">
+      <div class="bars">{b.map((h) => <i style={`height:${h}%`} />)}</div>
+      <span class="name">Halflight</span>
+    </div>
+    <div class="band"><span>6 s fade</span></div>
+    <span class="mark" style="left:56%"><span>Music ends</span></span>
+    <span class="mark" style="left:80%"><span>File ends</span></span>
+  </div>
+
+  <p class="min-h-[4.5rem] text-pretty text-muted" aria-live="polite">
+    <span class="only-fixed"><strong class="text-fg">Fixed</strong> fades over the file’s last 6 seconds. This one ends in silence, so you hear the music stop, then nothing, then the next song fading in.</span>
+    <span class="only-smart"><strong class="text-fg">Smart</strong> finds where the music really ends and fades over its last 6 seconds, then trims the next song’s silence too, so one flows into the other.</span>
+  </p>
+</div>
+
+<style>
+  @property --start { syntax: "<percentage>"; inherits: true; initial-value: 36%; }
+  .xf { --start: 36%; transition: --start 0.7s cubic-bezier(0.3, 1.15, 0.4, 1); }
+  .xf[data-mode="fixed"] { --start: 60%; }
+  .xf[data-mode="fixed"] .only-smart, .xf[data-mode="smart"] .only-fixed { display: none; }
+
+  .chart { position: relative; height: 13.5rem; margin: 1.5rem 0 1rem; overflow: hidden; }
+  .lane { position: absolute; left: 0; right: 0; height: 4.5rem; }
+  .lane.a { top: 1.5rem; }
+  .lane.b { top: 6.75rem; }
+  .name { position: absolute; left: 0; top: -1.35rem; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+  .b .name { left: var(--start); }
+  .bars { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; gap: 2px; }
+  .bars i { flex: 1; min-height: 2px; border-radius: 2px; }
+  /* A fades out across the band (it's 80% of the chart wide, hence the / 0.8); B fades in from its start. */
+  .a .bars { left: 0; width: 80%; -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--start) / 0.8), transparent calc((var(--start) + 20%) / 0.8)); mask-image: linear-gradient(90deg, #000 calc(var(--start) / 0.8), transparent calc((var(--start) + 20%) / 0.8)); }
+  .a .bars i { background: color-mix(in srgb, var(--fg) 55%, transparent); }
+  .b .bars { left: var(--start); width: 64%; -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.15), #000 31.25%); mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.15), #000 31.25%); }
+  .b .bars i { background: var(--brand); }
+  .silence { position: absolute; left: 56%; width: 24%; top: 0; bottom: 0; display: grid; place-items: center; border-radius: 6px; background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--fg) 7%, transparent) 5px 10px); }
+  .silence span { font-size: 0.7rem; font-weight: 600; color: var(--muted); }
+  .band { position: absolute; top: 0; bottom: 1.5rem; left: var(--start); width: 20%; border-inline: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--brand) 9%, transparent); }
+  .band span { position: absolute; top: 0.15rem; left: 50%; translate: -50% 0; white-space: nowrap; font-size: 0.75rem; font-weight: 700; color: var(--accent); }
+  .mark { position: absolute; top: 1.5rem; bottom: 0; border-left: 1px solid color-mix(in srgb, var(--fg) 30%, transparent); }
+  .mark span { position: absolute; bottom: 0; right: 0.35rem; white-space: nowrap; font-size: 0.72rem; font-weight: 500; color: var(--muted); }
+</style>

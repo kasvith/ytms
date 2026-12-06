@@ -1,0 +1,235 @@
+---
+import Site from '../layouts/Site.astro';
+import AppWindow from '../components/AppWindow.astro';
+import Crossfade from '../components/Crossfade.astro';
+import UpNext from '../components/UpNext.astro';
+import NowPlaying from '../components/NowPlaying.astro';
+import MenuBar from '../components/MenuBar.astro';
+import InstallCard from '../components/InstallCard.astro';
+import Icon from '../components/Icon.astro';
+import { site, release, features, integrations, highlights, milestones, faqs } from '../data/site';
+
+const id = (name: string) => `${site.url}/#${name}`;
+const ogImage = { '@type': 'ImageObject', url: `${site.url}/og.png`, width: 1200, height: 630 };
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'Person', '@id': id('author'), name: site.author.name, url: site.author.url },
+    { '@type': 'WebSite', '@id': id('website'), url: `${site.url}/`, name: site.name, description: site.description, inLanguage: 'en', publisher: { '@id': id('author') } },
+    {
+      '@type': 'WebPage',
+      '@id': id('webpage'),
+      url: `${site.url}/`,
+      name: site.title,
+      description: site.description,
+      inLanguage: 'en',
+      isPartOf: { '@id': id('website') },
+      about: { '@id': id('app') },
+      primaryImageOfPage: ogImage,
+      dateModified: release?.date,
+    },
+    {
+      '@type': 'SoftwareApplication',
+      '@id': id('app'),
+      name: site.name,
+      alternateName: ['ytms for Mac', 'ytms YouTube Music client'],
+      url: `${site.url}/`,
+      description: site.summary,
+      applicationCategory: 'MultimediaApplication',
+      applicationSubCategory: 'Music player',
+      operatingSystem: 'macOS',
+      softwareRequirements: 'macOS 26 or later, Apple silicon',
+      softwareVersion: release?.version,
+      dateModified: release?.date,
+      downloadUrl: release ? site.releases : undefined,
+      releaseNotes: release ? site.changelog : undefined,
+      license: 'https://opensource.org/licenses/MIT',
+      isAccessibleForFree: true,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      image: `${site.url}/icon.png`,
+      screenshot: ogImage,
+      featureList: [...features.map((f) => f.title), ...highlights.map((h) => h.title)],
+      keywords: site.keywords.join(', '),
+      author: { '@id': id('author') },
+      publisher: { '@id': id('author') },
+      sameAs: [site.repo],
+    },
+    {
+      '@type': 'FAQPage',
+      '@id': id('faq'),
+      isPartOf: { '@id': id('webpage') },
+      mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+    },
+  ],
+};
+
+const status = (m: string) => (milestones.find((x) => x.id === m)?.now ? 'Being built' : 'Planned');
+const h2 = 'text-[clamp(2rem,4.6vw,3.4rem)] font-bold leading-[1.05] tracking-[-0.03em] text-balance';
+const h3 = 'text-[clamp(1.5rem,2.6vw,2rem)] font-bold leading-tight tracking-[-0.02em] text-balance';
+const badge = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1';
+const planned = `${badge} text-muted ring-line`;
+const panel = 'relative overflow-hidden rounded-2xl bg-surface p-5 ring-1 ring-line sm:rounded-3xl sm:p-8';
+const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 font-semibold transition';
+---
+
+<Site jsonLd={jsonLd}>
+  <section class="mx-auto flex max-w-6xl flex-col items-center px-5 pb-12 pt-10 text-center sm:pb-14 sm:pt-14">
+    <p class="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1 text-sm font-medium text-muted ring-1 ring-line">
+      <span class="size-2 rounded-full bg-accent"></span>In early development · not released yet
+    </p>
+    <h1 class="mt-6 max-w-4xl text-[clamp(2.6rem,7vw,5.4rem)] font-bold leading-[0.98] tracking-[-0.04em] text-balance">A real Mac app for YouTube Music.</h1>
+    <p class="mt-6 max-w-2xl text-lg leading-relaxed text-muted text-pretty sm:text-xl">
+      ytms is a free, open-source YouTube Music client for macOS, written in pure Swift: Liquid Glass, a crossfade that knows where songs really end, gapless albums and synced lyrics.
+    </p>
+    <InstallCard class="mt-9 text-left" />
+    <p class="mt-4 text-sm text-muted">Free and open source (MIT). Needs macOS 26 or later on Apple silicon.</p>
+  </section>
+
+  <section aria-labelledby="window-label" class="mx-auto max-w-6xl px-2 pb-16 sm:px-5 sm:pb-24">
+    <h2 id="window-label" class="sr-only">The ytms window</h2>
+    <AppWindow id="hero-window" />
+    <div class="mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-4 px-3 text-sm">
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <span id="style-label" class="font-medium">Player style</span>
+        <div role="group" aria-labelledby="style-label" class="seg">
+          <button type="button" data-set="style=toolbar" data-target="hero-window" aria-pressed="true">Toolbar</button>
+          <button type="button" data-set="style=bar" data-target="hero-window" aria-pressed="false">Floating bar</button>
+          <button type="button" data-set="style=sidebar" data-target="hero-window" aria-pressed="false">Sidebar</button>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="glass-label" class="font-medium">Liquid Glass</span>
+        <button type="button" role="switch" aria-checked="true" aria-labelledby="glass-label" data-switch="glass" data-target="hero-window" class="switch"></button>
+      </div>
+    </div>
+    <p class="mt-4 px-3 text-center text-sm text-muted">An HTML mock-up of the design, not a screenshot: ytms is still being built. The songs and artists are made up.</p>
+  </section>
+
+  <section id="features" class="scroll-mt-20 border-t border-line">
+    <div class="mx-auto max-w-6xl px-5 py-16 sm:py-24">
+      <h2 class:list={[h2, 'max-w-3xl']}>Everything a music app on the Mac should be</h2>
+      <p class="mt-5 max-w-2xl text-lg leading-relaxed text-muted text-pretty">Nothing below has shipped yet. Each feature carries the milestone it’s planned for, from the <a href="#roadmap" class="text-fg underline underline-offset-4">roadmap</a>.</p>
+
+      <div class="mt-12 flex flex-col gap-16 sm:mt-16 sm:gap-24">
+        {features.map((f, i) => (
+          <article id={f.id} class="grid scroll-mt-20 items-center gap-8 lg:grid-cols-2 lg:gap-16">
+            <div class:list={['max-w-lg', { 'lg:order-2': i % 2 }]}>
+              <p class={planned}>{status(f.milestone)} · {f.milestone}</p>
+              <h3 class:list={[h3, 'mt-4']}>{f.title}</h3>
+              <p class="mt-4 leading-relaxed text-muted text-pretty sm:text-lg">{f.body}</p>
+              {f.points && (
+                <ul class="mt-5 space-y-2">
+                  {f.points.map((p) => <li class="flex gap-2.5"><Icon name="check" class="ic mt-0.5 size-5 text-accent" />{p}</li>)}
+                </ul>
+              )}
+            </div>
+            {f.id === 'crossfade' && <div class={panel}><Crossfade /></div>}
+            {f.id === 'gapless' && <UpNext />}
+            {f.id === 'lyrics' && <NowPlaying />}
+            {f.id === 'macos' && <MenuBar />}
+          </article>
+        ))}
+      </div>
+
+      <ul class="mt-12 grid gap-x-8 gap-y-6 border-t border-line pt-10 sm:grid-cols-2 lg:grid-cols-4">
+        {integrations.map((x) => (
+          <li>
+            <p class="font-semibold">{x.title}</p>
+            <p class="mt-1 text-sm leading-relaxed text-muted">{x.body}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="border-y border-line bg-surface/60">
+    <div class="mx-auto max-w-6xl px-5 py-16 sm:py-24">
+      <h2 class:list={[h2, 'max-w-3xl']}>Native all the way down</h2>
+      <ul class="mt-10 grid gap-4 sm:mt-14 sm:grid-cols-2 lg:grid-cols-3">
+        {highlights.map((h) => (
+          <li class="flex flex-col rounded-2xl bg-surface p-6 ring-1 ring-line">
+            <span class="grid size-10 place-items-center rounded-xl bg-accent/10 text-accent"><Icon name={h.icon as 'glass'} class="ic size-5" /></span>
+            <h3 class="mt-4 text-lg font-semibold tracking-tight">{h.title}</h3>
+            <p class="mt-2 flex-1 leading-relaxed text-muted">{h.body}</p>
+            {h.milestone && <p class:list={[planned, 'mt-4 self-start']}>{status(h.milestone)} · {h.milestone}</p>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section id="roadmap" class="mx-auto max-w-6xl scroll-mt-20 px-5 py-16 sm:py-24">
+    <div class="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
+      <div class="lg:sticky lg:top-24 lg:self-start">
+        <h2 class={h2}>{release ? 'Roadmap' : 'In development'}</h2>
+        <p class="mt-5 max-w-md text-lg leading-relaxed text-muted text-pretty">
+          Each milestone ends with an app you can use, not a half-built layer. The full plan, decisions included, is <a href={site.plan} class="text-fg underline underline-offset-4">PLAN.md on GitHub</a>.
+        </p>
+      </div>
+      <ol class="divide-y divide-line border-y border-line">
+        {milestones.map((m) => (
+          <li class="grid grid-cols-[3rem_1fr] gap-x-4 py-4 sm:py-5">
+            <span class:list={['pt-0.5 font-mono text-sm font-semibold', m.now ? 'text-accent' : 'text-muted']}>{m.id}</span>
+            <div>
+              <p class="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
+                {m.name}
+                {m.now && <span class={`${badge} bg-accent/10 text-accent ring-accent/20`}>Being built now</span>}
+              </p>
+              <p class="mt-1 leading-relaxed text-muted">{m.body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <section id="install" class="scroll-mt-20 border-t border-line">
+    <div class="mx-auto max-w-6xl px-5 py-16 sm:py-24">
+      <h2 class={h2}>{release ? 'Install ytms' : 'Install, soon'}</h2>
+      <div class="mt-8 grid items-start gap-8 sm:mt-12 md:grid-cols-[minmax(0,36rem)_1fr] md:gap-12">
+        <InstallCard />
+        <div>
+          <h3 class="text-lg font-semibold">Or build it from source</h3>
+          <p class="mt-2 leading-relaxed text-muted">{release ? 'You need Xcode and macOS 26.' : 'For developers: it doesn’t do much yet. You need Xcode and macOS 26.'}</p>
+          <pre class="mt-4 overflow-x-auto rounded-xl bg-[#1d1d1f] p-4 font-mono text-[13px] leading-relaxed text-white ring-1 ring-white/10"><code>git clone {site.repo}
+cd ytms
+./scripts/package.sh --open</code></pre>
+        </div>
+      </div>
+
+      {release && release.notes.length > 0 && (
+        <div class="mt-12 rounded-2xl bg-surface p-6 ring-1 ring-line sm:mt-16 sm:rounded-3xl sm:p-8">
+          <h3 class="text-2xl font-bold tracking-tight">What’s new in {release.version}</h3>
+          <p class="mt-1 text-sm text-muted">Released <time datetime={release.date}>{new Date(release.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</time></p>
+          <ul class="mt-4 list-disc space-y-1 pl-5">{release.notes.map((n) => <li>{n}</li>)}</ul>
+          <a href={site.changelog} class="mt-4 inline-block text-sm font-semibold underline underline-offset-4">Read the full changelog</a>
+        </div>
+      )}
+    </div>
+  </section>
+
+  <section id="faq" class="mx-auto max-w-3xl scroll-mt-20 px-5 py-16 sm:py-24">
+    <h2 class={h2}>Questions</h2>
+    <div class="mt-10 divide-y divide-line border-y border-line">
+      {faqs.map((f) => (
+        <details class="group py-5">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-6 rounded-md font-medium sm:text-lg [&::-webkit-details-marker]:hidden">
+            {f.q}
+            <Icon name="plus" class="ic size-5 shrink-0 text-muted transition group-open:rotate-45" />
+          </summary>
+          <p class="mt-3 leading-relaxed text-muted">{f.a}</p>
+        </details>
+      ))}
+    </div>
+  </section>
+
+  <section class="px-5 pb-20 pt-4 text-center sm:pb-28">
+    <img src="/favicon.svg" alt="" width="96" height="96" loading="lazy" class="mx-auto size-24" />
+    <h2 class:list={[h2, 'mx-auto mt-6 max-w-2xl']}>Follow ytms as it’s built</h2>
+    <p class="mx-auto mt-4 max-w-xl text-lg text-muted">Star or watch the repository to hear about the first release.</p>
+    <div class="mt-8 flex flex-wrap justify-center gap-3">
+      <a href={site.repo} class:list={[btn, 'bg-accent-fill text-on-accent hover:brightness-110 max-sm:w-full']}><Icon name="github" class="size-5" />Star on GitHub</a>
+      <a href={site.plan} class:list={[btn, 'ring-1 ring-line hover:bg-surface max-sm:w-full']}>Read the plan</a>
+    </div>
+  </section>
+</Site>

@@ -1,0 +1,83 @@
+---
+// Now Playing from the design prototype: the album's colours drifting behind the player and word-by-word
+// lyrics (the prototype's own made-up song). Always dark, like the app's. 1em = 10 design px at 900 wide.
+import Icon from './Icon.astro';
+import { art } from '../data/site';
+
+const tabs = ['Lyrics', 'Up Next', 'Related', 'Credits'];
+---
+
+<div class="scene w-full">
+  <div class="mac np" role="img" aria-label="Now Playing: the album’s colours drift behind the artwork for Paper Lanterns by Mira Sol, with synced lyrics lighting up word by word.">
+    <div class="bg drift" style={`background:${art[0]}`}></div>
+    <div class="bg bg2 drift2" style={`background:${art[6]}`}></div>
+    <div class="shade"></div>
+    <div class="in">
+      <div class="head">
+        <span class="lights"><i></i><i></i><i></i></span>
+        <span class="b g"><Icon name="down" /></span>
+        <span class="tabs g">{tabs.map((t, i) => <span class:list={['tab t12 w6', { on: i === 0 }]}>{t}</span>)}</span>
+        <span class="b g"><Icon name="airplay" /></span>
+      </div>
+      <div class="body">
+        <div class="player">
+          <span class="art" style={`background:${art[0]}`}></span>
+          <div class="title"><span class="lines"><span class="t15 w7 ell">Paper Lanterns</span><span class="t12 muted ell">Mira Sol — Lowlight Hours</span></span><span class="b g sm"><Icon name="like" class="ic liked" /></span></div>
+          <div><span class="track"><i></i></span><span class="times t105"><span>1:24</span><span>-2:17</span></span></div>
+          <div class="controls">
+            <Icon name="shuffle" /><Icon name="prev" class="ic big" /><span class="b g play"><Icon name="pause" class="ic big" /></span><Icon name="next" class="ic big" /><Icon name="repeat" />
+          </div>
+          <span class="upnext g t11"><Icon name="crossfade" class="ic accent" />Up next Neon on Wet Streets · gapless</span>
+        </div>
+        <div class="lyrics w7">
+          <p class="past">We hung the paper lanterns</p>
+          <p class="past">on the wire above the yard</p>
+          <p class="now"><span class="lit">and every one we lit </span><span class="word">became</span> a little star</p>
+          <p style="filter:blur(0.45px)">You said the dark was kinder</p>
+          <p style="filter:blur(0.9px)">when it had somewhere to glow</p>
+          <span class="src w5">Synced word by word · LRCLib</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .np { position: relative; aspect-ratio: 900 / 560; overflow: hidden; font-size: calc(100cqw / 90); border-radius: 1.6em; color: #fff; background: #140c18; color-scheme: dark; box-shadow: 0 0 0 0.1em rgb(0 0 0 / 0.5), 0 3em 6em -1.5em rgb(0 0 0 / 0.4); }
+  .bg { position: absolute; inset: -25%; filter: blur(9em) saturate(1.5); opacity: 0.95; }
+  .bg2 { inset: -30%; filter: blur(11em) saturate(1.4); opacity: 0.55; mix-blend-mode: screen; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.5)); }
+  .in { position: relative; display: flex; flex-direction: column; height: 100%; }
+  .head { display: flex; align-items: center; gap: 1.2em; height: 6em; padding: 0 1.6em; }
+  .lights { display: flex; gap: 0.8em; padding: 0 0.8em 0 0.4em; }
+  .lights i { width: 1.2em; height: 1.2em; border-radius: 50%; background: #ff5f57; }
+  .lights i:nth-child(2) { background: #febc2e; }
+  .lights i:nth-child(3) { background: #28c840; }
+  .b { display: grid; place-items: center; flex: none; width: 3.6em; height: 3.6em; border-radius: 50%; }
+  .b.sm { width: 3.2em; height: 3.2em; }
+  .tabs { display: flex; margin: 0 auto; padding: 0.4em; border-radius: 2em; }
+  .tab { display: grid; place-items: center; height: 2.5em; padding: 0 1.25em; border-radius: 1.25em; }
+  .tab.on { color: #1d1d1f; background: rgb(255 255 255 / 0.92); }
+  .body { flex: 1; min-height: 0; display: flex; gap: 5.6em; padding: 1.4em 5.6em 3.4em 6.4em; }
+  .player { display: flex; flex-direction: column; gap: 1.4em; width: 26em; flex: none; }
+  .art { display: block; width: 26em; height: 26em; border-radius: 1.4em; box-shadow: 0 2.4em 6em rgb(0 0 0 / 0.45); }
+  .title { display: flex; align-items: center; gap: 0.8em; }
+  .lines { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .muted { color: rgb(255 255 255 / 0.72); }
+  .liked { color: var(--ac); fill: var(--ac); }
+  .track { display: block; height: 0.5em; border-radius: 0.25em; background: rgb(255 255 255 / 0.22); }
+  .track i { display: block; width: 38%; height: 100%; border-radius: inherit; background: rgb(255 255 255 / 0.92); }
+  .times { display: flex; justify-content: space-between; margin-top: 0.4em; color: rgb(255 255 255 / 0.62); font-variant-numeric: tabular-nums; }
+  .controls { display: flex; align-items: center; justify-content: space-between; padding: 0 0.8em; }
+  .ic.big { width: 2.6em; height: 2.6em; }
+  .play { width: 5.6em; height: 5.6em; }
+  .upnext { display: flex; align-items: center; gap: 0.9em; height: 3.2em; padding: 0 1.2em; border-radius: 1.6em; color: rgb(255 255 255 / 0.85); white-space: nowrap; overflow: hidden; }
+  .accent { color: var(--ac); }
+  .lyrics { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 0.75em; font-size: 2.6em; line-height: 1.2; letter-spacing: -0.01em; color: rgb(255 255 255 / 0.42); }
+  .lyrics p { margin: 0; }
+  .lyrics .past { color: rgb(255 255 255 / 0.28); }
+  .lyrics .now { color: rgb(255 255 255 / 0.46); }
+  .lit { color: #fff; text-shadow: 0 0 0.9em rgb(255 255 255 / 0.35); }
+  .word { color: transparent; -webkit-background-clip: text; background-clip: text; background-image: linear-gradient(90deg, #fff 55%, rgb(255 255 255 / 0.46) 75%); }
+  .src { margin-top: 0.4em; font-size: 0.42em; letter-spacing: 0; color: rgb(255 255 255 / 0.6); }
+</style>

@@ -1,0 +1,273 @@
+---
+// The ytms main window as HTML: a replica of the design prototype's Home page (Main.dc.html), with all
+// three player styles in the markup. `data-style` (toolbar | bar | sidebar) picks one and `data-glass`
+// (on | off) swaps Liquid Glass for solid fills, as Settings › Appearance does. Sized in em off the
+// scene's width (1em = 10 design px at 1280 wide), so the whole window scales as one picture.
+import Icon from './Icon.astro';
+import { art, likedArt } from '../data/site';
+
+interface Props {
+  id?: string;
+  class?: string;
+}
+const { id, class: cls } = Astro.props;
+
+const moods = ['Energize', 'Relax', 'Feel good', 'Workout', 'Focus', 'Commute', 'Party', 'Sleep'];
+const again = [
+  { t: 'Lowlight Hours', s: 'Album · Mira Sol', art: art[0] },
+  { t: 'Roadtrip 2026', s: 'Playlist · collaborative', art: art[7] },
+  { t: 'Late night coding', s: 'Playlist', art: art[9] },
+  { t: 'Liked songs', s: 'Auto playlist', art: likedArt, round: true },
+  { t: 'My Supermix', s: 'Mix · for you', art: art[4] },
+  { t: 'Sunday slow', s: 'Playlist', art: art[1] },
+];
+const picks = [
+  { t: 'Paper Lanterns', s: 'Mira Sol · 128M plays', art: art[0], cur: true },
+  { t: 'Halflight', s: 'Ondine · 33M plays', art: art[2] },
+  { t: 'Copper Sky', s: 'The Wayfarers · 61M plays', art: art[7] },
+  { t: 'North of Nowhere', s: 'Harbor Static · 8.2M plays', art: art[1] },
+  { t: 'Velvet Engines', s: 'Neon Fauna · 19M plays', art: art[3] },
+  { t: 'Kites', s: 'Mira Sol · 57M plays', art: art[0] },
+  { t: 'Small Hours', s: 'Juno Park · 4.4M plays', art: art[9] },
+  { t: 'Salt & Ember', s: 'Kaia Rhee · 27M plays', art: art[8] },
+  { t: 'Overpass', s: 'Low Tide Club · 12M plays', art: art[10] },
+];
+const mixes = [
+  ['My Supermix', art[4]],
+  ['Discover Mix', art[10]],
+  ['New Release Mix', art[8]],
+  ['Replay Mix', art[6]],
+  ['Chill Mix', art[1]],
+];
+const nav: ({ head: string } | { label: string; icon: Parameters<typeof Icon>[0]['name']; cur?: boolean })[] = [
+  { label: 'Home', icon: 'home', cur: true },
+  { label: 'Explore', icon: 'explore' },
+  { head: 'Library' },
+  { label: 'Liked songs', icon: 'like' },
+  { label: 'Albums', icon: 'album' },
+  { label: 'History', icon: 'history' },
+  { label: 'Downloads', icon: 'download' },
+  { head: 'Playlists' },
+  { label: 'Late night coding', icon: 'playlist' },
+  { label: 'Sunday slow', icon: 'playlist' },
+  { label: 'Roadtrip 2026', icon: 'playlist' },
+];
+const now = { t: 'Paper Lanterns', s: 'Mira Sol — Lowlight Hours', art: art[0], pos: '1:24', rem: '-2:17', pct: '38%' };
+---
+
+<div class:list={['scene', cls]}>
+  <div
+    id={id}
+    class="mac win"
+    data-style="toolbar"
+    data-glass="on"
+    role="img"
+    aria-label="Mock-up of the ytms main window playing Paper Lanterns by Mira Sol: a glass sidebar with Home, Explore, Library and Playlists, a Home page of mood chips, albums, quick picks and mixes, and the player in the style chosen below."
+  >
+    <div class="wash" style={`background:${now.art}`}></div>
+    <div class="wash-fade"></div>
+
+    <div class="content">
+      <div class="chips">
+        {moods.map((m, i) => <span class:list={['chip', i === 0 ? 'tint' : 'g']}><span class="t13 w5">{m}</span></span>)}
+      </div>
+
+      <section>
+        <div class="head">
+          <div><div class="t12 dim caps">Good evening</div><div class="t22 w7">Listen again</div></div>
+          <span class="pill g"><span class="t12 w6">See all</span></span>
+        </div>
+        <div class="cards">
+          {again.map((c) => (
+            <div class="card">
+              <span class="art" style={`background:${c.art};border-radius:${c.round ? '50%' : '1.2em'}`}></span>
+              <span class="t13 w5 ell">{c.t}</span>
+              <span class="t12 dim ell">{c.s}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <div class="head">
+          <div class="t22 w7">Quick picks</div>
+          <span class="pill tint"><Icon name="play" class="ic small" /><span class="t12 w6">Play all</span></span>
+        </div>
+        <div class="picks">
+          {picks.map((p) => (
+            <div class:list={['pick', { cur: p.cur }]}>
+              <span class="thumb" style={`background:${p.art}`}>{p.cur && <span class="eq"><i></i><i></i><i></i></span>}</span>
+              <span class="lines"><span class="t13 w5 ell title">{p.t}</span><span class="t12 dim ell">{p.s}</span></span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <div class="head"><div class="t22 w7">Your mixes</div></div>
+        <div class="mixes">
+          {mixes.map(([t, a]) => <span class="mix" style={`background:${a}`}><span class="t15 w7">{t}</span></span>)}
+        </div>
+      </section>
+    </div>
+
+    <div class="topblur"></div>
+
+    <nav class="side g">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="search"><Icon name="search" /><span class="t13 grow">Songs, albums, artists</span><span class="t11">⌘F</span></div>
+      {nav.map((n) =>
+        'head' in n ? (
+          <div class="nav-head t11 w6 dim">{n.head}</div>
+        ) : (
+          <div class:list={['nav-item', { cur: n.cur }]}><Icon name={n.icon} /><span class="t13 ell">{n.label}</span></div>
+        ),
+      )}
+
+      <div class="p-side card-player">
+        <div class="row">
+          <span class="art-sm" style={`background:${now.art}`}></span>
+          <span class="lines"><span class="t125 w6 ell">{now.t}</span><span class="t115 dim ell">{now.s}</span></span>
+          <span class="b sm liked"><Icon name="like" /></span>
+        </div>
+        <div class="progress t105 dim"><span>{now.pos}</span><span class="track"><i style={`width:${now.pct}`}></i></span><span>{now.rem}</span></div>
+        <div class="row between">
+          <span class="b"><Icon name="shuffle" /></span><span class="b"><Icon name="prev" /></span>
+          <span class="b tint play"><Icon name="pause" /></span>
+          <span class="b"><Icon name="next" /></span><span class="b"><Icon name="repeat" /></span>
+        </div>
+        <div class="row between dim">
+          <span class="b"><Icon name="lyrics" /></span><span class="b"><Icon name="queue" /></span><span class="b"><Icon name="airplay" /></span><span class="b"><Icon name="volume" /></span>
+        </div>
+      </div>
+    </nav>
+
+    <div class="toolbar">
+      <div class="capsule g"><span class="b"><Icon name="back" /></span><span class="b off"><Icon name="forward" /></span></div>
+      <div class="grow"></div>
+      <div class="p-toolbar capsule g">
+        <span class="b"><Icon name="shuffle" /></span><span class="b"><Icon name="prev" /></span>
+        <span class="b big"><Icon name="pause" /></span>
+        <span class="b"><Icon name="next" /></span><span class="b"><Icon name="repeat" /></span>
+      </div>
+      <div class="p-toolbar lcd g">
+        <span class="art-xs" style={`background:${now.art}`}></span>
+        <span class="lines center"><span class="t125 w6 ell">{now.t}</span><span class="t115 dim ell">{now.s}</span></span>
+        <span class="b sm liked"><Icon name="like" /></span>
+        <span class="lcd-track"><i style={`width:${now.pct}`}></i></span>
+      </div>
+      <div class="p-toolbar capsule g">
+        <span class="b"><Icon name="lyrics" /></span><span class="b"><Icon name="queue" /></span><span class="b"><Icon name="airplay" /></span><span class="b"><Icon name="volume" /></span>
+      </div>
+      <div class="grow"></div>
+      <span class="b round g"><Icon name="gear" /></span>
+      <span class="b round avatar"><span class="t13 w7">A</span></span>
+    </div>
+
+    <div class="p-bar bar g">
+      <div class="row">
+        <span class="art-md" style={`background:${now.art}`}></span>
+        <span class="lines"><span class="t13 w6 ell">{now.t}</span><span class="t12 dim ell">{now.s}</span></span>
+        <span class="b liked"><Icon name="like" /></span>
+      </div>
+      <div class="bar-mid">
+        <div class="row">
+          <span class="b"><Icon name="shuffle" /></span><span class="b"><Icon name="prev" /></span>
+          <span class="b tint play"><Icon name="pause" /></span>
+          <span class="b"><Icon name="next" /></span><span class="b"><Icon name="repeat" /></span>
+        </div>
+        <div class="progress t105 dim"><span>{now.pos}</span><span class="track"><i style={`width:${now.pct}`}></i></span><span>{now.rem}</span></div>
+      </div>
+      <div class="row end">
+        <span class="b"><Icon name="lyrics" /></span><span class="b"><Icon name="queue" /></span><span class="b"><Icon name="airplay" /></span>
+        <span class="vol dim"><Icon name="volume" /><span class="track"><i style="width:70%"></i></span></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .win {
+    position: relative; aspect-ratio: 1280 / 800; overflow: hidden; font-size: calc(100cqw / 128);
+    border-radius: 1.6em; background: var(--w-bg);
+    box-shadow: 0 0 0 0.1em light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.6)), inset 0 0 0 0.1em light-dark(transparent, rgb(255 255 255 / 0.12)), 0 3em 8em -1em rgb(0 0 0 / 0.3);
+  }
+  .grow { flex: 1; }
+  .caps { text-transform: uppercase; letter-spacing: 0.06em; }
+
+  /* The current album's colours wash the top of the window, faded into the background. */
+  .wash { position: absolute; left: -10%; right: -10%; top: -14em; height: 56em; filter: blur(8em) saturate(1.3); }
+  .wash-fade { position: absolute; inset: 0; background: linear-gradient(180deg, light-dark(rgb(243 243 246 / 0.62), rgb(15 15 19 / 0.45)), var(--w-bg) 43em); }
+  .topblur { position: absolute; inset: 0 0 auto; height: 6.2em; -webkit-backdrop-filter: blur(1em); backdrop-filter: blur(1em); -webkit-mask-image: linear-gradient(#000 35%, transparent); mask-image: linear-gradient(#000 35%, transparent); }
+
+  .content { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 2.4em; padding: 6.6em 2.8em 0 27.2em; }
+  .chips { display: flex; gap: 0.8em; }
+  .chip { display: flex; align-items: center; height: 3em; padding: 0 1.4em; border-radius: 1.5em; }
+  .head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 1.2em; }
+  .pill { display: flex; align-items: center; gap: 0.6em; height: 2.8em; padding: 0 1.3em; border-radius: 1.4em; }
+  .ic.small { width: 1.1em; height: 1.1em; }
+  .cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.6em; }
+  .card { display: flex; flex-direction: column; gap: 0.5em; }
+  .card .art { display: block; aspect-ratio: 1; margin-bottom: 0.2em; box-shadow: 0 0.8em 2.2em var(--sh); }
+  .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 1.6em; margin-top: -0.6em; }
+  .pick { display: flex; align-items: center; gap: 1.2em; height: 5.4em; padding: 0 0.6em; border-radius: 1em; }
+  .pick.cur { background: var(--chip); }
+  .pick.cur .title { color: var(--ac); }
+  .thumb { display: grid; place-items: center; flex: none; width: 4em; height: 4em; border-radius: 0.6em; }
+  .thumb .eq { padding: 0.4em; border-radius: 0.4em; background: rgb(0 0 0 / 0.45); box-sizing: content-box; }
+  .lines { display: flex; flex-direction: column; gap: 0.1em; flex: 1; min-width: 0; }
+  .lines.center { align-items: center; }
+  .mixes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.6em; }
+  .mix { display: flex; align-items: flex-end; height: 12em; padding: 1.2em; border-radius: 1.4em; color: #fff; box-shadow: inset 0 0.1em 0 rgb(255 255 255 / 0.35), 0 1em 2.4em var(--sh); }
+
+  .side { position: absolute; left: 0.8em; top: 0.8em; bottom: 0.8em; width: 24.4em; display: flex; flex-direction: column; gap: 0.2em; padding: 1.4em 1em; border-radius: 2.2em; }
+  .lights { display: flex; gap: 0.8em; padding: 0.2em 0.8em 1.2em; }
+  .lights i { width: 1.2em; height: 1.2em; border-radius: 50%; background: #ff5f57; box-shadow: inset 0 0 0 0.05em rgb(0 0 0 / 0.15); }
+  .lights i:nth-child(2) { background: #febc2e; }
+  .lights i:nth-child(3) { background: #28c840; }
+  .search { display: flex; align-items: center; gap: 0.8em; height: 3.2em; padding: 0 1em; margin-bottom: 1em; border-radius: 1.6em; background: var(--chip); color: var(--w-fg2); }
+  .nav-head { padding: 1.3em 0.9em 0.4em; }
+  .nav-item { display: flex; align-items: center; gap: 1em; height: 3em; padding: 0 1em; border-radius: 1em; }
+  .nav-item .ic { color: var(--ac); }
+  .nav-item.cur { background: var(--chip); font-weight: 600; }
+
+  /* Player controls: plain round buttons, the accent-tinted play button, and the progress tracks. */
+  .b { display: flex; align-items: center; justify-content: center; flex: none; width: 3.2em; height: 3.2em; border-radius: 1.6em; }
+  .b.sm { width: 2.8em; height: 2.8em; }
+  .b.sm .ic { width: 1.4em; height: 1.4em; }
+  .b.off { opacity: 0.4; }
+  .b.big { width: 3.6em; height: 3.4em; }
+  .b.big .ic { width: 2em; height: 2em; }
+  .b.play { width: 3.8em; height: 3.8em; border-radius: 1.9em; }
+  .b.round { width: 3.6em; height: 3.6em; border-radius: 1.8em; }
+  .avatar { color: #fff; background: linear-gradient(135deg, #5e5ce6, #bf5af2); }
+  .liked { color: var(--ac); }
+  .liked .ic { fill: var(--ac); }
+  .row { display: flex; align-items: center; gap: 1em; min-width: 0; }
+  .row.between { justify-content: space-between; gap: 0; }
+  .row.end { justify-content: flex-end; gap: 0.2em; }
+  .progress { display: flex; align-items: center; gap: 0.6em; font-variant-numeric: tabular-nums; }
+  .track { flex: 1; display: block; height: 0.3em; border-radius: 0.2em; background: var(--w-line); }
+  .track i { display: block; height: 100%; border-radius: inherit; background: var(--w-fg); }
+
+  .toolbar { position: absolute; left: 26.8em; right: 1.6em; top: 1.2em; height: 4.2em; display: flex; align-items: center; gap: 1em; }
+  .capsule { display: flex; align-items: center; padding: 0.4em; border-radius: 2.1em; }
+  .lcd { position: relative; display: flex; align-items: center; gap: 0.8em; width: 40em; height: 4.4em; padding: 0 0.6em; border-radius: 1.4em; overflow: hidden; }
+  .art-xs { flex: none; width: 3.4em; height: 3.4em; border-radius: 0.7em; }
+  .lcd-track { position: absolute; left: 4.6em; right: 4em; bottom: 0.3em; height: 0.2em; border-radius: 0.1em; background: var(--w-line); }
+  .lcd-track i { display: block; height: 100%; border-radius: inherit; background: var(--w-fg); }
+
+  .card-player { margin-top: auto; display: flex; flex-direction: column; gap: 0.6em; padding: 1em; border-radius: 1.6em; background: var(--chip); }
+  .art-sm { flex: none; width: 4.6em; height: 4.6em; border-radius: 0.8em; }
+
+  .bar { position: absolute; left: 26.8em; right: 1.6em; bottom: 1.2em; height: 7.6em; display: grid; grid-template-columns: minmax(0, 1fr) 40em minmax(0, 1fr); align-items: center; gap: 1.6em; padding: 0 1.4em; border-radius: 2.8em; }
+  .bar-mid { display: flex; flex-direction: column; align-items: center; gap: 0.2em; }
+  .bar-mid .row { gap: 0.8em; }
+  .bar-mid .progress { width: 100%; }
+  .bar-mid .track { height: 0.4em; }
+  .art-md { flex: none; width: 5em; height: 5em; border-radius: 0.9em; }
+  .vol { display: flex; align-items: center; gap: 0.6em; margin-left: 0.6em; }
+  .vol .track { width: 8.4em; flex: none; height: 0.4em; }
+
+  .win:not([data-style="toolbar"]) .p-toolbar, .win:not([data-style="bar"]) .p-bar, .win:not([data-style="sidebar"]) .p-side { display: none; }
+</style>

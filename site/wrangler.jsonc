@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ytms-site",
+  "compatibility_date": "2026-12-01",
+  // Static site: Workers serves ./dist as assets, no Worker script needed.
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  },
+  "routes": [{ "pattern": "ytms.kasvith.me", "custom_domain": true }]
+}

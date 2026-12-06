@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /og/
+
+Sitemap: https://ytms.kasvith.me/sitemap.xml
+
+# Plain-text summary for LLMs: https://ytms.kasvith.me/llms.txt
