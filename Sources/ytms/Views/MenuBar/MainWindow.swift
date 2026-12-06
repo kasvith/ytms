@@ -1,0 +1,17 @@
+import AppKit
+import SwiftUI
+
+/// The main window, from the menu bar item, the Dock or ⌘0: brought back if it's there, opened if not.
+/// `openWindow` alone would open a second one beside it.
+@MainActor
+enum MainWindow {
+    static func show(_ openWindow: OpenWindowAction) {
+        if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            openWindow(id: "main")
+        }
+        NSApp.activate()
+    }
+}
