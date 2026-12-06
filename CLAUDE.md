@@ -1,0 +1,39 @@
+# CLAUDE.md
+
+Guidance for Claude Code in this repository.
+
+## What this is
+
+**ytms** is a native macOS client for YouTube Music, in pure Swift: SwiftPM, SwiftUI (AppKit only
+where SwiftUI can't), **no third-party dependencies**. Deployment target is **macOS 26**, Apple
+silicon. `PLAN.md` is the design doc and roadmap; the clickable design is the canvas linked there.
+
+`../ytm-rs` (GPL-3.0) is a **protocol reference only**: reuse facts (endpoints, headers, client
+ids, itags), never translate its code.
+
+## Commands
+
+```bash
+swift build                 # compile; the source of truth
+swift test                  # Swift Testing; YTMKit tests run offline against recorded fixtures
+swift run ytms              # launch the app unbundled (no Dock identity; fine for dev)
+./scripts/package.sh        # build release + assemble and ad-hoc sign dist/ytms.app (--open to launch)
+swiftlint lint              # CI runs this non-strict: only error-severity violations fail
+```
+
+- **Layout:** `Sources/YTMKit` (protocol, no UI), `Sources/ytms` (the app), `Tests/YTMKitTests`.
+- **Site** (ytms.kasvith.me) is a self-contained Astro + pnpm project in `site/` (see
+  `site/README.md`); never add JS tooling to the repo root. `site/public/install.sh` is the
+  `curl | sh` installer/updater; it verifies `ytms.zip.sha256`.
+- **CI/Release:** `ci.yml` (build + test + lint, skips `site/**`); `release.yml` on a `v*` tag builds
+  `ytms.app`, git-cliff notes, a GitHub Release (DMG + stable `ytms.zip` + `.sha256`), commits
+  `CHANGELOG.md` (`[skip ci]`) and POSTs the `CF_DEPLOY_HOOK` secret so the site rebuilds.
+- **Commits** are conventional (`feat:`, `fix:`, `perf:` reach the notes; `docs/chore/ci/build/
+  refactor/style/test` don't; `*(site)` scopes are left out of app release notes).
+- **Tests never hit the network.** Parsers run against real responses saved under
+  `Tests/YTMKitTests/Fixtures/`; live checks are opt-in (`YTMS_LIVE=1 swift test`).
+
+## Swift 6 strict concurrency
+
+Swift 6 language mode. Don't capture a mutable `var` in a `@Sendable`/`Task` closure (snapshot to a
+`let`); keep YTMKit types `Sendable`; UI state is `@MainActor @Observable`.
