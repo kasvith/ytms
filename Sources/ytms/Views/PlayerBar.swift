@@ -1,87 +1,65 @@
 import SwiftUI
 
-/// Style B: a floating bar along the bottom of the content.
+/// Style B, as in the design: a floating bar along the bottom of the content. The song (with its
+/// like) on the left, the transport over the progress line in the middle, Lyrics, Up Next, AirPlay
+/// and the volume on the right.
 struct PlayerBar: View {
     @Binding var showsUpNext: Bool
+    let cover: Namespace.ID
     @Environment(Player.self) private var player
     @Environment(\.showsNowPlaying) private var showsNowPlaying
 
     var body: some View {
         HStack(spacing: 16) {
             HStack(spacing: 12) {
-                Button { showsNowPlaying?.wrappedValue = true } label: {
-                    ArtworkView(url: player.current?.artworkURL)
-                        .frame(width: 46, height: 46)
-                        .clipShape(.rect(cornerRadius: 8))
+                Button(action: openNowPlaying) {
+                    FlyingCover(cover: cover, cornerRadius: 9)
                 }
+                .frame(width: 50, height: 50)
                 .buttonStyle(.plain)
                 .accessibilityLabel("Open Now Playing")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(player.current?.title ?? "Nothing playing").fontWeight(.semibold)
                     Text(player.lastError ?? player.current?.artist ?? "")
-                        .font(.callout)
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
+                LikeButton(videoID: player.current?.videoID)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            VStack(spacing: 0) {
-                HStack(spacing: 14) { TransportButtons() }.toggleStyle(.button)
-                HStack(spacing: 8) {
-                    Text(timeText(player.position))
-                    SeekBar()
-                    Text("−\(timeText(max(0, player.duration - player.position)))")
-                }
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
+            VStack(spacing: 2) {
+                HStack(spacing: 8) { TransportButtons(prominentPlay: true) }
+                PlaybackTimeline(thickness: 4)
             }
-            .frame(width: 380)
+            .frame(minWidth: 280, maxWidth: 400)
 
-            Toggle("Up Next", systemImage: "list.bullet", isOn: $showsUpNext)
-                .toggleStyle(.button)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+            // The slider while there's room for it; in a narrow window, the speaker and its popover.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 2) {
+                    LyricsButton()
+                    UpNextToggle(showsUpNext: $showsUpNext)
+                    AirPlayButton()
+                    InlineVolume().padding(.horizontal, 4)
+                }
+                HStack(spacing: 2) {
+                    LyricsButton()
+                    UpNextToggle(showsUpNext: $showsUpNext)
+                    AirPlayButton()
+                    VolumeButton()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
+        .buttonStyle(GlyphButtonStyle())
+        .toggleStyle(GlyphToggleStyle())
         .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
         .padding(.horizontal, 14)
-        .frame(height: 72)
-        .modifier(PlayerSurface(cornerRadius: 26))
+        .frame(height: 76)
+        .modifier(PlayerSurface(cornerRadius: 28))
         .padding(12)
     }
-}
 
-/// Style C: a card docked at the bottom of the sidebar.
-struct SidebarPlayerCard: View {
-    @Environment(Player.self) private var player
-    @Environment(\.showsNowPlaying) private var showsNowPlaying
-
-    var body: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 10) {
-                Button { showsNowPlaying?.wrappedValue = true } label: {
-                    ArtworkView(url: player.current?.artworkURL)
-                        .frame(width: 44, height: 44)
-                        .clipShape(.rect(cornerRadius: 7))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Open Now Playing")
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(player.current?.title ?? "Nothing playing").fontWeight(.semibold)
-                    Text(player.lastError ?? player.current?.artist ?? "")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            SeekBar(thickness: 3)
-            HStack { TransportButtons() }.toggleStyle(.button)
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-        }
-        .padding(10)
-        .modifier(PlayerSurface(cornerRadius: 16))
-        .padding(8)
-    }
+    private func openNowPlaying() { showsNowPlaying?.wrappedValue = true }
 }
