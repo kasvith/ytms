@@ -15,7 +15,7 @@ struct HomeView: View {
                 if !chips.isEmpty { chipRow }
                 ForEach(shelves) { shelf in
                     ShelfView(shelf: shelf)
-                        .onAppear { if shelf == shelves.last { Task { await loadMore() } } }
+                        .task { if shelf.id == shelves.last?.id { await loadMore() } }
                 }
             }
             .padding(24)
@@ -35,10 +35,9 @@ struct HomeView: View {
     private var chipRow: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                ForEach(chips, id: \.self) { item in
-                    Button(item.title) { chip = chip == item ? nil : item }
-                        .buttonStyle(chip == item ? AnyPrimitiveButtonStyle(.borderedProminent)
-                                                   : AnyPrimitiveButtonStyle(.bordered))
+                ForEach(chips, id: \.params) { item in
+                    Toggle(item.title, isOn: $chip[selects: item])
+                        .toggleStyle(.button)
                         .buttonBorderShape(.capsule)
                 }
             }
@@ -62,16 +61,20 @@ struct HomeView: View {
     private func loadMore() async {
         guard let token = continuation else { return }
         continuation = nil
-        if let page = try? await ytm.home(continuation: token) {
+        do {
+            let page = try await ytm.home(continuation: token)
             shelves += page.shelves
             continuation = page.continuation
+        } catch {
+            continuation = token   // tried again when the last shelf next appears
         }
     }
 }
 
-/// Lets a view pick a button style at run time.
-struct AnyPrimitiveButtonStyle: PrimitiveButtonStyle {
-    private let make: (Configuration) -> AnyView
-    init(_ style: some PrimitiveButtonStyle) { make = { AnyView(style.makeBody(configuration: $0)) } }
-    func makeBody(configuration: Configuration) -> some View { make(configuration) }
+extension Optional where Wrapped: Hashable {
+    /// Whether this holds `value`; setting true selects it, false clears it. For one-of-many toggles.
+    subscript(selects value: Wrapped) -> Bool {
+        get { self == value }
+        set { self = newValue ? value : nil }
+    }
 }

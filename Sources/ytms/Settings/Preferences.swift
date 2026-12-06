@@ -16,11 +16,12 @@ enum PlayerStyle: String, CaseIterable, Identifiable {
 enum AppearanceMode: String, CaseIterable, Identifiable {
     case automatic, light, dark
     var id: Self { self }
-    var colorScheme: ColorScheme? {
+    /// Nil follows the system.
+    var nsAppearance: NSAppearance? {
         switch self {
         case .automatic: nil
-        case .light: .light
-        case .dark: .dark
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
         }
     }
 }
@@ -62,13 +63,13 @@ struct PlayerSurface: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius)
         if liquidGlass && !reduceTransparency {
             content.glassEffect(.regular, in: shape)
         } else {
             content
-                .background(Color(nsColor: .windowBackgroundColor), in: shape)
-                .overlay(shape.strokeBorder(.separator))
+                .background(.windowBackground, in: shape)
+                .overlay { shape.strokeBorder(.separator) }
                 .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
         }
     }

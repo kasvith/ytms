@@ -25,26 +25,29 @@ struct NowPlayingLCD: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Button { showsNowPlaying.wrappedValue = true } label: {
+            Button { showsNowPlaying?.wrappedValue = true } label: {
                 ArtworkView(url: player.current?.artworkURL)
                     .frame(width: 28, height: 28)
                     .clipShape(.rect(cornerRadius: 5))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Open Now Playing")
-            VStack(spacing: 1) {
+            VStack(spacing: 0) {
                 Text(title)
                     .font(.system(size: 12, weight: .semibold))
                 Text(subtitle)
                     .font(.system(size: 11))
                     .foregroundStyle(player.fade == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
+                SeekBar(thickness: 2, height: 6)   // its own row: laid over the text, it struck through it
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, 6)
-        .frame(width: 360, height: 34)
-        .overlay(alignment: .bottom) { SeekBar(thickness: 2).padding(.horizontal, 40) }
+        .padding(.leading, 4)
+        .padding(.trailing, 14)
+        .frame(width: 380, height: 36)
+        .modifier(PlayerSurface(cornerRadius: 18))
+        .padding(.leading, 8)
         .help(player.lastError ?? "")
     }
 
@@ -66,6 +69,8 @@ struct NowPlayingLCD: View {
 /// The playback position as a thin line; click or drag along it to seek.
 struct SeekBar: View {
     var thickness: CGFloat = 4
+    /// The strip you can click or drag in; the line is centred in it.
+    var height: CGFloat?
     @Environment(Player.self) private var player
 
     var body: some View {
@@ -83,29 +88,42 @@ struct SeekBar: View {
                 player.seek(to: player.duration * min(1, max(0, value.location.x / geo.size.width)))
             })
         }
-        .frame(height: thickness + 8)
+        .frame(height: height ?? thickness + 8)
         .accessibilityElement()
         .accessibilityLabel("Playback position")
-        .accessibilityValue("\(Int(player.position)) of \(Int(player.duration)) seconds")
+        .accessibilityValue("\(timeText(player.position)) of \(timeText(player.duration))")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: player.seek(to: min(player.duration, player.position + 10))
+            case .decrement: player.seek(to: max(0, player.position - 10))
+            @unknown default: break
+            }
+        }
     }
 }
 
-/// "1:23" for a number of seconds.
+/// "1:23" for a number of seconds, "7:15:00" past an hour (DJ sets).
 func timeText(_ seconds: Double) -> String {
     guard seconds.isFinite, seconds >= 0 else { return "0:00" }
-    let s = Int(seconds)
-    return "\(s / 60):" + String(format: "%02d", s % 60)
+    let pattern: Duration.TimeFormatStyle.Pattern = seconds >= 3600 ? .hourMinuteSecond : .minuteSecond
+    return Duration.seconds(Int(seconds)).formatted(.time(pattern: pattern))
 }
 
 /// Album art, or a neutral tile while it loads.
 struct ArtworkView: View {
     let url: URL?
+    /// Shown if `url` fails: the size YouTube gave, when `url` asks for a bigger one that may not exist.
+    var fallback: URL?
 
     var body: some View {
-        AsyncImage(url: url) { image in
-            image.resizable().scaledToFill()
-        } placeholder: {
-            Rectangle().fill(.quaternary)
+        AsyncImage(url: url) { phase in
+            if let image = phase.image {
+                image.resizable().scaledToFill()
+            } else if phase.error != nil, let fallback {
+                ArtworkView(url: fallback)
+            } else {
+                Rectangle().fill(.quaternary)
+            }
         }
         .accessibilityHidden(true)
     }

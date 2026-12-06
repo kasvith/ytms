@@ -9,7 +9,7 @@ struct PlayerBar: View {
     var body: some View {
         HStack(spacing: 16) {
             HStack(spacing: 12) {
-                Button { showsNowPlaying.wrappedValue = true } label: {
+                Button { showsNowPlaying?.wrappedValue = true } label: {
                     ArtworkView(url: player.current?.artworkURL)
                         .frame(width: 46, height: 46)
                         .clipShape(.rect(cornerRadius: 8))
@@ -31,9 +31,9 @@ struct PlayerBar: View {
                 HStack(spacing: 8) {
                     Text(timeText(player.position))
                     SeekBar()
-                    Text("-" + timeText(max(0, player.duration - player.position)))
+                    Text("−\(timeText(max(0, player.duration - player.position)))")
                 }
-                .font(.caption2.monospacedDigit())
+                .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
             }
             .frame(width: 380)
@@ -59,7 +59,7 @@ struct SidebarPlayerCard: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack(spacing: 10) {
-                Button { showsNowPlaying.wrappedValue = true } label: {
+                Button { showsNowPlaying?.wrappedValue = true } label: {
                     ArtworkView(url: player.current?.artworkURL)
                         .frame(width: 44, height: 44)
                         .clipShape(.rect(cornerRadius: 7))

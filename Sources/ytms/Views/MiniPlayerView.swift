@@ -26,6 +26,5 @@ struct MiniPlayerView: View {
         .containerBackground(glass ? AnyShapeStyle(.thinMaterial) : AnyShapeStyle(.windowBackground), for: .window)
     }
 
-    private var glass: Bool { liquidGlass && !reduceTransparency
-    }
+    private var glass: Bool { liquidGlass && !reduceTransparency }
 }

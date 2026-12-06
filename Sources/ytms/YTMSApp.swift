@@ -6,6 +6,8 @@ struct YTMSApp: App {
     @State private var player = Player(resolve: YTMSApp.stream)
     @State private var account = Account()
     @AppStorage("menuBarExtra") private var showsMenuBarExtra = true
+    @AppStorage("appearance") private var appearance = AppearanceMode.automatic
+    @AppStorage("accent") private var accent = AccentChoice.system
 
     nonisolated private static func stream(_ videoID: String) async throws -> ResolvedStream {
         try await ytm.stream(videoID: videoID)
@@ -22,16 +24,21 @@ struct YTMSApp: App {
                 .frame(minWidth: 900, minHeight: 600)
                 .environment(player)
                 .environment(account)
+                .tint(accent.color)
+                // NSApp's appearance reaches every window (Settings, the mini player, the menu bar
+                // item); preferredColorScheme would only reach this one.
+                .onChange(of: appearance, initial: true) { NSApp.appearance = appearance.nsAppearance }
                 .onAppear {
                     SpaceToPlay.install(player)
                     #if DEBUG
                     DevHarness.start(player: player, account: account)
                     #endif
                 }
+                .task { await account.restore() }
         }
         .commands { PlayerCommands(player: player) }
         Window("Mini Player", id: "mini") {
-            MiniPlayerView().environment(player)
+            MiniPlayerView().environment(player).tint(accent.color)
         }
         .windowLevel(.floating)
         .windowStyle(.hiddenTitleBar)
@@ -40,10 +47,10 @@ struct YTMSApp: App {
         .defaultPosition(.topTrailing)
         .keyboardShortcut("m", modifiers: [.command, .option])
         Settings {
-            SettingsView().environment(player)
+            SettingsView().environment(player).tint(accent.color)
         }
         MenuBarExtra("ytms", systemImage: "music.note", isInserted: $showsMenuBarExtra) {
-            MenuBarPlayer().environment(player)
+            MenuBarPlayer().environment(player).tint(accent.color)
         }
         .menuBarExtraStyle(.window)
     }

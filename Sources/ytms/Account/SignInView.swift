@@ -6,13 +6,23 @@ import WebKit
 struct SignInView: View {
     let onSignedIn: (String) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var web: (page: WebPage, store: WKWebsiteDataStore)?
+    @State private var done = false
+
+    static let start = URL(string:
+        "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F")!
+    /// WebKit's own user agent has no "Version/… Safari/…", so Google and YouTube Music treat it as an
+    /// unknown browser. Say it's Safari, which is the engine it is.
+    static let userAgent =
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+        + "Version/26.0 Safari/605.1.15"
 
     var body: some View {
         VStack(spacing: 0) {
-            SignInWebView { header in
-                onSignedIn(header)
-                dismiss()
+            VStack {
+                if let web { WebView(web.page) } else { ProgressView() }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
             HStack {
                 Text("ytms keeps your session in your Keychain, on this Mac only.")
@@ -25,58 +35,39 @@ struct SignInView: View {
             .padding(12)
         }
         .frame(width: 480, height: 700)
-    }
-}
-
-/// The web view's cookie store is non-persistent: ytms keeps the only copy of the session, so
-/// cookie rotation never leaves a stale twin behind for Google to flag as stolen.
-private struct SignInWebView: NSViewRepresentable {
-    static let start = URL(string:
-        "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F")!
-    /// WKWebView's own user agent has no "Version/… Safari/…", so Google and YouTube Music treat it
-    /// as an unknown browser. Say it's Safari, which is the engine it is.
-    static let userAgent =
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) "
-        + "Version/26.0 Safari/605.1.15"
-
-    let onSignedIn: (String) -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(onSignedIn: onSignedIn) }
-
-    func makeNSView(context: Context) -> WKWebView {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        let view = WKWebView(frame: .zero, configuration: config)
-        view.customUserAgent = Self.userAgent
-        view.navigationDelegate = context.coordinator
-        view.load(URLRequest(url: Self.start))
-        return view
+        .onAppear(perform: open)
+        .onChange(of: web?.page.isLoading) { finishIfSignedIn() }
     }
 
-    func updateNSView(_ view: WKWebView, context: Context) {}
+    /// The cookie store is non-persistent: ytms keeps the only copy of the session, so cookie
+    /// rotation never leaves a stale twin behind for Google to flag as stolen.
+    private func open() {
+        guard web == nil else { return }
+        let store = WKWebsiteDataStore.nonPersistent()
+        var configuration = WebPage.Configuration()
+        configuration.websiteDataStore = store
+        let page = WebPage(configuration: configuration)
+        page.customUserAgent = Self.userAgent
+        _ = page.load(URLRequest(url: Self.start))
+        web = (page, store)
+    }
 
-    @MainActor final class Coordinator: NSObject, WKNavigationDelegate {
-        private let onSignedIn: (String) -> Void
-        private var done = false
-
-        init(onSignedIn: @escaping (String) -> Void) { self.onSignedIn = onSignedIn }
-
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            guard !done, webView.url?.host == "music.youtube.com" else { return }
-            Task {
-                let all = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
-                let cookies = all.filter { Self.applies($0.domain, to: "music.youtube.com") }
-                // Landing there signed out also gets here; only a signed-in session has SAPISID.
-                guard !done, cookies.contains(where: { $0.name == "SAPISID" }) else { return }
-                done = true
-                onSignedIn(cookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; "))
-            }
+    private func finishIfSignedIn() {
+        guard let web, !done, !web.page.isLoading, web.page.url?.host == "music.youtube.com" else { return }
+        Task {
+            let cookies = await web.store.httpCookieStore.allCookies()
+                .filter { Self.applies($0.domain, to: "music.youtube.com") }
+            // Landing there signed out also gets here; only a signed-in session has SAPISID.
+            guard !done, cookies.contains(where: { $0.name == "SAPISID" }) else { return }
+            done = true
+            onSignedIn(cookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; "))
+            dismiss()
         }
+    }
 
-        /// Whether a cookie set for `domain` (".youtube.com", "music.youtube.com") is sent to `host`.
-        static func applies(_ domain: String, to host: String) -> Bool {
-            let domain = domain.trimmingCharacters(in: CharacterSet(charactersIn: ".")).lowercased()
-            return !domain.isEmpty && (host == domain || host.hasSuffix("." + domain))
-        }
+    /// Whether a cookie set for `domain` (".youtube.com", "music.youtube.com") is sent to `host`.
+    static func applies(_ domain: String, to host: String) -> Bool {
+        let domain = domain.trimmingCharacters(in: CharacterSet(charactersIn: ".")).lowercased()
+        return !domain.isEmpty && (host == domain || host.hasSuffix("." + domain))
     }
 }

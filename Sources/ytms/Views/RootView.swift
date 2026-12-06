@@ -13,8 +13,6 @@ struct RootView: View {
     @State private var query = ""
     @State private var submittedQuery = ""
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
-    @AppStorage("appearance") private var appearance = AppearanceMode.automatic
-    @AppStorage("accent") private var accent = AccentChoice.system
 
     var body: some View {
         NavigationSplitView {
@@ -61,7 +59,9 @@ struct RootView: View {
         .toolbar {
             if style == .toolbar {
                 ToolbarItemGroup(placement: .principal) { TransportButtons() }
+                // Its own glass, as in Music: sharing the buttons' capsule crowded both.
                 ToolbarItem(placement: .principal) { NowPlayingLCD() }
+                    .sharedBackgroundVisibility(.hidden)
             }
             ToolbarItem(placement: .primaryAction) { AccountButton() }
             ToolbarItem(placement: .primaryAction) {
@@ -78,7 +78,5 @@ struct RootView: View {
         .toolbarVisibility(showsNowPlaying ? .hidden : .automatic, for: .windowToolbar)
         .environment(\.showsNowPlaying, $showsNowPlaying)
         .focusedSceneValue(\.nowPlaying, $showsNowPlaying)
-        .tint(accent.color)
-        .preferredColorScheme(appearance.colorScheme)
     }
 }

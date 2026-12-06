@@ -2,13 +2,15 @@ import SwiftUI
 
 /// The Settings scene: toolbar tabs, each a grouped Form of stock controls.
 struct SettingsView: View {
-    @AppStorage("settingsTab") private var tab = "appearance"
+    enum Pane: String { case general, appearance, playback }
+
+    @AppStorage("settingsTab") private var tab = Pane.appearance
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab("General", systemImage: "gearshape", value: "general") { GeneralPane() }
-            Tab("Appearance", systemImage: "circle.lefthalf.filled", value: "appearance") { AppearancePane() }
-            Tab("Playback", systemImage: "waveform", value: "playback") { PlaybackPane() }
+            Tab("General", systemImage: "gearshape", value: .general) { GeneralPane() }
+            Tab("Appearance", systemImage: "circle.lefthalf.filled", value: .appearance) { AppearancePane() }
+            Tab("Playback", systemImage: "waveform", value: .playback) { PlaybackPane() }
         }
         .frame(width: 540)
     }

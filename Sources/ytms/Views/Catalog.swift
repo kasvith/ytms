@@ -22,10 +22,6 @@ extension QueueItem {
     }
 }
 
-extension Shelf: Identifiable {
-    public var id: Int { hashValue }
-}
-
 extension ShelfItem: Identifiable {
     public var id: String {
         switch self {
@@ -165,14 +161,16 @@ struct ShelfView: View {
                 } else {
                     LazyHStack(alignment: .top, spacing: 16) {
                         ForEach(shelf.items) { item in
-                            if let track = item.track {
-                                Button { TrackActions.play(tracks, from: track, on: player) } label: {
-                                    CardView(item: item)
-                                }
+                            VStack {   // one view per item, whichever kind: keeps the lazy stack's fast path
+                                if let track = item.track {
+                                    Button { TrackActions.play(tracks, from: track, on: player) } label: {
+                                        CardView(item: item)
+                                    }
                                     .buttonStyle(.plain)
                                     .modifier(TrackActions(tracks: tracks, start: track))
-                            } else {
-                                CardView(item: item)   // album, playlist and artist pages come next
+                                } else {
+                                    CardView(item: item)   // album, playlist and artist pages come next
+                                }
                             }
                         }
                     }

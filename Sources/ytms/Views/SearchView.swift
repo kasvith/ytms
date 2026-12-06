@@ -35,10 +35,12 @@ struct SearchView: View {
                     }
                 }
                 ForEach(results?.sections ?? []) { section in
-                    if section.items.allSatisfy({ $0.track != nil }) {
-                        trackList(section)
-                    } else {
-                        ShelfView(shelf: section)
+                    VStack(alignment: .leading) {   // one view per section: keeps the lazy stack's fast path
+                        if section.items.allSatisfy({ $0.track != nil }) {
+                            trackList(section)
+                        } else {
+                            ShelfView(shelf: section)
+                        }
                     }
                 }
             }

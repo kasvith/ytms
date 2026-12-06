@@ -61,7 +61,9 @@ public enum ShelfItem: Sendable, Hashable {
     case artist(ArtistCard)
 }
 
-public struct Shelf: Sendable, Hashable {
+public struct Shelf: Sendable, Hashable, Identifiable {
+    /// Given when the page is read, so two alike shelves stay two.
+    public let id = UUID()
     /// Nil for search's flat result list, which YouTube Music shows without a heading.
     public let title: String?
     public let items: [ShelfItem]

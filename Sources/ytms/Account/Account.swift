@@ -7,16 +7,28 @@ import YTMKit
 final class Account {
     private(set) var info: AccountInfo?
     private(set) var isSignedIn = false
-    private(set) var problem: String?
+    var problem: String?
+
+    /// For `.alert(isPresented:)`: dismissing the alert clears the problem.
+    var showsProblem: Bool {
+        get { problem != nil }
+        set { if !newValue { problem = nil } }
+    }
 
     nonisolated private static let key = "youtube-cookies"
     @ObservationIgnored private var session: YouTubeSession?
 
-    init() {
-        if let saved = Keychain.string(for: Self.key) {
-            Task { await signIn(cookies: saved) }
-        }
+    @ObservationIgnored private var restored = false
+
+    /// Signs back in with the saved session. Off the main thread: a Keychain read can wait on
+    /// macOS's "allow access" dialog (every rebuild while ad-hoc signed), and the UI mustn't.
+    func restore() async {
+        guard !restored else { return }
+        restored = true
+        if let saved = await Self.savedCookies() { await signIn(cookies: saved) }
     }
+
+    @concurrent nonisolated private static func savedCookies() async -> String? { Keychain.string(for: key) }
 
     func signIn(cookies: String) async {
         problem = nil
@@ -51,6 +63,7 @@ struct AccountButton: View {
     @State private var signingIn = false
 
     var body: some View {
+        @Bindable var account = account
         Group {
             if account.isSignedIn {
                 Menu {
@@ -65,11 +78,15 @@ struct AccountButton: View {
                 }
             } else {
                 Button("Sign In", systemImage: "person.crop.circle") { signingIn = true }
-                    .help(account.problem ?? "Sign in with your Google account")
+                    .help("Sign in with your Google account")
             }
         }
         .sheet(isPresented: $signingIn) {
             SignInView { cookies in Task { await account.signIn(cookies: cookies) } }
         }
+        .alert("YouTube account", isPresented: $account.showsProblem, presenting: account.problem) { _ in
+            if !account.isSignedIn { Button("Sign In…") { signingIn = true } }
+            Button("OK", role: .cancel) {}
+        } message: { Text($0) }
     }
 }
