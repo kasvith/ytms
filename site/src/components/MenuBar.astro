@@ -10,7 +10,8 @@ import { albums as A, nowPlaying as now } from '../data/site';
     <div class="menubar t12">
       <b>Finder</b><span>File</span><span>Edit</span><span>View</span><span>Go</span><span>Window</span>
       <span class="grow"></span>
-      <span class="status"><Icon name="note" /></span><span>Sat 6 Dec</span><span>9:41</span>
+      <!-- The app icon's mark, two songs into one, as a one-colour menu bar glyph. -->
+      <span class="status"><svg viewBox="0 0 24 24" class="ic mark"><path d="M18.7 4C18.7 9.8 12 10.3 12 15.3" opacity=".5" /><path d="M5.3 4C5.3 9.8 12 10.3 12 15.3V20" /></svg></span><span>Sat 6 Dec</span><span>9:41</span>
     </div>
 
     <div class="extra g">
@@ -54,6 +55,7 @@ import { albums as A, nowPlaying as now } from '../data/site';
   .grow { flex: 1; min-width: 0; }
   .status { display: grid; place-items: center; width: 2.6em; height: 2.1em; border-radius: 0.5em; background: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.18)); }
   .status .ic { width: 1.5em; height: 1.5em; }
+  .mark { stroke-width: 2.8; }
 
   .extra { position: absolute; top: 3.2em; right: 10em; width: 28em; display: flex; flex-direction: column; gap: 0.7em; padding: 1.2em; border-radius: 1.6em; }
   .row { display: flex; align-items: center; gap: 1em; min-width: 0; }
