@@ -31,8 +31,17 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 cp "$RELEASE_DIR/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
 cp "Packaging/Info.plist"   "$APP/Contents/Info.plist"
-if [ -f "Assets/AppIcon/ytms.icns" ]; then
-    cp "Assets/AppIcon/ytms.icns" "$APP/Contents/Resources/AppIcon.icns"
+# The icon: "Two into one", from its 1024 px master (the art keeps the macOS grid's transparent margin).
+# ponytail: one look only; dark, clear and tinted need an Icon Composer .icon compiled by actool.
+ICON="Assets/AppIcon/ytms-icon-1024.png"
+if [ -f "$ICON" ]; then
+    ICONSET="$(mktemp -d)/AppIcon.iconset"
+    mkdir -p "$ICONSET"
+    for size in 16 32 128 256 512; do
+        sips -z "$size" "$size" "$ICON" --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
+        sips -z $((size * 2)) $((size * 2)) "$ICON" --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
+    done
+    iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
     /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$APP/Contents/Info.plist"
 fi
 printf 'APPL????' > "$APP/Contents/PkgInfo"
