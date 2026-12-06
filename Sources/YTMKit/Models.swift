@@ -85,6 +85,35 @@ public struct HomePage: Sendable, Hashable {
     public let continuation: String?
 }
 
+/// An album's or a playlist's page: what it is, who made it, and its songs, a page at a time.
+public struct CollectionPage: Sendable, Hashable {
+    public let title: String
+    /// What it is and when ("Album • 2018", "Playlist • 2026").
+    public let subtitle: String
+    /// The album's artists, or the playlist's owner; empty when YouTube Music doesn't link one.
+    public let artists: [BrowseLink]
+    /// "22 songs • 1 hour, 20 minutes"
+    public let summary: String?
+    public let thumbnails: [Thumbnail]
+    public let isAlbum: Bool
+    public let tracks: [Track]
+    /// Pass to `collection(continuation:)` for more songs; nil at the end.
+    public let continuation: String?
+}
+
+/// An artist's page: their name and pictures, then their shelves (Top songs first, then albums,
+/// singles, videos, who fans also like, …).
+public struct ArtistPage: Sendable, Hashable {
+    public let name: String
+    /// The wide picture across the top of their page.
+    public let banner: [Thumbnail]
+    /// A square picture of them.
+    public let portrait: [Thumbnail]
+    public let shelves: [Shelf]
+    /// Every song of theirs as a playlist (`VL…`): Top songs' "See all".
+    public let songsPlaylist: String?
+}
+
 public enum SearchFilter: String, Sendable, Hashable, CaseIterable {
     case songs, videos, albums, artists, playlists, podcasts
 

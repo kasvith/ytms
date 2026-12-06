@@ -30,7 +30,7 @@ struct SearchView: View {
                                 .buttonStyle(.plain)
                                 .modifier(TrackActions(tracks: [track], start: track))
                         } else {
-                            CardView(item: top, size: 180)
+                            PageLink(item: top) { CardView(item: top, size: 180) }
                         }
                     }
                 }

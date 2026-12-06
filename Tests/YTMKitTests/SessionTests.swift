@@ -127,6 +127,53 @@ final class Changes: @unchecked Sendable {
     }
 }
 
+@Suite struct CollectionParsing {
+    @Test func album() throws {
+        let page = try #require(Pages.collection(try fixture("album"), browseID: "MPREb_m2xZZHGzRl1"))
+        #expect(page.title == "Bohemian Rhapsody (The Original Soundtrack)")
+        #expect(page.subtitle == "Album • 2018")
+        #expect(page.artists.map(\.name) == ["Queen"])
+        #expect(page.summary == "22 songs • 1 hour, 20 minutes")
+        #expect(page.isAlbum)
+        #expect(page.tracks.count == 4)
+        #expect(page.tracks[0].title == "20th Century Fox Fanfare")
+        #expect(page.tracks[0].duration == 26)
+        #expect(page.tracks.allSatisfy { $0.album?.browseID == "MPREb_m2xZZHGzRl1" && !$0.thumbnails.isEmpty },
+                "an album's rows take its cover and its link")
+        #expect(page.continuation == nil)
+    }
+
+    @Test func playlist() throws {
+        let id = "VLRDCLAK5uy_l9zGPtwEeIpwVXtBZ216yRhklsre5bbOM"
+        let page = try #require(Pages.collection(try fixture("playlist_page"), browseID: id))
+        #expect(page.title == "The Hits: '70s")
+        #expect(page.subtitle == "Playlist • 2026")
+        #expect(page.summary == "143 songs • 7+ hours")
+        #expect(!page.isAlbum)
+        #expect(page.tracks.map(\.title).first == "September")
+        #expect(page.tracks[0].artists.map(\.name) == ["Earth, Wind & Fire"])
+        #expect(page.continuation == "SCRUBBED_CONTINUATION_TOKEN")
+    }
+
+    @Test func artist() throws {
+        let page = try #require(Pages.artist(try fixture("artist")))
+        #expect(page.name == "Queen")
+        #expect(page.banner.last?.width == 2432)
+        #expect(page.portrait.first?.width == 544, "the square picture, not the banner")
+        #expect(page.songsPlaylist == "VLOLAK5uy_k1shthGfZd9raDVyW94KdQI-Mv1zbvGsQ")
+        #expect(page.shelves.first?.title == "Top songs")
+        guard case .track(let song)? = page.shelves.first?.items.first else { Issue.record("not a song"); return }
+        #expect(song.title == "Bohemian Rhapsody")
+        #expect(song.album?.name == "A Night At The Opera")
+        #expect(page.shelves.map(\.title).contains("Fans might also like"))
+        #expect(Pages.artist(try fixture("album")) == nil)
+    }
+
+    @Test func notACollection() throws {
+        #expect(Pages.collection(try fixture("home"), browseID: "VLx") == nil)
+    }
+}
+
 @Suite struct Challenges {
     @Test func playerScripts() {
         let iframe = #"var scriptUrl = 'https:\/\/www.youtube.com\/s\/player\/05692067\/www-widgetapi.vflset\/www-widgetapi.js';"#

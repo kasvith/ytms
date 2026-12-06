@@ -2,6 +2,15 @@ import SwiftUI
 
 enum SidebarItem: Hashable {
     case home, explore, liked, albums, artists, history, downloads, search
+    /// An album (`MPREb_…`) or a playlist (`VL…`).
+    case collection(String)
+    /// An artist (`UC…`).
+    case artist(String)
+}
+
+extension EnvironmentValues {
+    /// The page the main window shows: cards and links set it to open theirs.
+    @Entry var page: Binding<SidebarItem>?
 }
 
 /// The main window, laid out as in the design: the sidebar as a glass panel inset from the
@@ -41,12 +50,13 @@ struct RootView: View {
                         .transition(.rise(reduceMotion: reduceMotion))
                         .padding(.horizontal, 4)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        // The window's first focus: not the search field (Space would type into
-                        // it) nor, with keyboard navigation on, Shuffle. defaultFocus alone loses.
+                        // The window's first focus, and again on each new page (its old one going
+                        // took focus with it): not the search field (Space would type into it) nor,
+                        // with keyboard navigation on, Shuffle. defaultFocus alone loses.
                         .focusable()
                         .focusEffectDisabled()
                         .focused($pageHasFocus)
-                        .task { pageHasFocus = true }
+                        .task(id: selection) { pageHasFocus = true }
                         .safeAreaInset(edge: .bottom) {
                             if style == .bar { PlayerBar(showsUpNext: $showsUpNext) }
                         }
@@ -100,6 +110,7 @@ struct RootView: View {
         }
         .animation(.spring(duration: 0.4, bounce: 0.15), value: showsNowPlaying)
         .environment(\.showsNowPlaying, $showsNowPlaying)
+        .environment(\.page, $selection)
         .focusedSceneValue(\.nowPlaying, $showsNowPlaying)
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: .devUI)) { note in
@@ -109,6 +120,8 @@ struct RootView: View {
             case "explore": selection = .explore
             case "liked": selection = .liked
             case "search": selection = .search
+            case let id? where id.hasPrefix("VL") || id.hasPrefix("MPRE"): selection = .collection(id)
+            case let id? where id.hasPrefix("UC"): selection = .artist(id)
             default: break
             }
             if let open = ask["upNext"] as? Bool { showsUpNext = open }
@@ -125,6 +138,10 @@ struct RootView: View {
             LikedSongsView()
         case .search:
             SearchView(query: submittedQuery)
+        case .collection(let id):
+            CollectionView(browseID: id)
+        case .artist(let id):
+            ArtistView(browseID: id)
         default:
             ContentUnavailableView("Coming soon", systemImage: "music.note",
                                    description: Text("This page isn't built yet."))

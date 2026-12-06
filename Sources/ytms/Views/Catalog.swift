@@ -62,6 +62,32 @@ extension ShelfItem: Identifiable {
     }
 
     var isArtist: Bool { if case .artist = self { true } else { false } }
+
+    /// The page a card opens; nil for songs, which play.
+    var page: SidebarItem? {
+        switch self {
+        case .album(let a): .collection(a.browseID)
+        case .playlist(let p): .collection(p.browseID)
+        case .artist(let a): .artist(a.browseID)
+        case .track: nil
+        }
+    }
+}
+
+/// A card that opens its album, playlist or artist.
+struct PageLink<Label: View>: View {
+    let item: ShelfItem
+    @ViewBuilder let label: Label
+    @Environment(\.page) private var page
+
+    var body: some View {
+        Button(action: open) { label }
+            .buttonStyle(.plain)
+    }
+
+    private func open() {
+        if let target = item.page { page?.wrappedValue = target }
+    }
 }
 
 /// Plays `tracks` from `start`, and puts the song menu on right-click.
@@ -83,6 +109,7 @@ struct SongMenu: View {
     let track: Track
     @Environment(Player.self) private var player
     @Environment(Account.self) private var account
+    @Environment(\.page) private var page
 
     var body: some View {
         Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
@@ -90,6 +117,9 @@ struct SongMenu: View {
         }
         Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
             player.addToQueue([QueueItem(track)])
+        }
+        if let album = track.album?.browseID {
+            Button("Go to Album", systemImage: "square.stack") { page?.wrappedValue = .collection(album) }
         }
         if account.isSignedIn {
             Divider()
@@ -115,11 +145,13 @@ struct CardView: View {
     let item: ShelfItem
     /// A fixed width; nil fills the grid column.
     var size: CGFloat?
+    /// Width over height of the picture: square, or 16:9 for a video shown big.
+    var aspectRatio: CGFloat = 1
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Color.clear
-                .aspectRatio(1, contentMode: .fit)
+                .aspectRatio(aspectRatio, contentMode: .fit)
                 .overlay { art }
                 .clipShape(item.isArtist ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 8)))
             Text(item.title).fontWeight(.semibold).lineLimit(1)
@@ -234,7 +266,7 @@ struct ShelfView: View {
 
     var body: some View {
         let tracks = shelf.items.compactMap(\.track)
-        let songs = !tracks.isEmpty && tracks.count == shelf.items.count
+        let songs = !tracks.isEmpty && tracks.count == shelf.items.count && !tracks.allSatisfy(\.isVideo)
         VStack(alignment: .leading, spacing: songs ? 6 : 12) {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -302,24 +334,28 @@ struct ShelfView: View {
         let count = max(2, columns - 1)
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: count), spacing: 16) {
             ForEach(shelf.items.prefix(count)) { item in
-                Color.clear
-                    .frame(height: 120)
-                    .overlay { ArtworkView(url: item.thumbnails.url(atLeast: 400)) }
-                    .overlay {
-                        LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
-                    }
-                    .overlay(alignment: .bottomLeading) {
-                        Text(item.title)
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(.white)
-                            .lineLimit(2)
-                            .padding(12)
-                    }
-                    .clipShape(.rect(cornerRadius: 14))
-                    .shadow(color: .black.opacity(0.3), radius: 12, y: 10)
-                    .modifier(CardHover())
+                PageLink(item: item) { mix(item) }
             }
         }
+    }
+
+    private func mix(_ item: ShelfItem) -> some View {
+        Color.clear
+            .frame(height: 120)
+            .overlay { ArtworkView(url: item.thumbnails.url(atLeast: 400)) }
+            .overlay {
+                LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
+            }
+            .overlay(alignment: .bottomLeading) {
+                Text(item.title)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .padding(12)
+            }
+            .clipShape(.rect(cornerRadius: 14))
+            .shadow(color: .black.opacity(0.3), radius: 12, y: 10)
+            .modifier(CardHover())
     }
 
     private func cards(_ tracks: [Track]) -> some View {
@@ -334,7 +370,7 @@ struct ShelfView: View {
                         .buttonStyle(.plain)
                         .modifier(TrackActions(tracks: tracks, start: track))
                     } else {
-                        CardView(item: item)   // album, playlist and artist pages come next
+                        PageLink(item: item) { CardView(item: item) }
                     }
                 }
             }

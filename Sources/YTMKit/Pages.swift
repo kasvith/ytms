@@ -82,6 +82,48 @@ enum Pages {
         return (tracks, shelf.flatMap(nextToken) ?? itemToken(rows))
     }
 
+    /// An album's or a playlist's page: the head (`musicResponsiveHeaderRenderer`, wrapped in an
+    /// editable header on the account's own playlists) and the first songs. An album's rows carry
+    /// no cover or album of their own: they get the album's.
+    static func collection(_ v: JSON, browseID: String) -> CollectionPage? {
+        let tab = v["contents"]["twoColumnBrowseResultsRenderer"]["tabs"][0]["tabRenderer"]
+        let head = tab["content"]["sectionListRenderer"]["contents"][0]
+        let editable = head["musicEditablePlaylistDetailHeaderRenderer"]["header"]["musicResponsiveHeaderRenderer"]
+        let h = editable.isNull ? head["musicResponsiveHeaderRenderer"] : editable
+        guard let title = text(h["title"]) else { return nil }
+        let thumbs = thumbnails(h["thumbnail"])
+        let artists = artistLinks(h["straplineTextOne"]["runs"].array)
+        let isAlbum = browseID.hasPrefix("MPRE")
+        var (tracks, token) = playlist(v)
+        if isAlbum {
+            tracks = tracks.map { t in
+                Track(videoID: t.videoID, title: t.title, artists: t.artists.isEmpty ? artists : t.artists,
+                      album: t.album ?? BrowseLink(name: title, browseID: browseID), duration: t.duration,
+                      thumbnails: t.thumbnails.isEmpty ? thumbs : t.thumbnails, isExplicit: t.isExplicit,
+                      isVideo: t.isVideo)
+            }
+        }
+        return CollectionPage(title: title, subtitle: text(h["subtitle"]) ?? "", artists: artists,
+                              summary: text(h["secondSubtitle"]), thumbnails: thumbs, isAlbum: isAlbum,
+                              tracks: tracks, continuation: token)
+    }
+
+    /// An artist's page: an immersive header (a wide banner), or a visual one on smaller artists
+    /// (with a square picture of its own); the square picture is also the page's microformat one.
+    static func artist(_ v: JSON) -> ArtistPage? {
+        let immersive = v["header"]["musicImmersiveHeaderRenderer"]
+        let h = immersive.isNull ? v["header"]["musicVisualHeaderRenderer"] : immersive
+        guard let name = text(h["title"]) else { return nil }
+        let tab = v["contents"]["singleColumnBrowseResultsRenderer"]["tabs"][0]["tabRenderer"]
+        let contents = tab["content"]["sectionListRenderer"]["contents"]
+        let square = thumbnailList(v["microformat"]["microformatDataRenderer"]["thumbnail"]["thumbnails"])
+        let songs = contents.array.lazy
+            .compactMap { $0["musicShelfRenderer"]["bottomEndpoint"]["browseEndpoint"]["browseId"].string }.first
+        return ArtistPage(name: name, banner: thumbnails(h["thumbnail"]),
+                          portrait: square.isEmpty ? thumbnails(h["foregroundThumbnail"]) : square,
+                          shelves: shelves(contents), songsPlaylist: songs)
+    }
+
     // MARK: Shelves and items
 
     static func shelves(_ contents: JSON) -> [Shelf] {
@@ -219,7 +261,11 @@ enum Pages {
 
     /// The thumbnails under a `musicThumbnailRenderer` wrapper.
     static func thumbnails(_ v: JSON) -> [Thumbnail] {
-        v["musicThumbnailRenderer"]["thumbnail"]["thumbnails"].array.compactMap { t in
+        thumbnailList(v["musicThumbnailRenderer"]["thumbnail"]["thumbnails"])
+    }
+
+    static func thumbnailList(_ v: JSON) -> [Thumbnail] {
+        v.array.compactMap { t in
             guard var raw = t["url"].string else { return nil }
             if raw.hasPrefix("//") { raw = "https:" + raw }
             guard let url = URL(string: raw) else { return nil }

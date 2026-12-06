@@ -186,7 +186,8 @@ final class DevHarness {
             "seconds": ["type": "number"], "level": ["type": "number"],
         ], required: ["action"]),
         tool("ui", "Show a page, open or close Up Next and Now Playing, as clicking them would.", [
-            "page": ["type": "string", "enum": ["home", "explore", "liked", "search"]],
+            "page": ["type": "string",
+                     "description": "home, explore, liked, search, or an album (MPREb_…), playlist (VL…) or artist (UC…) id"],
             "upNext": ["type": "boolean"], "nowPlaying": ["type": "boolean"],
         ]),
     ]

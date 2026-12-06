@@ -67,6 +67,28 @@ public actor YTMClient {
         Pages.searchContinuation(try await call("search", ["continuation": .string(continuation)]))
     }
 
+    /// An album's (`MPREb_…`) or a playlist's (`VL…`) page, with its first songs.
+    public func collection(_ browseID: String) async throws -> CollectionPage {
+        let v = try await call("browse", ["browseId": .string(browseID)])
+        guard let page = Pages.collection(v, browseID: browseID) else {
+            throw YTMError.badResponse("no album or playlist at \(browseID)")
+        }
+        return page
+    }
+
+    /// An artist's page (`UC…`).
+    public func artist(_ browseID: String) async throws -> ArtistPage {
+        guard let page = Pages.artist(try await call("browse", ["browseId": .string(browseID)])) else {
+            throw YTMError.badResponse("no artist at \(browseID)")
+        }
+        return page
+    }
+
+    /// More of a playlist's songs, from `CollectionPage.continuation`.
+    public func collection(continuation: String) async throws -> (tracks: [Track], continuation: String?) {
+        Pages.playlist(try await call("browse", ["continuation": .string(continuation)]))
+    }
+
     /// A URL AVPlayer can play for `videoID`. Resolve again once `expiresAt` has passed.
     public func stream(videoID: String) async throws -> ResolvedStream {
         await withPlaylist(try await resolveStream(videoID: videoID))

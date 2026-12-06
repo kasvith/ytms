@@ -49,15 +49,19 @@ struct LikedSongsView: View {
     }
 }
 
-/// An album or playlist's head: the cover, what it is, its name, a summary, Play, Shuffle and More.
+/// An album or playlist's head: the cover, what it is, its name, who made it, a summary, Play,
+/// Shuffle and More.
 struct CollectionHeader: View {
     let kicker: String
     let title: String
+    /// The album's artists, in the accent; clicking opens the first one's page.
+    var by: [BrowseLink] = []
     let art: URL?
     let summary: String
     let tracks: [Track]
     let source: String
     @Environment(Player.self) private var player
+    @Environment(\.page) private var page
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 24) {
@@ -68,6 +72,12 @@ struct CollectionHeader: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(kicker).font(.callout.weight(.semibold)).foregroundStyle(.secondary)
                 Text(title).font(.system(size: 32, weight: .heavy))
+                if !by.isEmpty {
+                    Button(by.map(\.name).joined(separator: ", "), action: openArtist)
+                        .buttonStyle(.plain)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.tint)
+                }
                 Text(summary).foregroundStyle(.secondary)
                 HStack(spacing: 8) {
                     Button("Play", systemImage: "play.fill") {
@@ -106,21 +116,34 @@ struct CollectionHeader: View {
             .lineLimit(1)
         }
     }
+
+    private func openArtist() {
+        if let id = by.lazy.compactMap(\.browseID).first { page?.wrappedValue = .artist(id) }
+    }
 }
 
-/// Songs as a table: Title (with the cover), Artist, Album, Time, and a "…" menu on hover.
+/// Songs as a table: Title (with the cover), Artist, Album, Time, and a "…" menu on hover. An
+/// album's is numbered instead: #, Title, Time.
 struct SongTable: View {
     let tracks: [Track]
     let source: String
+    var numbered = false
 
-    static let columns: [Columns.Width] = [.share(1.5), .share(1), .share(1), .fixed(56)]
+    static func columns(numbered: Bool) -> [Columns.Width] {
+        numbered ? [.fixed(28), .share(1), .fixed(56)] : [.share(1.5), .share(1), .share(1), .fixed(56)]
+    }
 
     var body: some View {
         HStack(spacing: 12) {
-            Columns(widths: Self.columns) {
-                Text("Title")
-                Text("Artist")
-                Text("Album")
+            Columns(widths: Self.columns(numbered: numbered)) {
+                if numbered {
+                    Text("#").frame(maxWidth: .infinity, alignment: .trailing)
+                    Text("Title")
+                } else {
+                    Text("Title")
+                    Text("Artist")
+                    Text("Album")
+                }
                 Text("Time").frame(maxWidth: .infinity, alignment: .trailing)
             }
             Color.clear.frame(width: 24)
@@ -130,14 +153,17 @@ struct SongTable: View {
         .padding(.horizontal, 10)
         .frame(height: 26)
         .accessibilityHidden(true)
-        ForEach(tracks) { track in
-            SongTableRow(track: track, tracks: tracks, source: source)
+        // By place: a playlist can hold a song twice.
+        ForEach(Array(tracks.enumerated()), id: \.offset) { n, track in
+            SongTableRow(track: track, number: numbered ? n + 1 : nil, tracks: tracks, source: source)
         }
     }
 }
 
 private struct SongTableRow: View {
     let track: Track
+    /// The album's track number; nil in a playlist's table.
+    let number: Int?
     let tracks: [Track]
     let source: String
     @Environment(Player.self) private var player
@@ -147,17 +173,25 @@ private struct SongTableRow: View {
         let isCurrent = player.current?.videoID == track.videoID
         HStack(spacing: 12) {
             Button { TrackActions.play(tracks, from: track, on: player, source: source) } label: {
-                Columns(widths: SongTable.columns) {
-                    HStack(spacing: 10) {
-                        ArtworkView(url: track.thumbnails.url(atLeast: 64))
-                            .frame(width: 32, height: 32)
-                            .clipShape(.rect(cornerRadius: 4))
-                        Text(track.title)
-                            .fontWeight(.medium)
-                            .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                Columns(widths: SongTable.columns(numbered: number != nil)) {
+                    if let number {
+                        ZStack(alignment: .trailing) {
+                            Text(number, format: .number).monospacedDigit().foregroundStyle(.secondary)
+                                .opacity(isCurrent ? 0 : 1)
+                            if isCurrent { EqualizerBars(isPlaying: player.isPlaying) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        title(isCurrent)
+                    } else {
+                        HStack(spacing: 10) {
+                            ArtworkView(url: track.thumbnails.url(atLeast: 64))
+                                .frame(width: 32, height: 32)
+                                .clipShape(.rect(cornerRadius: 4))
+                            title(isCurrent)
+                        }
+                        Text(track.artists.map(\.name).joined(separator: ", ")).foregroundStyle(.secondary)
+                        Text(track.album?.name ?? "").foregroundStyle(.secondary)
                     }
-                    Text(track.artists.map(\.name).joined(separator: ", ")).foregroundStyle(.secondary)
-                    Text(track.album?.name ?? "").foregroundStyle(.secondary)
                     Text(track.duration.map(timeText) ?? "")
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -181,11 +215,17 @@ private struct SongTableRow: View {
             .opacity(hovering || isCurrent ? 1 : 0)
         }
         .padding(.horizontal, 10)
-        .frame(height: 46)
+        .frame(height: number == nil ? 46 : 38)
         .background(isCurrent ? AnyShapeStyle(.fill.tertiary) : hovering ? AnyShapeStyle(.fill.quaternary)
                         : AnyShapeStyle(.clear),
                     in: .rect(cornerRadius: 7))
         .onHover { hovering = $0 }
         .contextMenu { SongMenu(track: track) }
+    }
+
+    private func title(_ isCurrent: Bool) -> some View {
+        Text(track.title)
+            .fontWeight(.medium)
+            .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
     }
 }

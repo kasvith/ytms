@@ -1,0 +1,63 @@
+import SwiftUI
+import YTMKit
+
+/// An album's or a playlist's page: its head, then its songs; a long playlist's rest loads in
+/// behind the first hundred.
+struct CollectionView: View {
+    let browseID: String
+    @State private var page: CollectionPage?
+    @State private var tracks: [Track] = []
+    @State private var error: String?
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if let page {
+                    CollectionHeader(kicker: dotted(page.subtitle), title: page.title,
+                                     by: page.isAlbum ? page.artists : [],
+                                     art: page.thumbnails.url(atLeast: 400),
+                                     summary: dotted(page.summary ?? ""), tracks: tracks, source: page.title)
+                        .padding(.bottom, 16)
+                    SongTable(tracks: tracks, source: page.title, numbered: page.isAlbum)
+                }
+            }
+            .padding(.horizontal, 4)
+            .padding(.bottom, 24)
+        }
+        .overlay {
+            if let error {
+                ContentUnavailableView("Couldn't load this page", systemImage: "wifi.exclamationmark",
+                                       description: Text(error))
+            } else if page == nil {
+                ProgressView()
+            }
+        }
+        .navigationTitle(page?.title ?? "")
+        .task(id: browseID) { await load() }
+    }
+
+    private func load() async {
+        do {
+            let first = try await ytm.collection(browseID)
+            page = first
+            tracks = first.tracks
+            var token = first.continuation
+            // ponytail: up to 50 more pages (~5,000 songs), one after another; load on scroll if
+            // bigger playlists show up.
+            for _ in 0..<50 {
+                guard let next = token else { break }
+                let more = try await ytm.collection(continuation: next)
+                tracks += more.tracks
+                token = more.continuation
+            }
+        } catch is CancellationError {
+        } catch where page == nil {
+            self.error = error.localizedDescription
+        } catch {}   // the first songs show; the rest stay unloaded
+    }
+
+    /// YouTube Music's "Album • 2018" as the design writes it: "Album · 2018".
+    private func dotted(_ s: String) -> String {
+        s.replacingOccurrences(of: " • ", with: " · ")
+    }
+}
