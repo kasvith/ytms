@@ -1,9 +1,10 @@
 ---
-// The song in the hero window plays along as you read. Its script drives three things off the page scroll:
-// the window's player moves from the toolbar to the floating bar to the sidebar as the window passes (until
-// you pick a style yourself); every replica's time and progress follow the page, so scrolling plays the
-// song and scrolling back rewinds it; and once the window is gone this mini player floats at the bottom.
-// Pause freezes the song; the other button scrolls back to the window. 1em = 10 design px.
+// The song in the hero window plays along as you read. Its script drives everything that moves with the
+// page scroll, from one measure so it all keeps step: while the window is pinned (#stage in index.astro) it
+// lies flat, its Home page slides under the glass, then the player moves from the toolbar to the floating
+// bar to the sidebar (until you pick a style yourself); every replica's time and progress follow the page,
+// so scrolling plays the song and scrolling back rewinds it; and once the window is gone this mini player
+// floats at the bottom. Pause freezes the song; the other button goes back to the window. 1em = 10 design px.
 import Icon from './Icon.astro';
 import { nowPlaying as now } from '../data/site';
 ---
@@ -18,7 +19,7 @@ import { nowPlaying as now } from '../data/site';
   <button type="button" id="mini-pause" class="play tint" aria-pressed="false" aria-label="Pause the demo song">
     <Icon name="pause" class="ic fill on-play" /><Icon name="play" class="ic fill on-pause" />
   </button>
-  <a href="#hero-window" class="up" aria-label="Back to the window"><Icon name="down" class="ic rotate-180" /></a>
+  <a href="#stage" class="up" aria-label="Back to the window"><Icon name="down" class="ic rotate-180" /></a>
 </div>
 
 <style>
@@ -42,6 +43,8 @@ import { nowPlaying as now } from '../data/site';
 <script>
   const root = document.documentElement;
   const win = document.getElementById('hero-window')!;
+  const stage = document.getElementById('stage')!;
+  const header = document.querySelector('header')!;
   const mini = document.getElementById('mini')!;
   const pause = document.getElementById('mini-pause')!;
   const footer = document.querySelector('footer')!;
@@ -50,6 +53,7 @@ import { nowPlaying as now } from '../data/site';
 
   // Home is 4:31; from the top of the page to the bottom it plays 1:43 to 4:22.
   const length = 271, start = 103, end = 262;
+  const clamp = (x: number) => Math.min(1, Math.max(0, x));
   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const atScroll = () => start + (end - start) * Math.min(1, scrollY / Math.max(1, root.scrollHeight - innerHeight));
   let t = start, offset = 0, paused = false, picked = false, idle = 0, queued = false;
@@ -61,16 +65,22 @@ import { nowPlaying as now } from '../data/site';
     document.querySelectorAll('[data-pos]').forEach((e) => (e.textContent = fmt(t)));
     document.querySelectorAll('[data-rem]').forEach((e) => (e.textContent = `-${fmt(length - t)}`));
 
-    const box = win.getBoundingClientRect();
-    if (!picked && !still.matches) {
-      const top = box.top / innerHeight;
-      const style = top > 0.25 ? 'toolbar' : top > -0.15 ? 'bar' : 'sidebar';
-      if (win.dataset.style !== style) {
+    // The stage pins the window for its own height less the viewport's: `enter` runs as it comes up to the
+    // header, `p` while it's pinned. Home scrolls in the first 40% of the pin; the player changes at 40% and 70%.
+    const head = header.offsetHeight, s = stage.getBoundingClientRect();
+    if (!still.matches) {
+      const enter = clamp((innerHeight - s.top) / (innerHeight - head));
+      const p = clamp((head - s.top) / (s.height - innerHeight + head));
+      stage.style.setProperty('--in', enter.toFixed(3));
+      stage.style.setProperty('--feed', clamp((p - 0.04) / 0.36).toFixed(3));
+      const style = p < 0.4 ? 'toolbar' : p < 0.7 ? 'bar' : 'sidebar';
+      if (!picked && win.dataset.style !== style) {
         win.dataset.style = style;
         styles.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.set === `style=${style}`)));
       }
     }
-    mini.dataset.show = String(box.bottom < 0 && footer.getBoundingClientRect().top > innerHeight);
+    stage.dataset.show = win.dataset.style;
+    mini.dataset.show = String(win.getBoundingClientRect().bottom < 0 && footer.getBoundingClientRect().top > innerHeight);
   }
 
   addEventListener('scroll', () => {
@@ -82,7 +92,7 @@ import { nowPlaying as now } from '../data/site';
   }, { passive: true });
   addEventListener('resize', update);
   // Picking a style yourself stops the scroll from changing it.
-  styles.forEach((b) => b.addEventListener('click', () => (picked = true)));
+  styles.forEach((b) => b.addEventListener('click', () => ((picked = true), requestAnimationFrame(update))));
   pause.addEventListener('click', () => {
     paused = !paused;
     // Carry on from where it stopped, not from wherever the page is now.

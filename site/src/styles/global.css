@@ -109,7 +109,7 @@ html { background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialia
 /* The players' artwork pulses to the beat while the page scrolls (MiniPlayer.astro plays the song along it). */
 .beat { animation: beat 0.49s ease-in-out infinite paused; }
 .scrolling:not([data-paused]) .beat { animation-play-state: running; }
-@keyframes beat { 50% { transform: scale(1.06); } }
+@keyframes beat { 50% { transform: scale(1.04); } }
 /* The mini player's Pause stops the playing row's bars too. */
 [data-paused] .eq i { animation-play-state: paused; }
 .drift { animation: drift 26s ease-in-out infinite alternate; }

@@ -188,7 +188,7 @@ const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, a
 
 <style>
   .win {
-    position: relative; aspect-ratio: 1280 / 800; overflow: hidden; font-size: calc(100cqw / 128); scroll-margin-top: 80px;
+    position: relative; aspect-ratio: 1280 / 800; overflow: hidden; font-size: calc(100cqw / 128);
     border-radius: 1.6em; background: var(--w-bg);
     box-shadow: 0 0 0 0.1em light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.6)), inset 0 0 0 0.1em light-dark(transparent, rgb(255 255 255 / 0.12)), 0 3em 8em -1em rgb(0 0 0 / 0.3);
   }
@@ -269,15 +269,11 @@ const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, a
   .vol { display: flex; align-items: center; gap: 0.6em; margin-left: 0.6em; }
   .vol .track { width: 8.4em; flex: none; height: 0.4em; }
 
-  /* Hero motion, tied to the page scroll: the window starts tipped back and lies flat as it comes in,
-     then its Home page scrolls under the glass toolbar and sidebar. Reduce Motion stops it (global.css). */
-  @supports (animation-timeline: view()) {
-    .motion { transform-origin: 50% 0; animation: win-tilt linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; }
-    .motion .win { view-timeline: --win block; }
-    .motion .content { animation: win-feed linear both; animation-timeline: --win; animation-range: cover 35% cover 70%; }
-  }
-  @keyframes win-tilt { from { transform: perspective(1800px) rotateX(14deg) scale(0.94); opacity: 0.6; } to { transform: none; opacity: 1; } }
-  @keyframes win-feed { to { transform: translateY(-26em); } }
+  /* Hero motion, set from the page scroll by MiniPlayer.astro's script, so it keeps step with the player:
+     --in (0 to 1) lays the tipped-back window flat as it comes in, --feed (0 to 1) scrolls its Home page
+     under the glass. Without the script (or with Reduce Motion) the window is simply flat and still. */
+  .motion { transform-origin: 50% 0; transform: perspective(1800px) rotateX(calc((1 - var(--in, 1)) * 14deg)) scale(calc(0.94 + 0.06 * var(--in, 1))); opacity: calc(0.6 + 0.4 * var(--in, 1)); }
+  .motion .content { transform: translateY(calc(var(--feed, 0) * -26em)); }
 
   /* The chosen player style shows; the other two step aside (up into the toolbar, down off the bottom, down
      the sidebar), so a change of style, by hand or by scrolling (MiniPlayer.astro), moves rather than cuts. */
