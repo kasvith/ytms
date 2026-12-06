@@ -157,10 +157,10 @@ func fixture(_ name: String) throws -> JSON {
         #expect(YTMClient.parseWebConfig("<html>consent page</html>") == nil)
     }
 
-    @Test func musicRequest() throws {
+    @Test func innerTubeRequest() throws {
         let web = WebConfig(version: "1.2", visitorData: "VD", fetchedAt: .now)
         let context = RequestContext(hl: "en", gl: "US", timeZone: .gmt)
-        let request = YTMClient.musicRequest("search", ["query": "q"], web: web, context: context)
+        let request = YTMClient.innerTubeRequest("search", ["query": "q"], web: web, context: context)
         #expect(request.url?.absoluteString == "https://music.youtube.com/youtubei/v1/search?prettyPrint=false")
         #expect(request.httpMethod == "POST")
         #expect(!request.httpShouldHandleCookies)

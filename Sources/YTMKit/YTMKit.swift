@@ -18,6 +18,9 @@ public actor YTMClient {
     var webTask: Task<WebConfig, Never>?
     /// Per client name: whether googlevideo cuts its file URLs off at 1 MiB here.
     var cutOff: [String: Bool] = [:]
+    /// The signed-in account's Premium status, once `account()` has learned it.
+    var isPremium: Bool?
+    let solver: ChallengeSolver
 
     /// - Parameters:
     ///   - session: what every request goes through; cookies are never stored or sent by it.
@@ -28,11 +31,17 @@ public actor YTMClient {
         self.session = session
         self.context = RequestContext(hl: hl, gl: gl, timeZone: timeZone)
         self.auth = auth
+        self.solver = ChallengeSolver(session: session)
     }
 
-    /// Sign in (a session) or out (nil); takes effect from the next request.
+    /// Sign in (a session) or out (nil); takes effect from the next request. What was learned
+    /// about the last account (its visitor ID, Premium, whether its files play) is dropped.
     public func setAuth(_ auth: (any InnerTubeAuth)?) {
         self.auth = auth
+        web = nil
+        webTask = nil
+        isPremium = nil
+        cutOff[ClientProfile.webRemix.name] = nil
     }
 
     /// The home feed, or the feed for one of its mood chips.

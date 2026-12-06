@@ -1,0 +1,157 @@
+import Foundation
+import Testing
+@testable import YTMKit
+
+/// Sign-in pieces that need no account: made-up cookies, inline answers in the shapes ytm-rs
+/// and yt-dlp document, and the Liked Music layout from a public playlist.
+@Suite struct Session {
+    static let cookies = "SOCS=CAISAiAD; SID=sid; SAPISID=abcDEF123/ghiJKL-456; "
+        + "__Secure-1PAPISID=onePAPISID_value; __Secure-3PAPISID=threePAPISID_value; SIDCC=old"
+
+    @Test func sapisidHash() throws {
+        let jar = YouTubeSession.parse(Self.cookies)
+        let header = try YouTubeSession.authorization(cookies: jar, origin: "https://music.youtube.com",
+                                                      at: Date(timeIntervalSince1970: 1_700_000_000))
+        // sha1("1700000000 <cookie> https://music.youtube.com"), per scheme.
+        #expect(header == "SAPISIDHASH 1700000000_920661c8c7a1c70b758683d77e1eb63c39cbaa9d "
+            + "SAPISID1PHASH 1700000000_ca63c3830d38401a95371d73a69868c8852abe52 "
+            + "SAPISID3PHASH 1700000000_99b967d232ea8c95c276cf84d6d2bd71caa98e62")
+        #expect(throws: YTMError.signedOut) {
+            try YouTubeSession.authorization(cookies: YouTubeSession.parse("SOCS=x"), origin: "o", at: .now)
+        }
+    }
+
+    @Test func headers() async throws {
+        let session = YouTubeSession(cookies: Self.cookies, authUser: 1, pageID: "123") { _ in }
+        let headers = try await session.headers(origin: "https://music.youtube.com")
+        #expect(headers["Cookie"] == Self.cookies)
+        #expect(headers["Authorization"]?.hasPrefix("SAPISIDHASH ") == true)
+        #expect(headers["X-Goog-AuthUser"] == "1")
+        #expect(headers["X-Goog-PageId"] == "123")
+    }
+
+    @Test func setCookieMerging() async throws {
+        let changes = Changes()
+        let session = YouTubeSession(cookies: Self.cookies) { changes.append($0) }
+        let later = "Wed, 09 Jun 2100 10:18:14 GMT"
+        let response = try #require(HTTPURLResponse(
+            url: URL(string: "https://music.youtube.com/youtubei/v1/browse")!, statusCode: 200, httpVersion: nil,
+            headerFields: ["Set-Cookie": [
+                "SIDCC=new; expires=\(later); path=/; domain=.youtube.com; priority=high",  // replaced
+                "__Secure-1PSIDTS=ts1; expires=\(later); path=/; domain=.youtube.com; Secure; HttpOnly",  // added
+                "SID=; expires=\(later); path=/; domain=.youtube.com",  // empty: a deletion, ignored
+                "SAPISID=gone; Max-Age=0; path=/; domain=.youtube.com",  // expired: ignored
+                "NID=other; expires=\(later); path=/; domain=.google.com",  // not youtube.com-wide
+                "YSC=hostonly; path=/",  // music.youtube.com only
+            ].joined(separator: ", ")]
+        ))
+        await session.received(response)
+        let expected = "SOCS=CAISAiAD; SID=sid; SAPISID=abcDEF123/ghiJKL-456; "
+            + "__Secure-1PAPISID=onePAPISID_value; __Secure-3PAPISID=threePAPISID_value; SIDCC=new; "
+            + "__Secure-1PSIDTS=ts1"
+        #expect(await session.cookieHeader == expected)
+        #expect(changes.all == [expected])
+
+        // The same cookies again change nothing, and nobody is told.
+        await session.received(response)
+        #expect(changes.all.count == 1)
+    }
+
+    @Test func loggedOutAnswer() {
+        let params: JSON = ["params": [["key": "logged_in", "value": "0"]]]
+        #expect(YTMClient.isLoggedOut(["responseContext": ["serviceTrackingParams": [params]]]))
+        let signedIn: JSON = ["params": [["key": "logged_in", "value": "1"]]]
+        #expect(!YTMClient.isLoggedOut(["responseContext": ["serviceTrackingParams": [signedIn]]]))
+        #expect(!YTMClient.isLoggedOut(["contents": [:]]))
+    }
+
+    @Test func signedOutWithoutSession() async {
+        let client = YTMClient()
+        await #expect(throws: YTMError.signedOut) { try await client.account() }
+        await #expect(throws: YTMError.signedOut) { try await client.likedSongs() }
+    }
+}
+
+/// Collects `onCookiesChanged` calls.
+final class Changes: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [String] = []
+    func append(_ value: String) { lock.withLock { values.append(value) } }
+    var all: [String] { lock.withLock { values } }
+}
+
+@Suite struct AccountParsing {
+    @Test func accountMenu() {
+        // The shape of `account/account_menu` (unverified until a signed-in run; see LiveAuth).
+        let header: JSON = [
+            "accountName": ["runs": [["text": "Ada Example"]]],
+            "channelHandle": ["runs": [["text": "@ada"]]],
+            "accountPhoto": ["thumbnails": [["url": "https://yt3.example/s48", "width": 48],
+                                            ["url": "https://yt3.example/s88", "width": 88]]],
+        ]
+        let menu: JSON = ["actions": [["openPopupAction": ["popup": ["multiPageMenuRenderer": [
+            "header": ["activeAccountHeaderRenderer": header],
+        ]]]]]]
+        let info = YTMClient.accountInfo(menu, isPremium: true)
+        #expect(info == AccountInfo(name: "Ada Example", handle: "@ada", photo: URL(string: "https://yt3.example/s88"),
+                                    isPremium: true))
+        #expect(YTMClient.accountInfo(["actions": []], isPremium: nil) == nil)
+    }
+
+    @Test func premiumLogo() {
+        func browse(_ icon: String, _ tooltip: String) -> JSON {
+            ["topbar": ["desktopTopbarRenderer": ["logo": ["topbarLogoRenderer": [
+                "iconImage": ["iconType": .string(icon)], "tooltipText": ["runs": [["text": .string(tooltip)]]],
+            ]]]]]
+        }
+        // An anonymous answer, as recorded.
+        #expect(YTMClient.hasPremiumLogo(browse("YOUTUBE_LOGO", "YouTube Home")) == false)
+        #expect(YTMClient.hasPremiumLogo(browse("YOUTUBE_PREMIUM_LOGO", "YouTube Premium Home")) == true)
+        #expect(YTMClient.hasPremiumLogo(["contents": [:]]) == nil)
+    }
+
+    /// Liked Music (`VLLM`) is laid out as any playlist page; this one is a public playlist.
+    @Test func playlistPages() throws {
+        let first = Pages.playlist(try fixture("playlist"))
+        #expect(first.tracks.map(\.title) == ["Every Breath You Take Video", "Dream On", "Thunderstruck",
+                                              "Fortunate Son"])
+        #expect(first.tracks[0].videoID == "OMOGaugKpzs")
+        #expect(first.tracks[0].artists.map(\.name) == ["The Police"])
+        #expect(first.tracks[0].duration == 229)
+        #expect(first.continuation == "SCRUBBED_CONTINUATION_TOKEN")
+
+        let more = Pages.playlist(try fixture("playlist_continuation"))
+        #expect(more.tracks.count == 2)
+        #expect(more.tracks.allSatisfy { !$0.videoID.isEmpty && $0.duration != nil })
+        #expect(more.continuation == "SCRUBBED_CONTINUATION_TOKEN")
+    }
+}
+
+@Suite struct Challenges {
+    @Test func playerScripts() {
+        let iframe = #"var scriptUrl = 'https:\/\/www.youtube.com\/s\/player\/05692067\/www-widgetapi.vflset\/www-widgetapi.js';"#
+        #expect(ChallengeSolver.playerID(inIframeAPI: iframe) == "05692067")
+        #expect(ChallengeSolver.playerID(inIframeAPI: "nothing here") == nil)
+        #expect(ChallengeSolver.signatureTimestamp(in: "x={signatureTimestamp:20788,y:1}") == 20788)
+        #expect(ChallengeSolver.signatureTimestamp(in: "sts: 20788001") == 20788001)
+        #expect(ChallengeSolver.splitCache("20788\nvar a;\nvar b;")! == (20788, "var a;\nvar b;"))
+        #expect(ChallengeSolver.splitCache("var a;") == nil)
+    }
+
+    @Test func cipheredURL() throws {
+        let url = "https://rr1---sn-x.googlevideo.com/videoplayback?expire=1796591652&itag=140"
+            + "&sparams=expire%2Citag%2Cn&n=nChallenge&c=WEB_REMIX"
+        let cipher = "s=AB%3DCD&sp=sig&url=" + url.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
+        let link = try #require(ChallengedURL(format: ["itag": 140, "signatureCipher": .string(cipher)]))
+        #expect(link.n == "nChallenge" && link.sig == "AB=CD" && link.sigParam == "sig")
+        #expect(link.solved(["nChallenge": "nAnswer"]) == nil)
+        let solved = try #require(link.solved(["nChallenge": "nAnswer", "AB=CD": "sig/Answer="]))
+        #expect(solved.absoluteString == "https://rr1---sn-x.googlevideo.com/videoplayback?expire=1796591652"
+            + "&itag=140&sparams=expire%2Citag%2Cn&n=nAnswer&c=WEB_REMIX&sig=sig%2FAnswer%3D")
+
+        // A plain URL has only `n`.
+        let plain = try #require(ChallengedURL(format: ["url": .string(url)]))
+        #expect(plain.sig == nil)
+        #expect(plain.solved(["nChallenge": "x"])?.absoluteString.contains("&n=x&") == true)
+    }
+}

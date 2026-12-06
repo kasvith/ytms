@@ -1,14 +1,28 @@
 import Foundation
 
-/// Stream resolution, anonymous: the visionOS client's plain itag 140 file, its HLS manifest
-/// where googlevideo cuts files off at 1 MiB, and iOS Producer for "Made for Kids" songs.
-/// Signed-in Premium (itag 141 with the `n`/`sig` challenges solved) comes later.
+/// Stream resolution. Signed in: music.youtube.com's own player first, for Premium's itag 141
+/// (its `n`/`sig` challenges solved by `ChallengeSolver`). Then, as anonymously: the visionOS
+/// client's plain itag 140 file, its HLS manifest where googlevideo cuts files off at 1 MiB,
+/// and iOS Producer for "Made for Kids" songs.
 extension YTMClient {
     /// googlevideo refuses visionOS file bytes past this offset on networks in a PO-token
     /// experiment (Nov 2026); HLS segments still play there.
     static let cutOffOffset: Int64 = 1 << 20
 
     func resolveStream(videoID: String) async throws -> ResolvedStream {
+        // Not Premium (known, or found out by the first cut-off file): straight to the app clients.
+        if auth != nil, isPremium != false, cutOff[ClientProfile.webRemix.name] != true {
+            do {
+                let stream = try await webStream(videoID: videoID)
+                if await !isCutOff(stream, client: .webRemix, at: (stream.contentLength ?? 0) - 1024) {
+                    return stream
+                }
+            } catch YTMError.signedOut {
+                throw YTMError.signedOut
+            } catch {
+                // Anything else: the app clients may still play it.
+            }
+        }
         let visitorData = await webConfig().visitorData
         do {
             return try await stream(from: player(videoID, as: .visionOS, visitorData: visitorData), client: .visionOS)
@@ -50,6 +64,35 @@ extension YTMClient {
         return response
     }
 
+    /// Premium's path: `/player` as music.youtube.com's web client, signed, with the player
+    /// version's STS; itag 141 (AAC 256 kbps, Premium only), else 140, with its challenges
+    /// solved. Anonymous or without Premium, googlevideo refuses these files past ~1 MiB
+    /// (no PO token), which `isCutOff` at the file's end catches.
+    func webStream(videoID: String) async throws -> ResolvedStream {
+        let player = try await webPlayer(videoID)
+        guard let format = Self.audioFormat(player, itag: 141) ?? Self.audioFormat(player, itag: 140),
+              let link = ChallengedURL(format: format) else { throw YTMError.noAudioStream }
+        let answers = try await solver.solve(n: link.n.map { [$0] } ?? [], sig: link.sig.map { [$0] } ?? [])
+        guard let url = link.solved(answers) else { throw ChallengeSolver.failure("unanswered challenge") }
+        return Self.fileStream(format, url: url, player: player)
+    }
+
+    /// The web client's `/player`. Without the player version's STS it answers "The page
+    /// needs to be reloaded".
+    func webPlayer(_ videoID: String) async throws -> JSON {
+        let sts = try await solver.signatureTimestamp()
+        let player = try await call("player", [
+            "videoId": .string(videoID),
+            "playbackContext": ["contentPlaybackContext": [
+                "html5Preference": "HTML5_PREF_WANTS", "signatureTimestamp": .number(Double(sts)),
+            ]],
+            "contentCheckOk": true,
+            "racyCheckOk": true,
+        ])
+        if let error = Self.playabilityError(player["playabilityStatus"]) { throw error }
+        return player
+    }
+
     /// The file, unless it's cut off here and there's HLS to play instead.
     func stream(from player: JSON, client: ClientProfile) async throws -> ResolvedStream {
         let file = Self.fileStream(player)
@@ -60,15 +103,15 @@ extension YTMClient {
     }
 
     /// Whether googlevideo refuses this client's file bytes past 1 MiB on this network: one
-    /// ranged GET just past the mark (403 there means cut off).
+    /// ranged GET at `offset`, just past the mark by default (403 there means cut off).
     /// ponytail: probed once per client per run; probe per song if networks flip mid-session.
-    func isCutOff(_ file: ResolvedStream, client: ClientProfile) async -> Bool {
+    func isCutOff(_ file: ResolvedStream, client: ClientProfile, at offset: Int64 = cutOffOffset) async -> Bool {
         guard let length = file.contentLength, length > Self.cutOffOffset else { return false }
         if let known = cutOff[client.name] { return known }
         var request = URLRequest(url: file.url, timeoutInterval: 10)
         request.httpShouldHandleCookies = false
         request.setValue(client.userAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue("bytes=\(Self.cutOffOffset)-\(Self.cutOffOffset + 1023)", forHTTPHeaderField: "Range")
+        request.setValue("bytes=\(offset)-\(offset + 1023)", forHTTPHeaderField: "Range")
         // Offline or odd answers: no verdict, and the file is tried.
         guard let (_, response) = try? await session.data(for: request),
               let status = (response as? HTTPURLResponse)?.statusCode,
@@ -79,15 +122,22 @@ extension YTMClient {
 
     // MARK: Reading the player response
 
-    /// itag 140 (AAC-LC 128 kbps in MP4) with a plain URL. A dubbed video lists each itag
-    /// once per language: the original track, else the default one.
+    /// itag 140 (AAC-LC 128 kbps in MP4) with a plain URL.
     static func fileStream(_ player: JSON) -> ResolvedStream? {
-        let formats = player["streamingData"]["adaptiveFormats"].array
-            .filter { $0["itag"].int == 140 && $0["url"].string != nil }
-        guard let f = formats.first(where: isOriginalTrack)
-                ?? formats.first(where: { $0["audioTrack"]["audioIsDefault"].bool == true }) ?? formats.first,
-              let url = URL(string: f["url"].string ?? "") else { return nil }
-        return ResolvedStream(
+        guard let f = audioFormat(player, itag: 140), let url = URL(string: f["url"].string ?? "") else { return nil }
+        return fileStream(f, url: url, player: player)
+    }
+
+    /// An itag's format. A dubbed video lists each itag once per language: the original
+    /// track, else the default one.
+    static func audioFormat(_ player: JSON, itag: Int) -> JSON? {
+        let formats = player["streamingData"]["adaptiveFormats"].array.filter { $0["itag"].int == itag }
+        return formats.first(where: isOriginalTrack)
+            ?? formats.first(where: { $0["audioTrack"]["audioIsDefault"].bool == true }) ?? formats.first
+    }
+
+    static func fileStream(_ f: JSON, url: URL, player: JSON) -> ResolvedStream {
+        ResolvedStream(
             url: url, isHLS: false, mimeType: f["mimeType"].string ?? "audio/mp4",
             bitrate: f["averageBitrate"].int ?? f["bitrate"].int,
             contentLength: f["contentLength"].string.flatMap { Int64($0) },

@@ -64,6 +64,24 @@ enum Pages {
         return SearchResults(topResult: nil, sections: [Shelf(title: nil, items: items)], continuation: token)
     }
 
+    /// A playlist page's songs (Liked Music is `VLLM`), or the next page of them. Rows come in
+    /// `musicPlaylistShelfRenderer` (`musicShelfRenderer` on some), or as items to append;
+    /// more follow a trailing `continuationItemRenderer`.
+    static func playlist(_ v: JSON) -> (tracks: [Track], continuation: String?) {
+        let section = v["contents"]["twoColumnBrowseResultsRenderer"]["secondaryContents"]["sectionListRenderer"]
+        let first = section["contents"][0]
+        let continued = v["continuationContents"]
+        let shelf = [first["musicPlaylistShelfRenderer"], first["musicShelfRenderer"],
+                     continued["musicPlaylistShelfContinuation"], continued["musicShelfContinuation"]]
+            .first { !$0.isNull }
+        let rows = shelf?["contents"].array
+            ?? v["onResponseReceivedActions"][0]["appendContinuationItemsAction"]["continuationItems"].array
+        let tracks = rows.compactMap { row -> Track? in
+            if case .track(let track)? = item(row, labelled: false) { track } else { nil }
+        }
+        return (tracks, shelf.flatMap(nextToken) ?? itemToken(rows))
+    }
+
     // MARK: Shelves and items
 
     static func shelves(_ contents: JSON) -> [Shelf] {

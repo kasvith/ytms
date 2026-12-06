@@ -12,8 +12,10 @@ struct ClientProfile: Sendable {
     let id: Int
     let version: String
     let userAgent: String
-    /// Device fields the app clients send in their context (empty for the web client).
+    /// Device fields the app clients send in their context (empty for the web clients).
     var device: [String: JSON] = [:]
+    /// Where the web clients' `/youtubei/v1` lives, and the origin their requests are signed for.
+    var origin: String = ClientProfile.musicOrigin
 
     static let musicOrigin = "https://music.youtube.com"
     /// A current Safari on macOS. Safari still reports 10_15_7 whatever the macOS version.
@@ -25,6 +27,10 @@ struct ClientProfile: Sendable {
     /// music.youtube.com's own client. The live version is read from the site's `ytcfg`;
     /// this one is used until then, or when the page can't be read.
     static let webRemix = ClientProfile(name: "WEB_REMIX", id: 67, version: "1.20261130.07.00", userAgent: safariUA)
+
+    /// www.youtube.com's web client: only for the Premium check (its top bar's logo).
+    static let web = ClientProfile(name: "WEB", id: 1, version: "2.20260708.00.00", userAgent: safariUA,
+                                   origin: "https://www.youtube.com")
 
     /// Plain stream URLs with no cipher and no PO token (yt-dlp `visionos`). Refuses
     /// "Made for Kids" videos.
@@ -48,8 +54,8 @@ struct ClientProfile: Sendable {
 
 // MARK: - Sign-in plug point
 
-/// What a signed-in session adds to music.youtube.com requests. ytms is anonymous until the
-/// M0 sign-in lands; a `Session` will conform to this and be passed to `YTMClient.setAuth(_:)`.
+/// What a signed-in session adds to requests; `YouTubeSession` is the one there is. Pass it to
+/// `YTMClient.setAuth(_:)`.
 public protocol InnerTubeAuth: Sendable {
     /// Headers for a request to `origin` (e.g. `https://music.youtube.com`): `Cookie` (it
     /// replaces the anonymous consent cookie), `Authorization: SAPISIDHASH …`,
@@ -77,6 +83,9 @@ public enum YTMError: Error, Sendable, Hashable, LocalizedError {
     case unplayable(String)
     /// The player answered but listed nothing ytms can play.
     case noAudioStream
+    /// Not signed in, or Google no longer takes the session (revoked, password changed, or
+    /// answered as no one: `logged_in=0`). Sign in again.
+    case signedOut
 
     public var errorDescription: String? {
         switch self {
@@ -90,6 +99,7 @@ public enum YTMError: Error, Sendable, Hashable, LocalizedError {
         case .premiumOnly: "This song is for YouTube Music Premium members only."
         case .unplayable(let reason): "This song can't be played: \(reason)"
         case .noAudioStream: "YouTube didn't offer a playable audio stream for this song."
+        case .signedOut: "You're signed out of YouTube. Sign in again."
         }
     }
 }
@@ -109,23 +119,30 @@ extension YTMClient {
     /// After a failed scrape, how long to make do with the fallback before trying again.
     static let webConfigRetry: TimeInterval = 60
 
-    /// POST `body` to music.youtube.com's `/youtubei/v1/{endpoint}` as `WEB_REMIX`.
-    func call(_ endpoint: String, _ body: [String: JSON]) async throws -> JSON {
-        var request = Self.musicRequest(endpoint, body, web: await webConfig(), context: context)
+    /// POST `body` to `/youtubei/v1/{endpoint}` as a web client (music.youtube.com's by
+    /// default), signed when there's a session. A signed request answered as no one throws
+    /// `YTMError.signedOut`.
+    func call(_ endpoint: String, _ body: [String: JSON], as client: ClientProfile = .webRemix) async throws -> JSON {
+        var request = Self.innerTubeRequest(endpoint, body, client: client, web: await webConfig(), context: context)
+        let auth = self.auth
         if let auth {
-            for (name, value) in try await auth.headers(origin: ClientProfile.musicOrigin) {
+            for (name, value) in try await auth.headers(origin: client.origin) {
                 request.setValue(value, forHTTPHeaderField: name)
             }
         }
-        return try await send(request, signed: auth != nil)
+        let response = try await send(request, signedBy: auth)
+        if auth != nil, Self.isLoggedOut(response) { throw YTMError.signedOut }
+        return response
     }
 
     /// The request `call` sends, before any sign-in headers: built apart so tests can read it.
-    static func musicRequest(_ endpoint: String, _ body: [String: JSON], web: WebConfig, context: RequestContext)
-        -> URLRequest {
+    static func innerTubeRequest(_ endpoint: String, _ body: [String: JSON], client profile: ClientProfile = .webRemix,
+                                 web: WebConfig, context: RequestContext) -> URLRequest {
+        // The scraped version is music.youtube.com's; other clients use their own.
+        let version = profile.name == ClientProfile.webRemix.name ? web.version : profile.version
         var client: [String: JSON] = [
-            "clientName": .string(ClientProfile.webRemix.name),
-            "clientVersion": .string(web.version),
+            "clientName": .string(profile.name),
+            "clientVersion": .string(version),
             "hl": .string(context.hl),
             "gl": .string(context.gl),
             "timeZone": .string(context.timeZone.identifier),
@@ -136,11 +153,11 @@ extension YTMClient {
         var payload = body
         payload["context"] = ["client": .object(client)]
 
-        let origin = ClientProfile.musicOrigin
+        let origin = profile.origin
         var request = jsonRequest(URL(string: "\(origin)/youtubei/v1/\(endpoint)?prettyPrint=false")!, payload)
-        request.setValue(ClientProfile.webRemix.userAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue(String(ClientProfile.webRemix.id), forHTTPHeaderField: "X-YouTube-Client-Name")
-        request.setValue(web.version, forHTTPHeaderField: "X-YouTube-Client-Version")
+        request.setValue(profile.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(String(profile.id), forHTTPHeaderField: "X-YouTube-Client-Name")
+        request.setValue(version, forHTTPHeaderField: "X-YouTube-Client-Version")
         if !web.visitorData.isEmpty { request.setValue(web.visitorData, forHTTPHeaderField: "X-Goog-Visitor-Id") }
         request.setValue(origin, forHTTPHeaderField: "Origin")
         request.setValue(origin, forHTTPHeaderField: "X-Origin")
@@ -160,12 +177,15 @@ extension YTMClient {
         return request
     }
 
-    /// Send, hand a `signed` request's response to the session (for `Set-Cookie`, errors
+    /// Send, hand a signed request's response to its session (for `Set-Cookie`, errors
     /// included), and turn a non-2xx answer into `YTMError.http` with InnerTube's message.
-    func send(_ request: URLRequest, signed: Bool = false) async throws -> JSON {
+    func send(_ request: URLRequest, signedBy auth: (any InnerTubeAuth)? = nil) async throws -> JSON {
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw YTMError.badResponse("not HTTP") }
-        if signed { await auth?.received(http) }
+        if let auth {
+            await auth.received(http)
+            if http.statusCode == 401 { throw YTMError.signedOut }
+        }
         guard (200..<300).contains(http.statusCode) else {
             let message = (try? JSON(data: data))?["error"]["message"].string ?? ""
             throw YTMError.http(status: http.statusCode, message: message)
@@ -173,33 +193,52 @@ extension YTMClient {
         do { return try JSON(data: data) } catch { throw YTMError.badResponse("not JSON") }
     }
 
+    /// Signed-in answers say whether they were answered as someone: `logged_in` `"0"` in
+    /// `responseContext.serviceTrackingParams` means Google no longer takes the session.
+    static func isLoggedOut(_ response: JSON) -> Bool {
+        response["responseContext"]["serviceTrackingParams"].array.contains { service in
+            service["params"].array.contains { $0["key"] == "logged_in" && $0["value"] == "0" }
+        }
+    }
+
     /// The cached client version and visitor ID, read again when a day old. Concurrent
-    /// callers share one fetch.
+    /// callers share one fetch. Signed in, the page is read with the session's cookies, so
+    /// requests carry the account's own visitor ID, as the site's do.
     func webConfig() async -> WebConfig {
         if let web, Date().timeIntervalSince(web.fetchedAt) < Self.webConfigTTL { return web }
         if let webTask { return await webTask.value }
-        let task = Task { [session] in await Self.scrapeWebConfig(session) }
+        let auth = self.auth
+        let task = Task { [session] in
+            let cookie = try? await auth?.headers(origin: ClientProfile.musicOrigin)["Cookie"]
+            let (web, response) = await Self.scrapeWebConfig(session, cookie: cookie)
+            if let auth, let response { await auth.received(response) }
+            return web
+        }
         webTask = task
         let fresh = await task.value
-        web = fresh
-        webTask = nil
+        // Unless `setAuth` dropped this fetch meanwhile.
+        if webTask == task {
+            web = fresh
+            webTask = nil
+        }
         return fresh
     }
 
     /// Read `ytcfg` from music.youtube.com's HTML. On failure: the hard-coded version and no
     /// visitor ID, dated so it's tried again after `webConfigRetry`.
-    static func scrapeWebConfig(_ session: URLSession) async -> WebConfig {
+    static func scrapeWebConfig(_ session: URLSession, cookie: String? = nil) async -> (WebConfig, HTTPURLResponse?) {
         var request = URLRequest(url: URL(string: ClientProfile.musicOrigin)!, timeoutInterval: 20)
         request.httpShouldHandleCookies = false
         request.setValue(ClientProfile.safariUA, forHTTPHeaderField: "User-Agent")
-        request.setValue(ClientProfile.consentCookie, forHTTPHeaderField: "Cookie")
-        if let (data, response) = try? await session.data(for: request),
-           (response as? HTTPURLResponse)?.statusCode == 200,
+        request.setValue(cookie ?? ClientProfile.consentCookie, forHTTPHeaderField: "Cookie")
+        let answer = try? await session.data(for: request)
+        let http = answer?.1 as? HTTPURLResponse
+        if let (data, _) = answer, http?.statusCode == 200,
            let web = parseWebConfig(String(bytes: data, encoding: .utf8) ?? "") {
-            return web
+            return (web, http)
         }
         let retryAt = Date().addingTimeInterval(webConfigRetry - webConfigTTL)
-        return WebConfig(version: ClientProfile.webRemix.version, visitorData: "", fetchedAt: retryAt)
+        return (WebConfig(version: ClientProfile.webRemix.version, visitorData: "", fetchedAt: retryAt), http)
     }
 
     static func parseWebConfig(_ html: String) -> WebConfig? {

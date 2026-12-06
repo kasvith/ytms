@@ -8,7 +8,7 @@ let package = Package(
     ],
     targets: [
         // Everything that talks to YouTube Music. No UI, so `swift test` runs without the app.
-        .target(name: "YTMKit"),
+        .target(name: "YTMKit", resources: [.copy("Resources/ejs")]),
         .executableTarget(
             name: "ytms",
             dependencies: ["YTMKit"]
