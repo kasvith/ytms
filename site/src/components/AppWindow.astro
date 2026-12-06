@@ -4,41 +4,25 @@
 // (on | off) swaps Liquid Glass for solid fills, as Settings › Appearance does. Sized in em off the
 // scene's width (1em = 10 design px at 1280 wide), so the whole window scales as one picture.
 import Icon from './Icon.astro';
-import { art, likedArt } from '../data/site';
+import { albums as A, nowPlaying, likedArt } from '../data/site';
 
 interface Props {
   id?: string;
   class?: string;
+  /** Scroll-driven motion (the hero): the window lies flat as it comes in, then its Home page scrolls. */
+  motion?: boolean;
 }
-const { id, class: cls } = Astro.props;
+const { id, class: cls, motion = false } = Astro.props;
 
+type Album = (typeof A)[keyof typeof A];
+const card = (x: Album, kind = 'Album') => ({ t: x.t, s: `${kind} · ${x.a}`, art: x.art, round: false });
 const moods = ['Energize', 'Relax', 'Feel good', 'Workout', 'Focus', 'Commute', 'Party', 'Sleep'];
-const again = [
-  { t: 'Lowlight Hours', s: 'Album · Mira Sol', art: art[0] },
-  { t: 'Roadtrip 2026', s: 'Playlist · collaborative', art: art[7] },
-  { t: 'Late night coding', s: 'Playlist', art: art[9] },
-  { t: 'Liked songs', s: 'Auto playlist', art: likedArt, round: true },
-  { t: 'My Supermix', s: 'Mix · for you', art: art[4] },
-  { t: 'Sunday slow', s: 'Playlist', art: art[1] },
-];
-const picks = [
-  { t: 'Paper Lanterns', s: 'Mira Sol · 128M plays', art: art[0], cur: true },
-  { t: 'Halflight', s: 'Ondine · 33M plays', art: art[2] },
-  { t: 'Copper Sky', s: 'The Wayfarers · 61M plays', art: art[7] },
-  { t: 'North of Nowhere', s: 'Harbor Static · 8.2M plays', art: art[1] },
-  { t: 'Velvet Engines', s: 'Neon Fauna · 19M plays', art: art[3] },
-  { t: 'Kites', s: 'Mira Sol · 57M plays', art: art[0] },
-  { t: 'Small Hours', s: 'Juno Park · 4.4M plays', art: art[9] },
-  { t: 'Salt & Ember', s: 'Kaia Rhee · 27M plays', art: art[8] },
-  { t: 'Overpass', s: 'Low Tide Club · 12M plays', art: art[10] },
-];
-const mixes = [
-  ['My Supermix', art[4]],
-  ['Discover Mix', art[10]],
-  ['New Release Mix', art[8]],
-  ['Replay Mix', art[6]],
-  ['Chill Mix', art[1]],
-];
+const again = [card(A.home), card(A.surrender), card(A.house), { t: 'Liked songs', s: 'Auto playlist', art: likedArt, round: true }, card(A.breathing), card(A.slowRush)];
+const picks = ([['Home', A.home, true], ['Next to Me', A.surrender], ['As It Was', A.house], ['Florence', A.lailonie], ['Borderline', A.slowRush], ['Watermelon Sugar', A.fineLine], ['New Sky', A.solace], ['Wide Awake', A.goodbye], ['Black Hole', A.breathing]] as [string, Album, boolean?][]).map(
+  ([t, x, cur]) => ({ t, s: `${x.a} · ${x.t}`, art: x.art, cur }),
+);
+const mixes: [string, string][] = [['My Supermix', A.lailonie.art], ['Discover Mix', A.goodbye.art], ['New Release Mix', A.home.art], ['Replay Mix', A.surrender.art], ['Chill Mix', A.solace.art]];
+const forYou = [card(A.fineLine), card(A.solace), card(A.lailonie), card(A.bloom), card(A.harry), card(A.actualLife, 'EP')];
 const nav: ({ head: string } | { label: string; icon: Parameters<typeof Icon>[0]['name']; cur?: boolean })[] = [
   { label: 'Home', icon: 'home', cur: true },
   { label: 'Explore', icon: 'explore' },
@@ -52,17 +36,17 @@ const nav: ({ head: string } | { label: string; icon: Parameters<typeof Icon>[0]
   { label: 'Sunday slow', icon: 'playlist' },
   { label: 'Roadtrip 2026', icon: 'playlist' },
 ];
-const now = { t: 'Paper Lanterns', s: 'Mira Sol — Lowlight Hours', art: art[0], pos: '1:24', rem: '-2:17', pct: '38%' };
+const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, art: nowPlaying.album.art, pos: nowPlaying.pos, rem: nowPlaying.rem, pct: nowPlaying.pct };
 ---
 
-<div class:list={['scene', cls]}>
+<div class:list={['scene', cls, { motion }]}>
   <div
     id={id}
     class="mac win"
     data-style="toolbar"
     data-glass="on"
     role="img"
-    aria-label="Mock-up of the ytms main window playing Paper Lanterns by Mira Sol: a glass sidebar with Home, Explore, Library and Playlists, a Home page of mood chips, albums, quick picks and mixes, and the player in the style chosen below."
+    aria-label="Mock-up of the ytms main window playing Home by Marsh: a glass sidebar with Home, Explore, Library and Playlists, a Home page of mood chips, albums, quick picks, mixes and albums for you, and the player in the style chosen below."
   >
     <div class="wash" style={`background:${now.art}`}></div>
     <div class="wash-fade"></div>
@@ -106,7 +90,23 @@ const now = { t: 'Paper Lanterns', s: 'Mira Sol — Lowlight Hours', art: art[0]
       <section>
         <div class="head"><div class="t22 w7">Your mixes</div></div>
         <div class="mixes">
-          {mixes.map(([t, a]) => <span class="mix" style={`background:${a}`}><span class="t15 w7">{t}</span></span>)}
+          {mixes.map(([t, a]) => <span class="mix" style={`background:linear-gradient(180deg,transparent 35%,rgb(0 0 0 / 0.55)),${a}`}><span class="t15 w7">{t}</span></span>)}
+        </div>
+      </section>
+
+      <section>
+        <div class="head">
+          <div class="t22 w7">Albums for you</div>
+          <span class="pill g"><span class="t12 w6">See all</span></span>
+        </div>
+        <div class="cards">
+          {forYou.map((c) => (
+            <div class="card">
+              <span class="art" style={`background:${c.art};border-radius:1.2em`}></span>
+              <span class="t13 w5 ell">{c.t}</span>
+              <span class="t12 dim ell">{c.s}</span>
+            </div>
+          ))}
         </div>
       </section>
     </div>
@@ -268,6 +268,16 @@ const now = { t: 'Paper Lanterns', s: 'Mira Sol — Lowlight Hours', art: art[0]
   .art-md { flex: none; width: 5em; height: 5em; border-radius: 0.9em; }
   .vol { display: flex; align-items: center; gap: 0.6em; margin-left: 0.6em; }
   .vol .track { width: 8.4em; flex: none; height: 0.4em; }
+
+  /* Hero motion, tied to the page scroll: the window starts tipped back and lies flat as it comes in,
+     then its Home page scrolls under the glass toolbar and sidebar. Reduce Motion stops it (global.css). */
+  @supports (animation-timeline: view()) {
+    .motion { transform-origin: 50% 0; animation: win-tilt linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; }
+    .motion .win { view-timeline: --win block; }
+    .motion .content { animation: win-feed linear both; animation-timeline: --win; animation-range: cover 35% cover 70%; }
+  }
+  @keyframes win-tilt { from { transform: perspective(1800px) rotateX(14deg) scale(0.94); opacity: 0.6; } to { transform: none; opacity: 1; } }
+  @keyframes win-feed { to { transform: translateY(-26em); } }
 
   .win:not([data-style="toolbar"]) .p-toolbar, .win:not([data-style="bar"]) .p-bar, .win:not([data-style="sidebar"]) .p-side { display: none; }
 </style>

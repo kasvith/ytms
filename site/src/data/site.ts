@@ -146,13 +146,23 @@ export const faqs: { q: string; a: string }[] = [
   },
 ];
 
-// Album-art placeholders from the design prototype (Main.dc.html), shared by the app replicas.
-export const art = [
-  'radial-gradient(circle at 30% 25%,#ffb36b,#e0466b 50%,#3a1748)', 'linear-gradient(160deg,#0f4c5c,#5fa8a0 60%,#e9d8a6)',
-  'radial-gradient(circle at 70% 30%,#c6f68d,#2a9d8f 55%,#0b2d39)', 'linear-gradient(200deg,#f4d35e,#ee964b 45%,#2b2d42)',
-  'radial-gradient(circle at 40% 60%,#9d4edd,#3c096c 60%,#10002b)', 'linear-gradient(135deg,#e5e5e5,#8d99ae 50%,#2b2d42)',
-  'radial-gradient(circle at 60% 40%,#ff99c8,#a06cd5 55%,#1d1a39)', 'linear-gradient(170deg,#264653,#2a9d8f 50%,#e76f51)',
-  'radial-gradient(circle at 30% 70%,#ffd6a5,#ff6b6b 50%,#3d0c11)', 'linear-gradient(120deg,#1b263b,#415a77 50%,#e0e1dd)',
-  'radial-gradient(circle at 50% 30%,#80ffdb,#5390d9 55%,#240046)', 'linear-gradient(150deg,#d4a373,#6b4226 60%,#1a120b)',
-];
+// Real album covers (public/art/, from Apple's iTunes artwork), shown for illustration in the app replicas.
+// `art` is a CSS background, so it drops in wherever a replica paints art; `src` is the image itself.
+const album = (t: string, a: string, file: string) => ({ t, a, src: `/art/${file}.jpg`, art: `url(/art/${file}.jpg) center/cover` });
+export const albums = {
+  home: album('Home', 'Marsh', 'home'),
+  lailonie: album('Lailonie', 'Marsh', 'lailonie'),
+  surrender: album('Surrender', 'RÜFÜS DU SOL', 'surrender'),
+  solace: album('SOLACE', 'RÜFÜS DU SOL', 'solace'),
+  bloom: album('Bloom', 'RÜFÜS DU SOL', 'bloom'),
+  house: album('Harry’s House', 'Harry Styles', 'harrys-house'),
+  fineLine: album('Fine Line', 'Harry Styles', 'fine-line'),
+  harry: album('Harry Styles', 'Harry Styles', 'harry-styles'),
+  breathing: album('Breathing', 'Ben Böhmer', 'breathing'),
+  goodbye: album('The Last Goodbye', 'ODESZA', 'last-goodbye'),
+  slowRush: album('The Slow Rush', 'Tame Impala', 'slow-rush'),
+  actualLife: album('Actual Life', 'Fred again..', 'actual-life'),
+};
+// What every replica is playing: the title track of Marsh's Home.
+export const nowPlaying = { t: 'Home', a: 'Marsh', album: albums.home, pos: '1:43', rem: '-2:48', pct: '38%' };
 export const likedArt = 'linear-gradient(135deg,#ff6a5c,#bf5af2)';

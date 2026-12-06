@@ -2,7 +2,7 @@
 // A corner of the Mac desktop: ytms's menu bar extra open under its status item, and the mini player
 // floating at the bottom. 1em = 10 design px at 720 wide.
 import Icon from './Icon.astro';
-import { art } from '../data/site';
+import { albums as A, nowPlaying as now } from '../data/site';
 ---
 
 <div class="scene w-full">
@@ -15,25 +15,25 @@ import { art } from '../data/site';
 
     <div class="extra g">
       <div class="row">
-        <span class="art" style={`background:${art[0]}`}></span>
-        <span class="lines"><span class="t13 w6 ell">Paper Lanterns</span><span class="t12 dim ell">Mira Sol — Lowlight Hours</span></span>
+        <span class="art" style={`background:${now.album.art}`}></span>
+        <span class="lines"><span class="t13 w6 ell">{now.t}</span><span class="t12 dim ell">{now.a} — {now.album.t}</span></span>
       </div>
-      <div class="progress t105 dim"><span>1:24</span><span class="track"><i></i></span><span>-2:17</span></div>
+      <div class="progress t105 dim"><span>{now.pos}</span><span class="track"><i></i></span><span>{now.rem}</span></div>
       <div class="row around">
         <Icon name="shuffle" /><Icon name="prev" /><span class="play tint"><Icon name="pause" /></span><Icon name="next" /><Icon name="airplay" />
       </div>
       <hr />
       <div class="t11 w6 dim label">Up Next</div>
-      <div class="row small"><span class="art-xs" style={`background:${art[0]}`}></span><span class="t12 ell grow">Neon on Wet Streets</span><span class="t11 green">gapless</span></div>
-      <div class="row small"><span class="art-xs" style={`background:${art[2]}`}></span><span class="t12 ell grow">Halflight</span><span class="t11 accent">⤫ 6 s</span></div>
+      <div class="row small"><span class="art-xs" style={`background:${A.home.art}`}></span><span class="t12 ell grow">Run Away</span><span class="t11 green">gapless</span></div>
+      <div class="row small"><span class="art-xs" style={`background:${A.surrender.art}`}></span><span class="t12 ell grow">Next to Me</span><span class="t11 accent">⤫ 6 s</span></div>
       <hr />
       <div class="row small"><Icon name="crossfade" class="ic accent" /><span class="t13 grow">Crossfade</span><span class="sw"><i></i></span></div>
       <div class="row small"><Icon name="moon" class="ic dim" /><span class="t13 grow">Sleep timer</span><span class="t12 dim">Off</span></div>
     </div>
 
     <div class="mini g">
-      <span class="art-md" style={`background:${art[0]}`}></span>
-      <span class="lines"><span class="t13 w6 ell">Paper Lanterns</span><span class="t12 dim ell">Mira Sol</span></span>
+      <span class="art-md" style={`background:${now.album.art}`}></span>
+      <span class="lines"><span class="t13 w6 ell">{now.t}</span><span class="t12 dim ell">{now.a}</span></span>
       <Icon name="prev" /><span class="play tint"><Icon name="pause" /></span><Icon name="next" />
     </div>
   </div>

@@ -1,27 +1,30 @@
 ---
 // The Up Next inspector from the design prototype, over the playing album's colours: what happens between
-// each pair of songs (gapless inside the album, then the crossfade) and the crossfade switch at the bottom.
+// each pair of songs (gapless where two follow each other on an album, a crossfade otherwise) and the
+// crossfade switch at the bottom. Home and Run Away are tracks 2 and 3 of Marsh's Home.
 import Icon from './Icon.astro';
-import { art } from '../data/site';
+import { albums as A, nowPlaying } from '../data/site';
 
+const gapless = { gap: 'gapless · same album', c: 'var(--green)' };
+const fade = { gap: '⤫ crossfade 6 s', c: 'var(--ac)' };
 const queue: ({ t: string; s: string; art: string } | { gap: string; c: string })[] = [
-  { t: 'Paper Lanterns', s: 'Now playing · Mira Sol', art: art[0] },
-  { gap: 'gapless · same album', c: 'var(--green)' },
-  { t: 'Neon on Wet Streets', s: 'Mira Sol', art: art[0] },
-  { gap: 'gapless · same album', c: 'var(--green)' },
-  { t: 'Kites', s: 'Mira Sol', art: art[0] },
-  { gap: '⤫ crossfade 6 s', c: 'var(--ac)' },
-  { t: 'Halflight', s: 'Ondine · autoplay', art: art[2] },
-  { gap: '⤫ crossfade 6 s', c: 'var(--ac)' },
-  { t: 'Copper Sky', s: 'The Wayfarers · autoplay', art: art[7] },
+  { t: nowPlaying.t, s: `Now playing · ${nowPlaying.a}`, art: A.home.art },
+  gapless,
+  { t: 'Run Away', s: 'Marsh & ALLKNIGHT', art: A.home.art },
+  fade,
+  { t: 'Next to Me', s: 'RÜFÜS DU SOL', art: A.surrender.art },
+  fade,
+  { t: 'As It Was', s: 'Harry Styles', art: A.house.art },
+  fade,
+  { t: 'Florence', s: 'Marsh', art: A.lailonie.art },
 ];
 ---
 
 <div class="scene relative grid w-full place-items-center overflow-hidden rounded-2xl px-5 py-8 sm:rounded-3xl sm:p-10">
-  <div class="absolute inset-[-20%] blur-3xl saturate-150" style={`background:${art[0]}`} aria-hidden="true"></div>
-  <div class="mac upnext g" role="img" aria-label="The Up Next inspector, playing from the album Lowlight Hours: gapless between the album’s songs, then a 6-second crossfade into autoplay, with the Crossfade switch on.">
+  <div class="absolute inset-[-20%] blur-3xl saturate-150" style={`background:${A.home.art}`} aria-hidden="true"></div>
+  <div class="mac upnext g" role="img" aria-label="The Up Next inspector, playing from My Supermix: Home by Marsh runs gapless into Run Away, the next song on its album, then each song after crossfades over 6 seconds, with the Crossfade switch on.">
     <div class="top">
-      <div><div class="t15 w7">Up Next</div><div class="t12 dim">Playing from Lowlight Hours</div></div>
+      <div><div class="t15 w7">Up Next</div><div class="t12 dim">Playing from My Supermix</div></div>
       <span class="x"><Icon name="close" /></span>
     </div>
     <div class="list">

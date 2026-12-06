@@ -1,43 +1,58 @@
 ---
 // The Terminal install command with a Copy button (handled in Site.astro, so the card has to live on a page
-// that uses it). curl adds no quarantine flag, so the unsigned app just opens. Until the first release
-// there's nothing to download: the card says so and points at the repo instead of a release that 404s.
+// that uses it), as a glass card over the page. curl adds no quarantine flag, so the unsigned app just opens.
+// Until the first release there's nothing to download: the card says so and points at the repo instead.
 import Icon from './Icon.astro';
 import { site, release } from '../data/site';
 
 interface Props {
   class?: string;
+  style?: string;
 }
-const { class: className } = Astro.props;
+const { class: className, style } = Astro.props;
 const code = 'whitespace-nowrap font-mono text-[0.92em] text-fg';
+// The command, coloured the way a terminal would: program, flags, the URL, the pipe.
+const [curl, flags, url, pipe, sh] = site.install.split(' ');
+// What install.sh does, from the script itself.
+const checks = ['Installs to Applications', 'Verifies the download', 'Run it again to update'];
 ---
 
-<div class:list={['w-full max-w-xl rounded-2xl bg-surface p-4 ring-1 ring-line sm:p-5', className]}>
-  {release ? (
-    <p class="font-semibold">Install with Terminal <span class="font-normal text-muted">· v{release.version}</span></p>
-  ) : (
-    <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span class="inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-2.5 py-0.5 text-sm font-semibold text-accent"><span class="size-1.5 rounded-full bg-accent" />In development</span>
-      <span class="font-semibold">The first release is coming.</span>
-    </p>
-  )}
-
-  <div class="mt-3.5 flex items-center gap-3 rounded-xl bg-[#1d1d1f] py-2 pl-3.5 pr-2 font-mono text-[13.5px] text-white ring-1 ring-white/10 max-sm:flex-col max-sm:items-stretch max-sm:p-3.5">
-    <code class="flex-1 [overflow-wrap:anywhere]"><span class="text-[#7fd99a]" aria-hidden="true">$ </span>{site.install}</code>
-    <button type="button" data-copy={site.install} class="shrink-0 rounded-lg bg-accent-fill px-3.5 py-2 font-sans text-sm font-semibold text-on-accent transition hover:brightness-110 max-sm:min-h-11">Copy</button>
+<div class:list={['install w-full max-w-xl rounded-[22px] p-2 text-left', className]} style={style}>
+  <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 pb-3 pt-2">
+    <p class="text-sm font-semibold">Install with Terminal</p>
+    {release ? (
+      <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold text-muted ring-1 ring-line">v{release.version}</span>
+    ) : (
+      <span class="wip inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold"><span class="size-1.5 rounded-full bg-[var(--wip-dot)]"></span>First release coming</span>
+    )}
   </div>
 
+  <div class="flex items-center gap-3 rounded-[15px] bg-[#05070e] py-2 pl-4 pr-2 font-mono text-[13.5px] text-white ring-1 ring-white/10 max-sm:flex-col max-sm:items-stretch max-sm:p-3.5">
+    <code class="flex-1 [overflow-wrap:anywhere]"><span class="text-white/45" aria-hidden="true">$ </span>{curl} <span class="text-white/60">{flags}</span> <span class="text-[#7ddde3]">{url}</span> <span class="text-white/60">{pipe}</span> {sh}</code>
+    <button type="button" data-copy={site.install} aria-label="Copy the install command" class="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-white px-3 font-sans text-[13px] font-semibold text-[#0a0c15] transition hover:bg-white/85 max-sm:min-h-11">
+      <svg viewBox="0 0 24 24" class="size-4 fill-none stroke-current stroke-2 [stroke-linejoin:round]" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8" /></svg>
+      <span data-label>Copy</span>
+    </button>
+  </div>
+
+  <ul class="flex flex-wrap gap-x-5 gap-y-2 px-2.5 pt-3.5 text-[13px] text-muted">
+    {checks.map((c) => <li class="flex items-center gap-1.5"><Icon name="check" class="ic size-3.5 text-tint [stroke-width:2.6]" />{c}</li>)}
+  </ul>
+
   {release ? (
-    <>
-      <p class="mt-3 text-muted">Paste it into Terminal. ytms installs and opens; run it again to update.</p>
-      <p class="mt-2 text-sm text-muted">Prefer a .dmg? Get it from <a href={site.releases} class="text-fg underline underline-offset-4">GitHub Releases</a>, then run <code class={code}>xattr -c /Applications/ytms.app</code> once, because ytms isn’t notarized yet.</p>
-    </>
+    <p class="px-2.5 pb-2 pt-2.5 text-[13px] leading-relaxed text-muted">Prefer a .dmg? Get it from <a href={site.releases} class="text-fg underline underline-offset-4">GitHub Releases</a>, then run <code class={code}>xattr -c /Applications/ytms.app</code> once, because ytms isn’t notarized yet.</p>
   ) : (
-    <>
-      <p class="mt-3 text-muted">There’s nothing to install yet. Once the first release is out, this command installs ytms, and running it again updates it.</p>
-      <a href={site.repo} class="mt-4 inline-flex items-center gap-2 rounded-xl bg-fg px-4 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90">
-        <Icon name="github" class="size-4" />Follow along on GitHub
-      </a>
-    </>
+    <p class="px-2.5 pb-2 pt-2.5 text-[13px] leading-relaxed text-muted">Nothing to install yet: the command works once the first release is out. <a href={site.repo} class="whitespace-nowrap font-semibold text-fg hover:underline">Follow along on GitHub →</a></p>
   )}
 </div>
+
+<style>
+  /* Glass over the page and its album wash. */
+  .install {
+    background: light-dark(rgb(255 255 255 / 0.72), rgb(20 26 48 / 0.5));
+    -webkit-backdrop-filter: blur(28px) saturate(1.5);
+    backdrop-filter: blur(28px) saturate(1.5);
+    box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 light-dark(#fff, rgb(255 255 255 / 0.16)), 0 30px 70px light-dark(rgb(30 40 90 / 0.12), rgb(0 0 0 / 0.35));
+  }
+  .wip { color: var(--wip); background: color-mix(in srgb, var(--wip-dot) 14%, transparent); }
+</style>

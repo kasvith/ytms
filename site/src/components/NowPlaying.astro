@@ -1,16 +1,17 @@
 ---
 // Now Playing from the design prototype: the album's colours drifting behind the player and word-by-word
-// lyrics (the prototype's own made-up song). Always dark, like the app's. 1em = 10 design px at 900 wide.
+// lyrics. The lines are placeholders about the feature, never a real song's lyrics. Always dark, like the
+// app's. 1em = 10 design px at 900 wide.
 import Icon from './Icon.astro';
-import { art } from '../data/site';
+import { nowPlaying as now } from '../data/site';
 
 const tabs = ['Lyrics', 'Up Next', 'Related', 'Credits'];
 ---
 
 <div class="scene w-full">
-  <div class="mac np" role="img" aria-label="Now Playing: the album’s colours drift behind the artwork for Paper Lanterns by Mira Sol, with synced lyrics lighting up word by word.">
-    <div class="bg drift" style={`background:${art[0]}`}></div>
-    <div class="bg bg2 drift2" style={`background:${art[6]}`}></div>
+  <div class="mac np" role="img" aria-label="Now Playing: the album’s colours drift behind the artwork for Home by Marsh, with synced lyrics lighting up word by word (placeholder lines).">
+    <div class="bg drift" style={`background:${now.album.art}`}></div>
+    <div class="bg bg2 drift2" style={`background:${now.album.art}`}></div>
     <div class="shade"></div>
     <div class="in">
       <div class="head">
@@ -21,21 +22,21 @@ const tabs = ['Lyrics', 'Up Next', 'Related', 'Credits'];
       </div>
       <div class="body">
         <div class="player">
-          <span class="art" style={`background:${art[0]}`}></span>
-          <div class="title"><span class="lines"><span class="t15 w7 ell">Paper Lanterns</span><span class="t12 muted ell">Mira Sol — Lowlight Hours</span></span><span class="b g sm"><Icon name="like" class="ic liked" /></span></div>
-          <div><span class="track"><i></i></span><span class="times t105"><span>1:24</span><span>-2:17</span></span></div>
+          <span class="art" style={`background:${now.album.art}`}></span>
+          <div class="title"><span class="lines"><span class="t15 w7 ell">{now.t}</span><span class="t12 muted ell">{now.a} — {now.album.t}</span></span><span class="b g sm"><Icon name="like" class="ic liked" /></span></div>
+          <div><span class="track"><i></i></span><span class="times t105"><span>{now.pos}</span><span>{now.rem}</span></span></div>
           <div class="controls">
             <Icon name="shuffle" /><Icon name="prev" class="ic big" /><span class="b g play"><Icon name="pause" class="ic big" /></span><Icon name="next" class="ic big" /><Icon name="repeat" />
           </div>
-          <span class="upnext g t11"><Icon name="crossfade" class="ic accent" />Up next Neon on Wet Streets · gapless</span>
+          <span class="upnext g t11"><Icon name="crossfade" class="ic accent" />Up next Run Away · gapless</span>
         </div>
         <div class="lyrics w7">
-          <p class="past">We hung the paper lanterns</p>
-          <p class="past">on the wire above the yard</p>
-          <p class="now"><span class="lit">and every one we lit </span><span class="word">became</span> a little star</p>
-          <p style="filter:blur(0.45px)">You said the dark was kinder</p>
-          <p style="filter:blur(0.9px)">when it had somewhere to glow</p>
-          <span class="src w5">Synced word by word · LRCLib</span>
+          <p class="past">Lyrics move with the song</p>
+          <p class="past">and light up word by word,</p>
+          <p class="now"><span class="lit">the line you’re </span><span class="word">on</span> burning bright,</p>
+          <p style="filter:blur(0.45px)">the rest of the verse</p>
+          <p style="filter:blur(0.9px)">waiting in the dim.</p>
+          <span class="src w5">Placeholder lines · synced word by word</span>
         </div>
       </div>
     </div>

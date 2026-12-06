@@ -1,16 +1,15 @@
 ---
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
-import { art } from '../data/site';
 ---
 
 <Base title="Page not found | ytms" noindex>
   <main class="grid min-h-dvh place-items-center px-6 py-16 text-center">
     <div>
-      <span class="mx-auto block size-40 rounded-3xl shadow-2xl" style={`background:${art[5]}`} aria-hidden="true"></span>
+      <span class="mx-auto grid size-40 place-items-center rounded-3xl bg-surface text-muted shadow-2xl ring-1 ring-line" aria-hidden="true"><Icon name="note" class="ic size-16" /></span>
       <h1 class="mt-10 text-4xl font-bold tracking-tight">This track isn’t here</h1>
       <p class="mt-3 text-lg text-muted">The page you followed doesn’t exist, or it moved.</p>
-      <a href="/" class="mt-8 inline-flex items-center gap-2 rounded-full bg-accent-fill px-5 py-3 font-semibold text-on-accent transition hover:brightness-110"><Icon name="back" class="ic size-5" />Back to ytms</a>
+      <a href="/" class="mt-8 inline-flex items-center gap-2 rounded-full bg-cta px-5 py-3 font-semibold text-on-cta transition hover:opacity-85"><Icon name="back" class="ic size-5" />Back to ytms</a>
     </div>
   </main>
 </Base>

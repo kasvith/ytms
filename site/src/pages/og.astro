@@ -2,10 +2,12 @@
 // Source for the 1200×630 social card at public/og.png (see README to regenerate). Pinned dark.
 import Base from '../layouts/Base.astro';
 import AppWindow from '../components/AppWindow.astro';
+import { nowPlaying } from '../data/site';
 ---
 
 <Base title="ytms social card" noindex scheme="dark">
   <div class="relative h-[630px] w-[1200px] overflow-hidden bg-bg">
+    <img src={nowPlaying.album.src} alt="" class="absolute left-[-100px] top-[-420px] h-[1000px] w-[1400px] max-w-none object-cover opacity-45 blur-[120px] saturate-150" />
     <div class="absolute left-16 top-16 w-[470px]">
       <div class="flex items-center gap-3 text-4xl font-semibold tracking-tight">
         <img src="/favicon.svg" width="56" height="56" alt="" />
@@ -13,7 +15,7 @@ import AppWindow from '../components/AppWindow.astro';
       </div>
       <p class="mt-14 text-[62px] font-bold leading-[0.98] tracking-[-0.04em]">A real Mac app for YouTube Music.</p>
       <p class="mt-7 text-2xl leading-snug text-muted">Native, pure Swift, open source.</p>
-      <p class="mt-6 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-lg font-medium text-muted ring-1 ring-line"><span class="size-2.5 rounded-full bg-accent"></span>In development</p>
+      <p class="mt-6 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-lg font-medium text-muted ring-1 ring-line"><span class="size-2.5 rounded-full bg-[var(--wip-dot)]"></span>In development</p>
     </div>
     <AppWindow class="absolute left-[580px] top-[84px] w-[1000px]" />
   </div>

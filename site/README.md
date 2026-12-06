@@ -18,7 +18,7 @@ pnpm deploy       # build + wrangler deploy (needs `pnpm exec wrangler login` on
   milestone it's planned for; keep it that way until it's true.
 - The window, Up Next, Now Playing and menu bar mockups are HTML replicas of the design prototype
   (`Main.dc.html` and `glass.css` in the design canvas linked from `PLAN.md`), with its accent red and
-  gradient album-art placeholders. 1em is 10 design px at each replica's root, so each scales as one picture.
+  real album covers (`public/art/`, for illustration). 1em is 10 design px at each replica's root, so each scales as one picture.
 - Light and dark follow the system through `light-dark()`, so a subtree can be pinned with `color-scheme`
   (Now Playing and the social card are always dark). Don't use Tailwind's `dark:` variant.
 - SEO: canonical/OG/Twitter tags and JSON-LD (`SoftwareApplication`, `FAQPage`) are in
@@ -33,7 +33,8 @@ pnpm deploy       # build + wrangler deploy (needs `pnpm exec wrangler login` on
 - Social card: `public/og.png` is a screenshot of `/og/`. After changing it, run `pnpm build`, serve
   `dist/` (`python3 -m http.server 4322 --directory dist`), then:
   `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --window-size=1200,630 --screenshot=public/og.png http://localhost:4322/og/`
-- Icon: `public/favicon.svg` is a placeholder until the app has an icon. `public/icon.png` is the same at
+- Icon: `public/favicon.svg` is the app icon ("Two into one", Sunset; the app's masters are in `../Assets/AppIcon/`)
+  cropped to its rounded square. `public/icon.png` is the same at
   512 px, made the same way with `--default-background-color=00000000 --window-size=512,512` and
   `http://localhost:4322/favicon.svg`.
 - pnpm 12 runs dependency build scripts only when they're allowed: `allowBuilds` in `pnpm-workspace.yaml`.
