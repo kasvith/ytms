@@ -4,6 +4,7 @@ import YTMKit
 @main
 struct YTMSApp: App {
     @State private var player = Player(resolve: YTMSApp.stream)
+    @AppStorage("menuBarExtra") private var showsMenuBarExtra = true
 
     nonisolated private static func stream(_ videoID: String) async throws -> ResolvedStream {
         try await ytm.stream(videoID: videoID)
@@ -15,7 +16,7 @@ struct YTMSApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: "main") {
             RootView()
                 .frame(minWidth: 900, minHeight: 600)
                 .environment(player)
@@ -25,5 +26,9 @@ struct YTMSApp: App {
         Settings {
             SettingsView().environment(player)
         }
+        MenuBarExtra("ytms", systemImage: "music.note", isInserted: $showsMenuBarExtra) {
+            MenuBarPlayer().environment(player)
+        }
+        .menuBarExtraStyle(.window)
     }
 }

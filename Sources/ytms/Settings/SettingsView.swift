@@ -6,10 +6,27 @@ struct SettingsView: View {
 
     var body: some View {
         TabView(selection: $tab) {
+            Tab("General", systemImage: "gearshape", value: "general") { GeneralPane() }
             Tab("Appearance", systemImage: "circle.lefthalf.filled", value: "appearance") { AppearancePane() }
             Tab("Playback", systemImage: "waveform", value: "playback") { PlaybackPane() }
         }
         .frame(width: 540)
+    }
+}
+
+private struct GeneralPane: View {
+    @AppStorage("menuBarExtra") private var showsMenuBarExtra = true
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: $showsMenuBarExtra) {
+                    Text("Show ytms in the menu bar")
+                    Text("The song, the controls and what's next, one click away.")
+                }
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 
