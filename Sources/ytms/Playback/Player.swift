@@ -1,0 +1,272 @@
+import AVFoundation
+import Observation
+
+/// Plays the queue on two decks: one plays, the other holds the next song ready. That gives
+/// instant skips, crossfades, and gapless albums (the ready deck starts the moment the other ends).
+@MainActor @Observable
+final class Player {
+    typealias Resolver = @Sendable (String) async throws -> URL
+
+    /// A crossfade in progress. `to` is the queue index fading in.
+    struct Fade: Equatable {
+        let to: Int
+        let length: Double
+        let fromDeck: Int
+        let toDeck: Int
+    }
+
+    private(set) var queue: [QueueItem] = []
+    private(set) var index: Int?
+    private(set) var isPlaying = false
+    private(set) var position: Double = 0
+    private(set) var duration: Double = 0
+    private(set) var fade: Fade?
+    private(set) var lastError: String?
+    var settings = CrossfadeSettings()
+    var repeatAll = false
+    var volume: Float = 1 { didSet { applyGains() } }
+
+    var current: QueueItem? { index.map { queue[$0] } }
+    var upNext: QueueItem? { nextIndex().map { queue[$0] } }
+
+    @ObservationIgnored private let resolve: Resolver
+    @ObservationIgnored let decks = [AVPlayer(), AVPlayer()]
+    @ObservationIgnored private var active = 0
+    @ObservationIgnored private var gains: [Float] = [1, 0]
+    /// The idle deck holds this queue index, loaded and ready to start.
+    @ObservationIgnored private var ready: (index: Int, deck: Int)?
+    @ObservationIgnored private var preparing: Task<Void, Never>?
+    @ObservationIgnored private var fading: Task<Void, Never>?
+    /// Bumped on every jump, so a stream that resolves late for an old song is dropped.
+    @ObservationIgnored private var generation = 0
+
+    init(resolve: @escaping Resolver) {
+        self.resolve = resolve
+        for (n, deck) in decks.enumerated() {
+            deck.volume = 0
+            deck.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.tick(deck: n) }
+            }
+        }
+        NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.didPlayToEndTimeNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let ended = ObjectIdentifier(note.object as AnyObject)
+            MainActor.assumeIsolated { self?.itemEnded(ended) }
+        }
+        registerRemoteCommands()
+    }
+
+    // MARK: - Commands
+
+    /// Replaces the queue and starts playing `items[index]`.
+    func play(_ items: [QueueItem], startingAt index: Int = 0) {
+        queue = items
+        start(index)
+    }
+
+    /// Inserts songs right after the current one.
+    func playNext(_ items: [QueueItem]) {
+        queue.insert(contentsOf: items, at: index.map { $0 + 1 } ?? 0)
+        if index == nil { start(0) } else { prepareNext() }
+    }
+
+    func addToQueue(_ items: [QueueItem]) {
+        queue.append(contentsOf: items)
+        if index == nil { start(0) } else if ready == nil { prepareNext() }
+    }
+
+    func togglePlay() {
+        guard index != nil else { return }
+        if fade != nil { finishFade() }
+        isPlaying.toggle()
+        if isPlaying { decks[active].play() } else { decks[active].pause() }
+        publishNowPlaying()
+    }
+
+    func next() {
+        if fade != nil { return finishFade() }   // a skip mid-fade lands on the incoming song
+        if let ready {
+            if isPlaying, let length = Crossfade.length(reason: .skip, settings: settings, sameAlbum: false) {
+                crossfade(to: ready, length: length)
+            } else {
+                cut(to: ready)
+            }
+        } else if let n = nextIndex() {
+            start(n)
+        }
+    }
+
+    func previous() {
+        if position > 3 || (index ?? 0) == 0 { return seek(to: 0) }
+        start(index! - 1)
+    }
+
+    func seek(to seconds: Double) {
+        if fade != nil { finishFade() }
+        decks[active].seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
+        position = seconds
+        publishNowPlaying()
+    }
+
+    /// Jumps to a queue index with a straight cut.
+    func start(_ i: Int) {
+        guard queue.indices.contains(i) else { return }
+        generation += 1
+        let gen = generation, deck = active, videoID = queue[i].videoID
+        cancelFade()
+        preparing?.cancel()
+        ready = nil
+        for d in decks { d.pause(); d.replaceCurrentItem(with: nil) }
+        index = i
+        position = 0
+        duration = queue[i].duration ?? 0
+        lastError = nil
+        isPlaying = true
+        publishNowPlaying()
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let url = try await self.resolve(videoID)
+                guard gen == self.generation else { return }
+                self.decks[deck].replaceCurrentItem(with: AVPlayerItem(url: url))
+                self.setGains(deck: deck, to: 1)
+                if self.isPlaying { self.decks[deck].play() }
+                self.prepareNext()
+            } catch {
+                guard gen == self.generation else { return }
+                self.lastError = error.localizedDescription
+                self.isPlaying = false
+                self.publishNowPlaying()
+            }
+        }
+    }
+
+    // MARK: - Decks
+
+    private func tick(deck n: Int) {
+        guard n == active, let item = decks[n].currentItem else { return }
+        position = decks[n].currentTime().seconds
+        let total = item.duration.seconds
+        if total.isFinite, total > 0, total != duration {
+            duration = total
+            publishNowPlaying()
+        }
+        guard fade == nil, isPlaying, let ready, let i = index, duration > 0,
+              let length = Crossfade.length(reason: .natural, settings: settings,
+                                            sameAlbum: sameAlbum(i, ready.index)),
+              duration - position <= length else { return }
+        crossfade(to: ready, length: max(0.1, duration - position))
+    }
+
+    private func itemEnded(_ item: ObjectIdentifier) {
+        guard let current = decks[active].currentItem, ObjectIdentifier(current) == item, fade == nil else { return }
+        if let ready {
+            cut(to: ready)   // gapless: the next song is already loaded
+        } else if let n = nextIndex() {
+            start(n)
+        } else {
+            isPlaying = false
+            publishNowPlaying()
+        }
+    }
+
+    /// Loads the next song onto the idle deck, silent and paused.
+    private func prepareNext() {
+        preparing?.cancel()
+        ready = nil
+        guard let n = nextIndex() else { return }
+        let deck = 1 - active, gen = generation, videoID = queue[n].videoID
+        decks[deck].replaceCurrentItem(with: nil)
+        preparing = Task { [weak self] in
+            guard let self, let url = try? await self.resolve(videoID),
+                  gen == self.generation, !Task.isCancelled else { return }
+            self.decks[deck].replaceCurrentItem(with: AVPlayerItem(url: url))
+            self.setGains(deck: deck, to: 0)
+            self.ready = (n, deck)
+        }
+    }
+
+    /// Starts the ready deck at once, no fade.
+    private func cut(to target: (index: Int, deck: Int)) {
+        let old = active
+        decks[old].pause()
+        decks[old].replaceCurrentItem(with: nil)
+        active = target.deck
+        index = target.index
+        ready = nil
+        position = 0
+        setGains(deck: target.deck, to: 1)
+        if isPlaying { decks[target.deck].play() }
+        publishNowPlaying()
+        prepareNext()
+    }
+
+    // ponytail: the ramp steps `volume` at 30 Hz from the main actor. Smooth enough to hear as a fade;
+    // move to AVAudioMix volume ramps or the tap if it ever stutters under load.
+    private func crossfade(to target: (index: Int, deck: Int), length: Double) {
+        let from = active
+        ready = nil
+        fade = Fade(to: target.index, length: length, fromDeck: from, toDeck: target.deck)
+        decks[target.deck].play()
+        let began = Date.now
+        fading = Task { [weak self] in
+            while let self, !Task.isCancelled {
+                let t = Date.now.timeIntervalSince(began) / length
+                let g = Crossfade.gains(at: t, curve: self.settings.curve)
+                self.gains[from] = g.out
+                self.gains[target.deck] = g.in
+                self.applyGains()
+                if t >= 0.5, self.active == from {   // Now Playing switches at the midpoint
+                    self.active = target.deck
+                    self.index = target.index
+                    self.publishNowPlaying()
+                }
+                if t >= 1 { return self.finishFade() }
+                try? await Task.sleep(for: .milliseconds(33))
+            }
+        }
+    }
+
+    /// Completes the fade at once: the incoming song plays at full volume, the other stops.
+    private func finishFade() {
+        guard let fade else { return }
+        fading?.cancel()
+        fading = nil
+        self.fade = nil
+        decks[fade.fromDeck].pause()
+        decks[fade.fromDeck].replaceCurrentItem(with: nil)
+        active = fade.toDeck
+        index = fade.to
+        setGains(deck: fade.toDeck, to: 1)
+        publishNowPlaying()
+        prepareNext()
+    }
+
+    private func cancelFade() {
+        fading?.cancel()
+        fading = nil
+        fade = nil
+    }
+
+    private func setGains(deck: Int, to gain: Float) {
+        gains[deck] = gain
+        gains[1 - deck] = 1 - gain
+        applyGains()
+    }
+
+    private func applyGains() {
+        for (n, deck) in decks.enumerated() { deck.volume = gains[n] * volume }
+    }
+
+    private func nextIndex() -> Int? {
+        guard let i = index else { return nil }
+        if i + 1 < queue.count { return i + 1 }
+        return repeatAll && !queue.isEmpty ? 0 : nil
+    }
+
+    /// Consecutive tracks of one album play gapless instead of crossfading.
+    private func sameAlbum(_ a: Int, _ b: Int) -> Bool {
+        b == a + 1 && queue[a].albumID != nil && queue[a].albumID == queue[b].albumID
+    }
+}
