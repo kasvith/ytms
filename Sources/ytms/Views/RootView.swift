@@ -8,6 +8,7 @@ enum SidebarItem: Hashable {
 struct RootView: View {
     @State private var selection: SidebarItem? = .home
     @State private var showsUpNext = false
+    @State private var showsNowPlaying = false
     @State private var query = ""
     @State private var submittedQuery = ""
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
@@ -64,6 +65,15 @@ struct RootView: View {
                     .keyboardShortcut("u", modifiers: [.command, .option])
             }
         }
+        .overlay {
+            if showsNowPlaying {
+                NowPlayingView().transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth(duration: 0.35), value: showsNowPlaying)
+        .toolbarVisibility(showsNowPlaying ? .hidden : .automatic, for: .windowToolbar)
+        .environment(\.showsNowPlaying, $showsNowPlaying)
+        .focusedSceneValue(\.nowPlaying, $showsNowPlaying)
         .tint(accent.color)
         .preferredColorScheme(appearance.colorScheme)
     }

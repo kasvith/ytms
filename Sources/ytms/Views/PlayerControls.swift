@@ -21,12 +21,17 @@ struct TransportButtons: View {
 /// The song now playing, with a thin progress line you can click to seek.
 struct NowPlayingLCD: View {
     @Environment(Player.self) private var player
+    @Environment(\.showsNowPlaying) private var showsNowPlaying
 
     var body: some View {
         HStack(spacing: 8) {
-            ArtworkView(url: player.current?.artworkURL)
-                .frame(width: 28, height: 28)
-                .clipShape(.rect(cornerRadius: 5))
+            Button { showsNowPlaying.wrappedValue = true } label: {
+                ArtworkView(url: player.current?.artworkURL)
+                    .frame(width: 28, height: 28)
+                    .clipShape(.rect(cornerRadius: 5))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open Now Playing")
             VStack(spacing: 1) {
                 Text(title)
                     .font(.system(size: 12, weight: .semibold))

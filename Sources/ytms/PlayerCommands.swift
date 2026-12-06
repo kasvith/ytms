@@ -2,8 +2,13 @@ import AppKit
 import SwiftUI
 
 /// The Controls menu.
+extension FocusedValues {
+    @Entry var nowPlaying: Binding<Bool>?
+}
+
 struct PlayerCommands: Commands {
     let player: Player
+    @FocusedValue(\.nowPlaying) private var nowPlaying
 
     var body: some Commands {
         CommandMenu("Controls") {
@@ -14,6 +19,12 @@ struct PlayerCommands: Commands {
             Divider()
             Toggle("Shuffle", isOn: $player.isShuffled)
             Toggle("Repeat", isOn: $player.repeatAll)
+            Divider()
+            Button(nowPlaying?.wrappedValue == true ? "Close Now Playing" : "Now Playing") {
+                nowPlaying?.wrappedValue.toggle()
+            }
+            .keyboardShortcut("n", modifiers: [.command, .shift])
+            .disabled(nowPlaying == nil)
         }
     }
 }

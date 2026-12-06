@@ -4,13 +4,18 @@ import SwiftUI
 struct PlayerBar: View {
     @Binding var showsUpNext: Bool
     @Environment(Player.self) private var player
+    @Environment(\.showsNowPlaying) private var showsNowPlaying
 
     var body: some View {
         HStack(spacing: 16) {
             HStack(spacing: 12) {
-                ArtworkView(url: player.current?.artworkURL)
-                    .frame(width: 46, height: 46)
-                    .clipShape(.rect(cornerRadius: 8))
+                Button { showsNowPlaying.wrappedValue = true } label: {
+                    ArtworkView(url: player.current?.artworkURL)
+                        .frame(width: 46, height: 46)
+                        .clipShape(.rect(cornerRadius: 8))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open Now Playing")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(player.current?.title ?? "Nothing playing").fontWeight(.semibold)
                     Text(player.lastError ?? player.current?.artist ?? "")
@@ -49,13 +54,18 @@ struct PlayerBar: View {
 /// Style C: a card docked at the bottom of the sidebar.
 struct SidebarPlayerCard: View {
     @Environment(Player.self) private var player
+    @Environment(\.showsNowPlaying) private var showsNowPlaying
 
     var body: some View {
         VStack(spacing: 6) {
             HStack(spacing: 10) {
-                ArtworkView(url: player.current?.artworkURL)
-                    .frame(width: 44, height: 44)
-                    .clipShape(.rect(cornerRadius: 7))
+                Button { showsNowPlaying.wrappedValue = true } label: {
+                    ArtworkView(url: player.current?.artworkURL)
+                        .frame(width: 44, height: 44)
+                        .clipShape(.rect(cornerRadius: 7))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open Now Playing")
                 VStack(alignment: .leading, spacing: 1) {
                     Text(player.current?.title ?? "Nothing playing").fontWeight(.semibold)
                     Text(player.lastError ?? player.current?.artist ?? "")
