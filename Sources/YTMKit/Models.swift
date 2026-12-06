@@ -1,0 +1,130 @@
+import Foundation
+
+public struct Thumbnail: Sendable, Hashable {
+    public let url: URL
+    public let width: Int
+    public let height: Int
+}
+
+/// A name that opens a page: an artist, an album, a channel. `browseID` is what `browse`
+/// takes; nil where YouTube Music doesn't link the name.
+public struct BrowseLink: Sendable, Hashable {
+    public let name: String
+    public let browseID: String?
+}
+
+/// Anything that plays: a song, a music video, a podcast episode.
+public struct Track: Sendable, Hashable, Identifiable {
+    public var id: String { videoID }
+    public let videoID: String
+    public let title: String
+    public let artists: [BrowseLink]
+    public let album: BrowseLink?
+    /// Seconds; nil where the list doesn't show it (home's song rows, cards).
+    public let duration: TimeInterval?
+    /// Smallest first, as YouTube lists them.
+    public let thumbnails: [Thumbnail]
+    public let isExplicit: Bool
+}
+
+public struct AlbumCard: Sendable, Hashable {
+    public let browseID: String
+    public let title: String
+    /// As shown under the title ("Album • Queen • 1975", "Single • 2025").
+    public let subtitle: String
+    public let artists: [BrowseLink]
+    public let thumbnails: [Thumbnail]
+    public let isExplicit: Bool
+}
+
+/// A playlist, a mix, or a podcast show (whose page lists its episodes).
+public struct PlaylistCard: Sendable, Hashable {
+    /// `VL…` for playlists, `MPSP…` for podcast shows.
+    public let browseID: String
+    public let title: String
+    public let subtitle: String
+    public let thumbnails: [Thumbnail]
+}
+
+/// An artist, or a user's channel ("Profile").
+public struct ArtistCard: Sendable, Hashable {
+    public let browseID: String
+    public let name: String
+    public let subtitle: String
+    public let thumbnails: [Thumbnail]
+}
+
+public enum ShelfItem: Sendable, Hashable {
+    case track(Track)
+    case album(AlbumCard)
+    case playlist(PlaylistCard)
+    case artist(ArtistCard)
+}
+
+public struct Shelf: Sendable, Hashable {
+    /// Nil for search's flat result list, which YouTube Music shows without a heading.
+    public let title: String?
+    public let items: [ShelfItem]
+}
+
+/// One of Home's mood chips ("Energize", "Relax"): `home(chip:)` loads the feed for it.
+public struct MoodChip: Sendable, Hashable {
+    public let title: String
+    public let params: String
+}
+
+public struct HomePage: Sendable, Hashable {
+    /// Empty on continuation pages.
+    public let chips: [MoodChip]
+    public let shelves: [Shelf]
+    /// Pass to `home(continuation:)` for more shelves; nil at the end.
+    public let continuation: String?
+}
+
+public enum SearchFilter: String, Sendable, Hashable, CaseIterable {
+    case songs, videos, albums, artists, playlists, podcasts
+
+    /// The search `params` that select this filter. Each is a protobuf whose field-17 entry
+    /// picks the kind (1 songs, 2 videos, 3 albums, 4 artists, 8 community playlists, 10
+    /// podcasts), as music.youtube.com's filter chips send it.
+    var params: String {
+        switch self {
+        case .songs: "EgWKAQIIAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
+        case .videos: "EgWKAQIQAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
+        case .albums: "EgWKAQIYAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
+        case .artists: "EgWKAQIgAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
+        case .playlists: "EgeKAQQoAEABahIQAxAEEAkQDhAKEAUQERAQEBU%3D"
+        case .podcasts: "EgWKAQJQAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
+        }
+    }
+}
+
+public struct SearchResults: Sendable, Hashable {
+    /// The big card over unfiltered results; nil for filtered searches.
+    public let topResult: ShelfItem?
+    public let sections: [Shelf]
+    /// Filtered searches only: pass to `search(continuation:)` for the next page.
+    public let continuation: String?
+}
+
+/// A stream AVFoundation can play directly.
+public struct ResolvedStream: Sendable, Hashable {
+    public let url: URL
+    /// An HLS master playlist rather than an AAC file (itag 140).
+    public let isHLS: Bool
+    public let mimeType: String
+    /// Bits per second (average where YouTube gives it); nil for HLS.
+    public let bitrate: Int?
+    /// Bytes; nil for HLS.
+    public let contentLength: Int64?
+    /// Seconds.
+    public let duration: TimeInterval?
+    /// dB above YouTube's -14 LUFS loudness target (positive: louder). Turn the volume down
+    /// by this much to normalize.
+    public let loudnessDb: Double?
+    /// When the signed URL stops working (its `expire`); resolve again after that.
+    public let expiresAt: Date?
+    /// The player's HLS manifest even when `url` is the file: what to switch to if the file is
+    /// refused mid-song (googlevideo's 1 MiB cut-off).
+    public let hlsURL: URL?
+}
