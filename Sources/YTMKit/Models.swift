@@ -56,11 +56,24 @@ public struct ArtistCard: Sendable, Hashable {
     public let thumbnails: [Thumbnail]
 }
 
+/// A button that opens a browse page: Explore's New releases and Charts, a mood, a genre.
+public struct BrowseButton: Sendable, Hashable {
+    public let title: String
+    /// What `browse(_:params:)` takes.
+    public let browseID: String
+    public let params: String?
+    /// A mood's or genre's colour, 0xAARRGGBB; nil on Explore's own buttons.
+    public let color: UInt32?
+    /// YouTube Music's name for the button's icon ("TRENDING_UP"); nil on moods and genres.
+    public let icon: String?
+}
+
 public enum ShelfItem: Sendable, Hashable {
     case track(Track)
     case album(AlbumCard)
     case playlist(PlaylistCard)
     case artist(ArtistCard)
+    case button(BrowseButton)
 }
 
 public struct Shelf: Sendable, Hashable, Identifiable {
@@ -101,6 +114,13 @@ public struct CollectionPage: Sendable, Hashable {
     public let continuation: String?
 }
 
+/// A page of shelves: Explore, New releases, Charts, Moods & genres, one mood or genre.
+public struct BrowsePage: Sendable, Hashable {
+    /// Nil on Explore, which has no heading of its own.
+    public let title: String?
+    public let shelves: [Shelf]
+}
+
 /// An artist's page: their name and pictures, then their shelves (Top songs first, then albums,
 /// singles, videos, who fans also like, …).
 public struct ArtistPage: Sendable, Hashable {
@@ -112,6 +132,8 @@ public struct ArtistPage: Sendable, Hashable {
     public let shelves: [Shelf]
     /// Every song of theirs as a playlist (`VL…`): Top songs' "See all".
     public let songsPlaylist: String?
+    /// Their mix (`RDEM…`), for `radio(playlistID:)`: the page's Radio button.
+    public let radio: String?
 }
 
 public enum SearchFilter: String, Sendable, Hashable, CaseIterable {

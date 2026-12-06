@@ -6,6 +6,8 @@ enum SidebarItem: Hashable {
     case collection(String)
     /// An artist (`UC…`).
     case artist(String)
+    /// A page Explore's buttons open: New releases, Charts, Moods & genres, one mood or genre.
+    case browse(String, params: String?)
 }
 
 extension EnvironmentValues {
@@ -50,6 +52,9 @@ struct RootView: View {
                         .transition(.rise(reduceMotion: reduceMotion))
                         .padding(.horizontal, 4)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // Up Next coming or going: the page takes its new width at once and only the
+                        // panel moves. Animated, a grid reflowed mid-way and its cards wobbled.
+                        .transaction(value: showsUpNext) { $0.animation = nil }
                         // The window's first focus, and again on each new page (its old one going
                         // took focus with it): not the search field (Space would type into it) nor,
                         // with keyboard navigation on, Shuffle. defaultFocus alone loses.
@@ -142,6 +147,10 @@ struct RootView: View {
             CollectionView(browseID: id)
         case .artist(let id):
             ArtistView(browseID: id)
+        case .explore:
+            BrowseView(browseID: "FEmusic_explore", title: "Explore")
+        case .browse(let id, let params):
+            BrowseView(browseID: id, params: params)
         default:
             ContentUnavailableView("Coming soon", systemImage: "music.note",
                                    description: Text("This page isn't built yet."))

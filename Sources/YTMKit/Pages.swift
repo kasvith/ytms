@@ -82,61 +82,25 @@ enum Pages {
         return (tracks, shelf.flatMap(nextToken) ?? itemToken(rows))
     }
 
-    /// An album's or a playlist's page: the head (`musicResponsiveHeaderRenderer`, wrapped in an
-    /// editable header on the account's own playlists) and the first songs. An album's rows carry
-    /// no cover or album of their own: they get the album's.
-    static func collection(_ v: JSON, browseID: String) -> CollectionPage? {
-        let tab = v["contents"]["twoColumnBrowseResultsRenderer"]["tabs"][0]["tabRenderer"]
-        let head = tab["content"]["sectionListRenderer"]["contents"][0]
-        let editable = head["musicEditablePlaylistDetailHeaderRenderer"]["header"]["musicResponsiveHeaderRenderer"]
-        let h = editable.isNull ? head["musicResponsiveHeaderRenderer"] : editable
-        guard let title = text(h["title"]) else { return nil }
-        let thumbs = thumbnails(h["thumbnail"])
-        let artists = artistLinks(h["straplineTextOne"]["runs"].array)
-        let isAlbum = browseID.hasPrefix("MPRE")
-        var (tracks, token) = playlist(v)
-        if isAlbum {
-            tracks = tracks.map { t in
-                Track(videoID: t.videoID, title: t.title, artists: t.artists.isEmpty ? artists : t.artists,
-                      album: t.album ?? BrowseLink(name: title, browseID: browseID), duration: t.duration,
-                      thumbnails: t.thumbnails.isEmpty ? thumbs : t.thumbnails, isExplicit: t.isExplicit,
-                      isVideo: t.isVideo)
-            }
-        }
-        return CollectionPage(title: title, subtitle: text(h["subtitle"]) ?? "", artists: artists,
-                              summary: text(h["secondSubtitle"]), thumbnails: thumbs, isAlbum: isAlbum,
-                              tracks: tracks, continuation: token)
-    }
-
-    /// An artist's page: an immersive header (a wide banner), or a visual one on smaller artists
-    /// (with a square picture of its own); the square picture is also the page's microformat one.
-    static func artist(_ v: JSON) -> ArtistPage? {
-        let immersive = v["header"]["musicImmersiveHeaderRenderer"]
-        let h = immersive.isNull ? v["header"]["musicVisualHeaderRenderer"] : immersive
-        guard let name = text(h["title"]) else { return nil }
-        let tab = v["contents"]["singleColumnBrowseResultsRenderer"]["tabs"][0]["tabRenderer"]
-        let contents = tab["content"]["sectionListRenderer"]["contents"]
-        let square = thumbnailList(v["microformat"]["microformatDataRenderer"]["thumbnail"]["thumbnails"])
-        let songs = contents.array.lazy
-            .compactMap { $0["musicShelfRenderer"]["bottomEndpoint"]["browseEndpoint"]["browseId"].string }.first
-        return ArtistPage(name: name, banner: thumbnails(h["thumbnail"]),
-                          portrait: square.isEmpty ? thumbnails(h["foregroundThumbnail"]) : square,
-                          shelves: shelves(contents), songsPlaylist: songs)
-    }
-
     // MARK: Shelves and items
 
     static func shelves(_ contents: JSON) -> [Shelf] {
         contents.array.compactMap { shelf($0, labelled: false) }
     }
 
-    /// A carousel (home) or list shelf (search); nil for any other renderer or an empty shelf.
+    /// A carousel (home), list shelf (search) or grid (Explore's buttons, Moods & genres); nil for
+    /// any other renderer or an empty shelf.
     static func shelf(_ section: JSON, labelled: Bool) -> Shelf? {
         let carousel = section["musicCarouselShelfRenderer"]
         let list = section["musicShelfRenderer"]
-        let (title, contents) = carousel.isNull
-            ? (text(list["title"]), list["contents"])
-            : (text(carousel["header"]["musicCarouselShelfBasicHeaderRenderer"]["title"]), carousel["contents"])
+        let grid = section["gridRenderer"]
+        let (title, contents) = if !carousel.isNull {
+            (text(carousel["header"]["musicCarouselShelfBasicHeaderRenderer"]["title"]), carousel["contents"])
+        } else if !grid.isNull {
+            (text(grid["header"]["gridHeaderRenderer"]["title"]), grid["items"])
+        } else {
+            (text(list["title"]), list["contents"])
+        }
         let items = contents.array.compactMap { item($0, labelled: labelled) }
         return items.isEmpty ? nil : Shelf(title: title, items: items)
     }
@@ -146,7 +110,17 @@ enum Pages {
             return listItem(v["musicResponsiveListItemRenderer"], labelled: labelled)
         }
         if !v["musicTwoRowItemRenderer"].isNull { return twoRowItem(v["musicTwoRowItemRenderer"]) }
+        if !v["musicNavigationButtonRenderer"].isNull { return button(v["musicNavigationButtonRenderer"]) }
         return nil
+    }
+
+    /// A mood, a genre, or one of Explore's own buttons.
+    static func button(_ r: JSON) -> ShelfItem? {
+        let browse = r["clickCommand"]["browseEndpoint"]
+        guard let title = text(r["buttonText"]), let id = browse["browseId"].string else { return nil }
+        return .button(BrowseButton(title: title, browseID: id, params: browse["params"].string,
+                                    color: r["solid"]["leftStripeColor"].int.map { UInt32(truncatingIfNeeded: $0) },
+                                    icon: r["iconStyle"]["icon"]["iconType"].string))
     }
 
     /// A row: title in the first flex column, the rest ("Queen • A Night at the Opera • 5:55",

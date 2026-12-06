@@ -3,7 +3,7 @@ import YTMKit
 
 @main
 struct YTMSApp: App {
-    @State private var player = Player(resolve: YTMSApp.stream)
+    @State private var player = Player(resolve: YTMSApp.stream, radio: YTMSApp.radio)
     @State private var account = Account()
     @AppStorage("menuBarExtra") private var showsMenuBarExtra = true
     @AppStorage("appearance") private var appearance = AppearanceMode.automatic
@@ -11,6 +11,10 @@ struct YTMSApp: App {
 
     nonisolated private static func stream(_ videoID: String) async throws -> ResolvedStream {
         try await ytm.stream(videoID: videoID)
+    }
+
+    nonisolated private static func radio(_ videoID: String) async throws -> [QueueItem] {
+        try await ytm.radio(videoID: videoID).map(QueueItem.init)
     }
 
     init() {

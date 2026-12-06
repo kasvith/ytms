@@ -161,12 +161,44 @@ final class Changes: @unchecked Sendable {
         #expect(page.banner.last?.width == 2432)
         #expect(page.portrait.first?.width == 544, "the square picture, not the banner")
         #expect(page.songsPlaylist == "VLOLAK5uy_k1shthGfZd9raDVyW94KdQI-Mv1zbvGsQ")
+        #expect(page.radio == "RDEMbHaAxpOZhcVmmF6I3y0siA")
         #expect(page.shelves.first?.title == "Top songs")
         guard case .track(let song)? = page.shelves.first?.items.first else { Issue.record("not a song"); return }
         #expect(song.title == "Bohemian Rhapsody")
         #expect(song.album?.name == "A Night At The Opera")
         #expect(page.shelves.map(\.title).contains("Fans might also like"))
         #expect(Pages.artist(try fixture("album")) == nil)
+    }
+
+    @Test func explore() throws {
+        let page = Pages.browse(try fixture("explore"))
+        #expect(page.title == nil)
+        let buttons = page.shelves[0].items.compactMap { if case .button(let b) = $0 { b } else { nil } }
+        #expect(buttons.map(\.title) == ["New releases", "Charts", "Moods & genres"])
+        #expect(buttons[1].browseID == "FEmusic_charts" && buttons[1].params != nil && buttons[1].icon == "TRENDING_UP")
+        #expect(page.shelves[1].title == "Moods & genres")
+        guard case .button(let chill) = page.shelves[1].items.first else { Issue.record("not a mood"); return }
+        #expect(chill.title == "Chill" && chill.browseID == "FEmusic_moods_and_genres_category")
+        #expect(chill.color == 4_288_988_671, "a mood has its colour")
+        #expect(page.shelves.last?.title == "New music videos")
+    }
+
+    @Test func moodsAndGenres() throws {
+        let page = Pages.browse(try fixture("moods_and_genres"))
+        #expect(page.title == "Moods & genres")
+        #expect(page.shelves.map(\.title) == ["Moods & moments", "Genres"])
+        #expect(page.shelves.allSatisfy { $0.items.count == 4 })
+    }
+
+    @Test func radio() throws {
+        let tracks = Pages.radio(try fixture("radio"))
+        #expect(tracks.count == 4)
+        #expect(tracks[0].videoID == "fJ9rUzIMcZQ", "the song it's the radio of comes first")
+        #expect(tracks[1].title == "We Are the Champions")
+        #expect(tracks[1].artists.map(\.name) == ["Queen"])
+        #expect(tracks[1].duration == 185)
+        #expect(tracks.allSatisfy { !$0.thumbnails.isEmpty })
+        #expect(Pages.radio(try fixture("home")).isEmpty)
     }
 
     @Test func notACollection() throws {

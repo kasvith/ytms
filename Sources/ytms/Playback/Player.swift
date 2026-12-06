@@ -7,6 +7,8 @@ import YTMKit
 @MainActor @Observable
 final class Player {
     typealias Resolver = @Sendable (String) async throws -> ResolvedStream
+    /// Songs like a video id, it first (its radio).
+    typealias Radio = @Sendable (String) async throws -> [QueueItem]
 
     /// A crossfade in progress. `to` is the queue index fading in.
     struct Fade: Equatable {
@@ -30,11 +32,24 @@ final class Player {
     /// Shuffle reorders what's after the current song; turning it off puts the original order back.
     var isShuffled = false { didSet { if isShuffled != oldValue { reshuffle() } } }
     var volume: Float = 1 { didSet { applyGains() } }
+    /// Similar music when the queue ends: near its end, songs like its last one join it.
+    var autoplay = UserDefaults.standard.object(forKey: "autoplay") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(autoplay, forKey: "autoplay")
+            if autoplay { topUp() } else { dropAutoplay() }
+        }
+    }
 
     var current: QueueItem? { index.map { queue[$0] } }
     var upNext: QueueItem? { nextIndex().map { queue[$0] } }
 
     @ObservationIgnored private let resolve: Resolver
+    @ObservationIgnored private let radio: Radio?
+    /// Autoplay fetching more songs, and the song it fetched them for (so it asks once per song).
+    @ObservationIgnored private var toppingUp: Task<Void, Never>?
+    @ObservationIgnored private var toppedUpFrom: String?
+    /// The queue ran out while Autoplay was still fetching: play on when its songs arrive.
+    @ObservationIgnored private var resumeAfterTopUp = false
     @ObservationIgnored let decks = [AVPlayer(), AVPlayer()]
     @ObservationIgnored private var active = 0
     @ObservationIgnored private var gains: [Float] = [1, 0]
@@ -52,8 +67,9 @@ final class Player {
     /// When the current song was asked for, until it's heard (for the dev log's timings).
     @ObservationIgnored private var askedAt: Date?
 
-    init(resolve: @escaping Resolver) {
+    init(resolve: @escaping Resolver, radio: Radio? = nil) {
         self.resolve = resolve
+        self.radio = radio
         for (n, deck) in decks.enumerated() {
             deck.volume = 0
             deck.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] _ in
@@ -73,6 +89,10 @@ final class Player {
 
     /// Replaces the queue and starts playing `items[index]`.
     func play(_ items: [QueueItem], startingAt index: Int = 0, from source: String? = nil) {
+        toppingUp?.cancel()
+        toppingUp = nil
+        toppedUpFrom = nil
+        resumeAfterTopUp = false
         self.source = source
         queue = items
         unshuffled = items
@@ -118,9 +138,16 @@ final class Player {
         if index == nil { start(0) } else { prepareNext() }
     }
 
+    /// Adds songs after the queued ones, ahead of any Autoplay added.
     func addToQueue(_ items: [QueueItem]) {
-        queue.append(contentsOf: items)
-        if index == nil { start(0) } else if ready == nil { prepareNext() }
+        let after = (index ?? -1) + 1
+        let at = queue[after...].firstIndex(where: \.isAutoplay) ?? queue.endIndex
+        queue.insert(contentsOf: items, at: at)
+        if index == nil {
+            start(0)
+        } else if ready.map({ at <= $0.index }) ?? true {
+            prepareNext()   // the ready song moved, or there wasn't one
+        }
     }
 
     func togglePlay() {
@@ -141,6 +168,8 @@ final class Player {
             }
         } else if let n = nextIndex() {
             start(n)
+        } else if toppingUp != nil {
+            resumeAfterTopUp = true
         }
     }
 
@@ -226,12 +255,14 @@ final class Player {
             start(n)
         } else {
             isPlaying = false
+            resumeAfterTopUp = toppingUp != nil
             publishNowPlaying()
         }
     }
 
     /// Loads the next song onto the idle deck, silent and paused.
     private func prepareNext() {
+        topUp()
         preparing?.cancel()
         ready = nil
         guard let n = nextIndex() else { return }
@@ -351,5 +382,55 @@ final class Player {
     /// Consecutive tracks of one album play gapless instead of crossfading.
     private func sameAlbum(_ a: Int, _ b: Int) -> Bool {
         b == a + 1 && queue[a].albumID != nil && queue[a].albumID == queue[b].albumID
+    }
+}
+
+// MARK: - Radio and Autoplay
+
+extension Player {
+    /// Plays songs like `seed`, it first: its radio, which Autoplay then keeps going.
+    func playRadio(from seed: QueueItem) async {
+        guard let radio, let items = try? await radio(seed.videoID), !items.isEmpty else { return }
+        play(items, from: "\(seed.title) Radio")
+    }
+
+    /// With Autoplay on and the queue down to its last song or two, fetches songs like its last
+    /// one and adds the ones not queued already, marked as Autoplay's.
+    func topUp() {
+        guard autoplay, !repeatAll, toppingUp == nil, let radio, let i = index, queue.count - i <= 2,
+              let seed = queue.last?.videoID, seed != toppedUpFrom else { return }
+        toppedUpFrom = seed
+        toppingUp = Task { [weak self] in
+            let found = (try? await radio(seed)) ?? []
+            guard let self, !Task.isCancelled else { return }
+            self.toppingUp = nil
+            let queued = Set(self.queue.map(\.videoID))
+            let more = found.filter { !queued.contains($0.videoID) }.prefix(25).map { item in
+                var item = item
+                item.isAutoplay = true
+                return item
+            }
+            devLog("autoplay: \(more.count) songs like \(seed)")
+            guard !more.isEmpty else { return }
+            self.queue.append(contentsOf: more)
+            if self.resumeAfterTopUp, let i = self.index {
+                self.resumeAfterTopUp = false
+                self.start(i + 1)
+            } else if self.ready == nil {
+                self.prepareNext()
+            }
+        }
+    }
+
+    /// Autoplay off: the songs it added and that haven't played go.
+    func dropAutoplay() {
+        toppingUp?.cancel()
+        toppingUp = nil
+        toppedUpFrom = nil
+        resumeAfterTopUp = false
+        let now = index ?? -1
+        editQueue { queue in
+            queue = queue.enumerated().filter { !$0.element.isAutoplay || $0.offset <= now }.map(\.element)
+        }
     }
 }

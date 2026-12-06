@@ -153,8 +153,8 @@ struct SongTable: View {
         .padding(.horizontal, 10)
         .frame(height: 26)
         .accessibilityHidden(true)
-        // By place: a playlist can hold a song twice.
-        ForEach(Array(tracks.enumerated()), id: \.offset) { n, track in
+        // By place, not by song: a playlist can hold a song twice.
+        ForEach(tracks.enumerated(), id: \.offset) { n, track in
             SongTableRow(track: track, number: numbered ? n + 1 : nil, tracks: tracks, source: source)
         }
     }

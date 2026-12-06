@@ -1,0 +1,68 @@
+import SwiftUI
+import YTMKit
+
+/// An artist's page, as in the design: their picture over a blur of their banner with Play and
+/// Shuffle, Top songs beside their latest video, then their albums, singles, videos, and who fans
+/// also like.
+struct ArtistView: View {
+    let browseID: String
+    @State private var artist: ArtistPage?
+    @State private var error: String?
+    @State private var columns = 6
+
+    var body: some View {
+        ScrollView {
+            if let artist {
+                LazyVStack(alignment: .leading, spacing: 28) {
+                    ArtistHero(artist: artist)
+                    HStack(alignment: .top, spacing: 28) {
+                        if let top = artist.topSongs {
+                            ArtistTopSongs(tracks: top, allSongs: artist.songsPlaylist, source: artist.name)
+                        }
+                        if let videos = artist.videos, let video = videos.items.first?.track {
+                            LatestVideo(video: video, title: videos.title, source: artist.name)
+                        }
+                    }
+                    ForEach(artist.shelves.dropFirst()) { shelf in
+                        ShelfView(shelf: shelf, columns: columns)
+                    }
+                }
+                .padding(.horizontal, 4)
+                .padding(.bottom, 24)
+                .onGeometryChange(for: Int.self) { max(3, Int(($0.size.width + 18) / 160)) } action: { columns = $0 }
+            }
+        }
+        .overlay {
+            if let error {
+                ContentUnavailableView("Couldn't load this artist", systemImage: "wifi.exclamationmark",
+                                       description: Text(error))
+            } else if artist == nil {
+                ProgressView()
+            }
+        }
+        .navigationTitle(artist?.name ?? "")
+        .task(id: browseID) { await load() }
+    }
+
+    private func load() async {
+        error = nil
+        do {
+            artist = try await ytm.artist(browseID)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+extension ArtistPage {
+    /// Top songs: the page's first shelf, when it's songs.
+    var topSongs: [Track]? {
+        guard let first = shelves.first, first.items.allSatisfy({ $0.track != nil }) else { return nil }
+        return first.items.compactMap(\.track)
+    }
+
+    /// Their first shelf of videos only ("Videos", "Live performances").
+    var videos: Shelf? {
+        shelves.first { $0.items.allSatisfy { $0.track?.isVideo == true } }
+    }
+}

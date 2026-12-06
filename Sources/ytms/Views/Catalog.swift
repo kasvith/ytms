@@ -29,6 +29,7 @@ extension ShelfItem: Identifiable {
         case .album(let a): "a" + a.browseID
         case .playlist(let p): "p" + p.browseID
         case .artist(let a): "r" + a.browseID
+        case .button(let b): "b" + b.browseID + (b.params ?? "")
         }
     }
 
@@ -40,6 +41,7 @@ extension ShelfItem: Identifiable {
         case .album(let a): a.title
         case .playlist(let p): p.title
         case .artist(let a): a.name
+        case .button(let b): b.title
         }
     }
 
@@ -49,6 +51,7 @@ extension ShelfItem: Identifiable {
         case .album(let a): a.subtitle
         case .playlist(let p): p.subtitle
         case .artist(let a): a.subtitle
+        case .button: ""
         }
     }
 
@@ -58,10 +61,12 @@ extension ShelfItem: Identifiable {
         case .album(let a): a.thumbnails
         case .playlist(let p): p.thumbnails
         case .artist(let a): a.thumbnails
+        case .button: []
         }
     }
 
     var isArtist: Bool { if case .artist = self { true } else { false } }
+    var button: BrowseButton? { if case .button(let b) = self { b } else { nil } }
 
     /// The page a card opens; nil for songs, which play.
     var page: SidebarItem? {
@@ -69,6 +74,7 @@ extension ShelfItem: Identifiable {
         case .album(let a): .collection(a.browseID)
         case .playlist(let p): .collection(p.browseID)
         case .artist(let a): .artist(a.browseID)
+        case .button(let b): .browse(b.browseID, params: b.params)
         case .track: nil
         }
     }
@@ -99,45 +105,13 @@ struct TrackActions: ViewModifier {
         content.contextMenu { SongMenu(track: start) }
     }
 
+    /// Clicking the song that's playing pauses or resumes it, as its bars show; it doesn't start over.
     static func play(_ tracks: [Track], from start: Track, on player: Player, source: String? = nil) {
+        if player.current?.videoID == start.videoID { return player.togglePlay() }
         player.play(tracks.map(QueueItem.init), startingAt: tracks.firstIndex(of: start) ?? 0, from: source)
     }
 }
 
-/// A song's menu, on right-click and behind "…": queue it, like it, copy or share its link.
-struct SongMenu: View {
-    let track: Track
-    @Environment(Player.self) private var player
-    @Environment(Account.self) private var account
-    @Environment(\.page) private var page
-
-    var body: some View {
-        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
-            player.playNext([QueueItem(track)])
-        }
-        Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
-            player.addToQueue([QueueItem(track)])
-        }
-        if let album = track.album?.browseID {
-            Button("Go to Album", systemImage: "square.stack") { page?.wrappedValue = .collection(album) }
-        }
-        if account.isSignedIn {
-            Divider()
-            let liked = account.likedIDs.contains(track.videoID)
-            Button(liked ? "Remove from Liked Songs" : "Like",
-                   systemImage: liked ? "hand.thumbsup.slash" : "hand.thumbsup") {
-                Task { await account.setLiked(!liked, videoID: track.videoID) }
-            }
-        }
-        Divider()
-        let link = URL(string: "https://music.youtube.com/watch?v=\(track.videoID)")!
-        Button("Copy Link", systemImage: "link") {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(link.absoluteString, forType: .string)
-        }
-        ShareLink(item: link)
-    }
-}
 
 /// A square card (round for artists) with a title and subtitle under it. A video's 16:9 picture
 /// sits in the square over a blurred copy of itself, with its length in the corner.
@@ -280,7 +254,7 @@ struct ShelfView: View {
                 Spacer()
                 if songs {
                     Button("Play All", systemImage: "play.fill") {
-                        TrackActions.play(tracks, from: tracks[0], on: player, source: shelf.title)
+                        player.play(tracks.map(QueueItem.init), from: shelf.title)
                     }
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
@@ -334,28 +308,9 @@ struct ShelfView: View {
         let count = max(2, columns - 1)
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: count), spacing: 16) {
             ForEach(shelf.items.prefix(count)) { item in
-                PageLink(item: item) { mix(item) }
+                PageLink(item: item) { MixCard(item: item) }
             }
         }
-    }
-
-    private func mix(_ item: ShelfItem) -> some View {
-        Color.clear
-            .frame(height: 120)
-            .overlay { ArtworkView(url: item.thumbnails.url(atLeast: 400)) }
-            .overlay {
-                LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
-            }
-            .overlay(alignment: .bottomLeading) {
-                Text(item.title)
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-                    .padding(12)
-            }
-            .clipShape(.rect(cornerRadius: 14))
-            .shadow(color: .black.opacity(0.3), radius: 12, y: 10)
-            .modifier(CardHover())
     }
 
     private func cards(_ tracks: [Track]) -> some View {

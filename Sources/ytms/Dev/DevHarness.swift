@@ -290,6 +290,7 @@ final class DevHarness {
         case .album(let a): "album: \(a.title) — \(a.subtitle) [\(a.browseID)]"
         case .playlist(let p): "playlist: \(p.title) — \(p.subtitle) [\(p.browseID)]"
         case .artist(let a): "artist: \(a.name) [\(a.browseID)]"
+        case .button(let b): "button: \(b.title) [\(b.browseID)\(b.params.map { " " + $0 } ?? "")]"
         }
     }
 

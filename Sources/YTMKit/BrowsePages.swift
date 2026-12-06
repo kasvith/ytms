@@ -1,0 +1,72 @@
+import Foundation
+
+/// The pages a card or a button opens: albums, playlists, Explore's, artists.
+extension Pages {
+    /// An album's or a playlist's page: the head (`musicResponsiveHeaderRenderer`, wrapped in an
+    /// editable header on the account's own playlists) and the first songs. An album's rows carry
+    /// no cover or album of their own: they get the album's.
+    static func collection(_ v: JSON, browseID: String) -> CollectionPage? {
+        let tab = v["contents"]["twoColumnBrowseResultsRenderer"]["tabs"][0]["tabRenderer"]
+        let head = tab["content"]["sectionListRenderer"]["contents"][0]
+        let editable = head["musicEditablePlaylistDetailHeaderRenderer"]["header"]["musicResponsiveHeaderRenderer"]
+        let h = editable.isNull ? head["musicResponsiveHeaderRenderer"] : editable
+        guard let title = text(h["title"]) else { return nil }
+        let thumbs = thumbnails(h["thumbnail"])
+        let artists = artistLinks(h["straplineTextOne"]["runs"].array)
+        let isAlbum = browseID.hasPrefix("MPRE")
+        var (tracks, token) = playlist(v)
+        if isAlbum {
+            tracks = tracks.map { t in
+                Track(videoID: t.videoID, title: t.title, artists: t.artists.isEmpty ? artists : t.artists,
+                      album: t.album ?? BrowseLink(name: title, browseID: browseID), duration: t.duration,
+                      thumbnails: t.thumbnails.isEmpty ? thumbs : t.thumbnails, isExplicit: t.isExplicit,
+                      isVideo: t.isVideo)
+            }
+        }
+        return CollectionPage(title: title, subtitle: text(h["subtitle"]) ?? "", artists: artists,
+                              summary: text(h["secondSubtitle"]), thumbnails: thumbs, isAlbum: isAlbum,
+                              tracks: tracks, continuation: token)
+    }
+
+    /// Explore and the pages its buttons open: shelves under an optional heading.
+    static func browse(_ v: JSON) -> BrowsePage {
+        let tab = v["contents"]["singleColumnBrowseResultsRenderer"]["tabs"][0]["tabRenderer"]
+        return BrowsePage(title: text(v["header"]["musicHeaderRenderer"]["title"]),
+                          shelves: shelves(tab["content"]["sectionListRenderer"]["contents"]))
+    }
+
+    /// An artist's page: an immersive header (a wide banner), or a visual one on smaller artists
+    /// (with a square picture of its own); the square picture is also the page's microformat one.
+    static func artist(_ v: JSON) -> ArtistPage? {
+        let immersive = v["header"]["musicImmersiveHeaderRenderer"]
+        let h = immersive.isNull ? v["header"]["musicVisualHeaderRenderer"] : immersive
+        guard let name = text(h["title"]) else { return nil }
+        let tab = v["contents"]["singleColumnBrowseResultsRenderer"]["tabs"][0]["tabRenderer"]
+        let contents = tab["content"]["sectionListRenderer"]["contents"]
+        let square = thumbnailList(v["microformat"]["microformatDataRenderer"]["thumbnail"]["thumbnails"])
+        let songs = contents.array.lazy
+            .compactMap { $0["musicShelfRenderer"]["bottomEndpoint"]["browseEndpoint"]["browseId"].string }.first
+        return ArtistPage(name: name, banner: thumbnails(h["thumbnail"]),
+                          portrait: square.isEmpty ? thumbnails(h["foregroundThumbnail"]) : square,
+                          shelves: shelves(contents), songsPlaylist: songs,
+                          radio: h["startRadioButton"]["buttonRenderer"]["navigationEndpoint"]["watchEndpoint"]["playlistId"].string)
+    }
+
+    /// A radio's songs: `next`'s queue panel (an item may come wrapped with its other version),
+    /// without its videos when it has songs too, as YouTube Music plays it audio-only.
+    static func radio(_ v: JSON) -> [Track] {
+        let tabbed = v["contents"]["singleColumnMusicWatchNextResultsRenderer"]["tabbedRenderer"]
+        let tab = tabbed["watchNextTabbedResultsRenderer"]["tabs"][0]["tabRenderer"]
+        let tracks = tab["content"]["musicQueueRenderer"]["content"]["playlistPanelRenderer"]["contents"].array
+            .compactMap { item -> Track? in
+                let wrapped = item["playlistPanelVideoWrapperRenderer"]["primaryRenderer"]["playlistPanelVideoRenderer"]
+                let r = wrapped.isNull ? item["playlistPanelVideoRenderer"] : wrapped
+                guard let videoID = r["videoId"].string, let title = text(r["title"]) else { return nil }
+                return track(videoID, title: title, detail: r["longBylineText"]["runs"].array + r["lengthText"]["runs"].array,
+                             labelled: false, thumbnails: thumbnailList(r["thumbnail"]["thumbnails"]),
+                             explicit: isExplicit(r["badges"]), watch: r["navigationEndpoint"]["watchEndpoint"])
+            }
+        let songs = tracks.filter { !$0.isVideo }
+        return songs.isEmpty ? tracks : songs
+    }
+}

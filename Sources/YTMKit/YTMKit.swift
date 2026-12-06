@@ -76,6 +76,30 @@ public actor YTMClient {
         return page
     }
 
+    /// Explore (`FEmusic_explore`) or a page its buttons open (New releases, Charts, Moods &
+    /// genres, one mood or genre: a `BrowseButton`'s id and params).
+    public func browse(_ browseID: String, params: String? = nil) async throws -> BrowsePage {
+        var body: [String: JSON] = ["browseId": .string(browseID)]
+        if let params { body["params"] = .string(params) }
+        return Pages.browse(try await call("browse", body))
+    }
+
+    /// Songs like `videoID`, it first: its radio (`RDAMVM…`), about fifty songs.
+    public func radio(videoID: String) async throws -> [Track] {
+        Pages.radio(try await call("next", [
+            "videoId": .string(videoID), "playlistId": .string("RDAMVM" + videoID), "params": "wAEB8gECeAE%3D",
+            "enablePersistentPlaylistPanel": true, "isAudioOnly": true, "tunerSettingValue": "AUTOMIX_SETTING_NORMAL",
+        ]))
+    }
+
+    /// A list's own mix, as its Radio button plays it: an artist's (`ArtistPage.radio`, `RDEM…`).
+    public func radio(playlistID: String) async throws -> [Track] {
+        Pages.radio(try await call("next", [
+            "playlistId": .string(playlistID), "params": "wAEB", "enablePersistentPlaylistPanel": true,
+            "isAudioOnly": true,
+        ]))
+    }
+
     /// An artist's page (`UC…`).
     public func artist(_ browseID: String) async throws -> ArtistPage {
         guard let page = Pages.artist(try await call("browse", ["browseId": .string(browseID)])) else {

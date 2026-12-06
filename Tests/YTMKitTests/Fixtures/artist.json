@@ -1794,6 +1794,17 @@
       "text": "137M monthly audience"
      }
     ]
+   },
+   "startRadioButton": {
+    "buttonRenderer": {
+     "navigationEndpoint": {
+      "watchEndpoint": {
+       "videoId": "872ffZSpg3M",
+       "playlistId": "RDEMbHaAxpOZhcVmmF6I3y0siA",
+       "params": "wAEB"
+      }
+     }
+    }
    }
   }
  },

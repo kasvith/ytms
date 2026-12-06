@@ -114,6 +114,7 @@ struct NowPlayingView: View {
                         .padding(.top, 14)
                 }
                 UpNextList()
+                AutoplayToggle().padding(.horizontal, 14).padding(.bottom, 14)
             }
         case .lyrics:
             ContentUnavailableView("No lyrics yet", systemImage: "quote.bubble",
@@ -248,7 +249,7 @@ private struct UpNextList: View {
         let base = (player.index ?? -1) + 1
         ScrollView {
             LazyVStack(spacing: 0) {
-                ForEach(Array(player.queue.enumerated().dropFirst(base)), id: \.element.id) { i, item in
+                ForEach(player.queue.enumerated().dropFirst(base), id: \.element.id) { i, item in
                     Button { player.start(i) } label: {
                         HStack(spacing: 10) {
                             ArtworkView(url: item.artworkURL)
@@ -256,7 +257,9 @@ private struct UpNextList: View {
                                 .clipShape(.rect(cornerRadius: 5))
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(item.title).fontWeight(.semibold)
-                                Text(item.artist).font(.callout).foregroundStyle(.secondary)
+                                Text(item.isAutoplay ? "\(item.artist) · Autoplay" : item.artist)
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
                             }
                             .lineLimit(1)
                             Spacer(minLength: 4)
@@ -267,6 +270,7 @@ private struct UpNextList: View {
                             }
                         }
                         .padding(6)
+                        .opacity(item.isAutoplay ? 0.6 : 1)
                         .contentShape(.rect)
                         .modifier(RowHighlight())
                     }
