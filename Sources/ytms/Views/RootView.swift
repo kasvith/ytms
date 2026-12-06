@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum SidebarItem: Hashable {
+enum SidebarItem: Hashable, Codable {
     case home, explore, liked, albums, artists, history, downloads, search
     /// An album (`MPREb_…`) or a playlist (`VL…`).
     case collection(String)
@@ -19,7 +19,7 @@ extension EnvironmentValues {
 /// window's edges, the bar of controls across the top of the content, the page under it, and
 /// Up Next as a glass panel beside the page.
 struct RootView: View {
-    @State private var selection = SidebarItem.home
+    @State private var selection = SidebarItem.atLaunch
     /// Pages visited before and after this one, for Back and Forward.
     @State private var back: [SidebarItem] = []
     @State private var forward: [SidebarItem] = []
@@ -36,9 +36,10 @@ struct RootView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Sidebar(selection: $selection, query: $query, search: search)
+            Sidebar(selection: $selection, query: $query, search: search, cover: cover, showsUpNext: $showsUpNext)
                 .frame(width: 244)
                 .padding(8)
+                .zIndex(1)   // over the page while the cover flies back into its player card
             VStack(spacing: 10) {
                 TopBar(canGoBack: !back.isEmpty, canGoForward: !forward.isEmpty,
                        goBack: { travel(from: &back, to: &forward) },
@@ -62,9 +63,6 @@ struct RootView: View {
                         .focusEffectDisabled()
                         .focused($pageHasFocus)
                         .task(id: selection) { pageHasFocus = true }
-                        .safeAreaInset(edge: .bottom) {
-                            if style == .bar { PlayerBar(showsUpNext: $showsUpNext) }
-                        }
                     if showsUpNext {
                         // Built only while it shows: hidden, it still rebuilt on every queue change.
                         UpNextView { showsUpNext = false }
@@ -74,6 +72,10 @@ struct RootView: View {
                     }
                 }
                 .animation(.spring(duration: 0.4, bounce: 0.2), value: selection)
+                // As in the design, the floating bar runs the whole width, under Up Next too.
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if style == .bar { PlayerBar(showsUpNext: $showsUpNext, cover: cover) }
+                }
             }
             .padding(.leading, 8)
             .padding(.trailing, 16)
@@ -97,6 +99,9 @@ struct RootView: View {
         }
         .toolbar(removing: .title)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .onChange(of: showsNowPlaying) { _, shows in
+            if !shows { pageHasFocus = true }   // back to the page, not the toolbar's first button
+        }
         .onChange(of: selection) { old, _ in
             if traveling {
                 traveling = false
@@ -105,6 +110,7 @@ struct RootView: View {
                 forward.removeAll()
             }
         }
+        .onChange(of: selection) { _, page in page.remember() }
         .overlay {
             if showsNowPlaying {
                 // A quick fade, while the cover flies between the bar and its place here.
@@ -116,6 +122,7 @@ struct RootView: View {
         .animation(.spring(duration: 0.4, bounce: 0.15), value: showsNowPlaying)
         .environment(\.showsNowPlaying, $showsNowPlaying)
         .environment(\.page, $selection)
+        .sheet(item: Bindable(account).newPlaylistSong, content: NewPlaylistSheet.init)
         .focusedSceneValue(\.nowPlaying, $showsNowPlaying)
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: .devUI)) { note in
@@ -125,12 +132,17 @@ struct RootView: View {
             case "explore": selection = .explore
             case "liked": selection = .liked
             case "search": selection = .search
+            case "history": selection = .history
+            case "downloads": selection = .downloads
+            case "albums": selection = .albums
+            case "artists": selection = .artists
             case let id? where id.hasPrefix("VL") || id.hasPrefix("MPRE"): selection = .collection(id)
             case let id? where id.hasPrefix("UC"): selection = .artist(id)
             default: break
             }
             if let open = ask["upNext"] as? Bool { showsUpNext = open }
             if let open = ask["nowPlaying"] as? Bool { showsNowPlaying = open }
+            if let tab = ask["tab"] as? String { UserDefaults.standard.set(tab, forKey: "nowPlayingTab") }
         }
         #endif
     }
@@ -138,9 +150,18 @@ struct RootView: View {
     @ViewBuilder private var page: some View {
         switch selection {
         case .home:
-            HomeView().id(account.isSignedIn)   // signing in or out reloads Home
+            // Signing in or out reloads Home, as does Restricted Mode.
+            HomeView().id([account.isSignedIn, account.restrictedMode])
         case .liked:
             LikedSongsView()
+        case .albums:
+            LibraryView(section: .albums, title: "Albums").id(account.isSignedIn)
+        case .artists:
+            LibraryView(section: .artists, title: "Artists").id(account.isSignedIn)
+        case .history:
+            HistoryView()
+        case .downloads:
+            DownloadsView()
         case .search:
             SearchView(query: submittedQuery)
         case .collection(let id):
@@ -151,9 +172,6 @@ struct RootView: View {
             BrowseView(browseID: "FEmusic_explore", title: "Explore")
         case .browse(let id, let params):
             BrowseView(browseID: id, params: params)
-        default:
-            ContentUnavailableView("Coming soon", systemImage: "music.note",
-                                   description: Text("This page isn't built yet."))
         }
     }
 

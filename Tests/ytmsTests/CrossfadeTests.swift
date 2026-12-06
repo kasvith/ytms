@@ -32,4 +32,13 @@ struct CrossfadeTests {
         settings.enabled = false
         #expect(Crossfade.length(reason: .natural, settings: settings, sameAlbum: false) == nil)
     }
+
+    /// The menu bar's picker: Off keeps the length for when it's turned back on.
+    @Test func lengthOrOff() {
+        var settings = CrossfadeSettings()
+        settings.lengthOrOff = 0
+        #expect(!settings.enabled && settings.length == 6 && settings.lengthOrOff == 0)
+        settings.lengthOrOff = 8
+        #expect(settings.enabled && settings.length == 8)
+    }
 }

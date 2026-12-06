@@ -6,7 +6,11 @@ struct QueueItem: Identifiable, Hashable, Sendable {
     var videoID: String
     var title: String
     var artist: String
+    /// The first linked artist's page (`UC…`), for Go to Artist.
+    var artistID: String?
     var albumID: String?
+    /// The album's name, for finding the song's lyrics on LRCLib.
+    var album: String?
     var artworkURL: URL?
     var duration: Double?
     /// A music video or upload: its picture is 16:9 (`videoArtwork`), not square album art.

@@ -9,11 +9,11 @@ extension YTMClient {
     /// experiment (Nov 2026); HLS segments still play there.
     static let cutOffOffset: Int64 = 1 << 20
 
-    func resolveStream(videoID: String) async throws -> ResolvedStream {
+    func resolveStream(videoID: String, quality: AudioQuality = .best) async throws -> ResolvedStream {
         // Not Premium (known, or found out by the first cut-off file): straight to the app clients.
         if auth != nil, isPremium != false, cutOff[ClientProfile.webRemix.name] != true {
             do {
-                let stream = try await webStream(videoID: videoID)
+                let stream = try await webStream(videoID: videoID, quality: quality)
                 if await !isCutOff(stream, client: .webRemix, at: (stream.contentLength ?? 0) - 1024) {
                     return stream
                 }
@@ -65,16 +65,21 @@ extension YTMClient {
     }
 
     /// Premium's path: `/player` as music.youtube.com's web client, signed, with the player
-    /// version's STS; itag 141 (AAC 256 kbps, Premium only), else 140, with its challenges
-    /// solved. Anonymous or without Premium, googlevideo refuses these files past ~1 MiB
-    /// (no PO token), which `isCutOff` at the file's end catches.
-    func webStream(videoID: String) async throws -> ResolvedStream {
+    /// version's STS; itag 141 (AAC 256 kbps, Premium only), else 140 (or just 140, as `quality`
+    /// says), with its challenges solved. Anonymous or without Premium, googlevideo refuses these
+    /// files past ~1 MiB (no PO token), which `isCutOff` at the file's end catches.
+    func webStream(videoID: String, quality: AudioQuality = .best) async throws -> ResolvedStream {
         let player = try await webPlayer(videoID)
-        guard let format = Self.audioFormat(player, itag: 141) ?? Self.audioFormat(player, itag: 140),
+        // Live: its itag 140 is the live edge, not a file, and googlevideo refuses (403) this client's
+        // HLS without the web player's token. The app clients' HLS plays: on to them.
+        if Self.isLive(player) { throw YTMError.noAudioStream }
+        guard let format = Self.audioFormat(player, quality: quality),
               let link = ChallengedURL(format: format) else { throw YTMError.noAudioStream }
         let answers = try await solver.solve(n: link.n.map { [$0] } ?? [], sig: link.sig.map { [$0] } ?? [])
         guard let url = link.solved(answers) else { throw ChallengeSolver.failure("unanswered challenge") }
-        return Self.fileStream(format, url: url, player: player)
+        var stream = Self.fileStream(format, url: url, player: player)
+        stream.tracking = Self.tracking(player)
+        return stream
     }
 
     /// The web client's `/player`. Without the player version's STS it answers "The page
@@ -93,10 +98,15 @@ extension YTMClient {
         return player
     }
 
-    /// The file, unless it's cut off here and there's HLS to play instead.
+    /// The file, unless it's cut off here and there's HLS to play instead; always HLS when live
+    /// (a live stream's itag 140 is its live edge, which AVPlayer can't play as a file).
     func stream(from player: JSON, client: ClientProfile) async throws -> ResolvedStream {
-        let file = Self.fileStream(player)
         let hls = Self.hlsStream(player)
+        if Self.isLive(player) {
+            guard let hls else { throw YTMError.noAudioStream }
+            return hls
+        }
+        let file = Self.fileStream(player)
         if let file, let hls, await isCutOff(file, client: client) { return hls }
         guard let stream = file ?? hls else { throw YTMError.noAudioStream }
         return stream
@@ -126,6 +136,11 @@ extension YTMClient {
     static func fileStream(_ player: JSON) -> ResolvedStream? {
         guard let f = audioFormat(player, itag: 140), let url = URL(string: f["url"].string ?? "") else { return nil }
         return fileStream(f, url: url, player: player)
+    }
+
+    /// The best of `quality`'s itags the player lists.
+    static func audioFormat(_ player: JSON, quality: AudioQuality) -> JSON? {
+        quality.itags.lazy.compactMap { audioFormat(player, itag: $0) }.first
     }
 
     /// An itag's format. A dubbed video lists each itag once per language: the original
@@ -161,6 +176,11 @@ extension YTMClient {
             duration: player["videoDetails"]["lengthSeconds"].double, loudnessDb: trackLoudness(player),
             expiresAt: expiry(url), hlsURL: url
         )
+    }
+
+    /// On air now: a 24/7 radio or a live set ("isLive"; a finished one plays as a file).
+    static func isLive(_ player: JSON) -> Bool {
+        player["videoDetails"]["isLive"].bool == true
     }
 
     static func hlsURL(_ player: JSON) -> URL? {

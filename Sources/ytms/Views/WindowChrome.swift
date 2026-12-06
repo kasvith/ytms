@@ -6,6 +6,8 @@ struct Sidebar: View {
     @Binding var selection: SidebarItem
     @Binding var query: String
     let search: () -> Void
+    let cover: Namespace.ID
+    @Binding var showsUpNext: Bool
     @Environment(Account.self) private var account
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
     @State private var signingIn = false
@@ -29,13 +31,19 @@ struct Sidebar: View {
                         row(.artists, "Artists", "person")
                         row(.history, "History", "clock")
                         row(.downloads, "Downloads", "arrow.down.to.line")
+                        if !account.playlists.isEmpty {
+                            heading("Playlists")
+                            ForEach(account.playlists, id: \.browseID) { playlist in
+                                row(.collection(playlist.browseID), Text(verbatim: playlist.title), "music.note.list")
+                            }
+                        }
                     } else {
                         signInOffer.padding(.top, 14)
                     }
                 }
             }
             .scrollIndicators(.never)
-            if style == .sidebar { SidebarPlayerCard() }
+            if style == .sidebar { SidebarPlayerCard(cover: cover, showsUpNext: $showsUpNext) }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 14)
@@ -77,11 +85,16 @@ struct Sidebar: View {
     }
 
     private func row(_ item: SidebarItem, _ title: LocalizedStringKey, _ icon: String) -> some View {
+        row(item, Text(title), icon)
+    }
+
+    /// A page's row; a playlist's, whose name isn't ours to localise, comes as `Text(verbatim:)`.
+    private func row(_ item: SidebarItem, _ title: Text, _ icon: String) -> some View {
         let selected = selection == item
         return Button { selection = item } label: {
             HStack(spacing: 10) {
-                Image(systemName: icon).foregroundStyle(.tint).frame(width: 18)
-                Text(title).fontWeight(selected ? .semibold : .regular)
+                Image(systemName: icon).foregroundStyle(.tint).frame(width: 18).accessibilityHidden(true)
+                title.fontWeight(selected ? .semibold : .regular).lineLimit(1)
             }
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
@@ -138,11 +151,6 @@ struct TopBar: View {
                 NowPlayingLCD(cover: cover)
                     .layoutPriority(1)   // its full width before the spaces either side
                 GlassGroup { PlayerExtras(showsUpNext: $showsUpNext) }
-            } else {
-                GlassGroup {
-                    Toggle("Up Next", systemImage: "text.alignleft", isOn: $showsUpNext)
-                        .keyboardShortcut("u", modifiers: [.command, .option])
-                }
             }
             Spacer(minLength: 0)
             SettingsLink { Label("Settings", systemImage: "gearshape") }

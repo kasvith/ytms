@@ -192,8 +192,10 @@ enum Pages {
             return .album(AlbumCard(browseID: id, title: title, subtitle: subtitle,
                                     artists: artistLinks(detail["runs"].array), thumbnails: thumbnails,
                                     isExplicit: explicit))
-        case "MUSIC_PAGE_TYPE_ARTIST", "MUSIC_PAGE_TYPE_USER_CHANNEL":
-            return .artist(ArtistCard(browseID: id, name: title, subtitle: subtitle, thumbnails: thumbnails))
+        case "MUSIC_PAGE_TYPE_ARTIST", "MUSIC_PAGE_TYPE_USER_CHANNEL", "MUSIC_PAGE_TYPE_LIBRARY_ARTIST":
+            // A library artist (`MPLAUC…`, their songs in the library) opens their own page (`UC…`).
+            return .artist(ArtistCard(browseID: String(id.trimmingPrefix("MPLA")), name: title, subtitle: subtitle,
+                                      thumbnails: thumbnails))
         case "MUSIC_PAGE_TYPE_PLAYLIST", "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE":
             return .playlist(PlaylistCard(browseID: id, title: title, subtitle: subtitle, thumbnails: thumbnails))
         default:

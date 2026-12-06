@@ -42,6 +42,15 @@ struct ClientProfile: Sendable {
                  "osName": "visionOS", "osVersion": "26.5.23O471"]
     )
 
+    /// The YouTube Music Android app: its lyrics pages are timed line by line, music.youtube.com's
+    /// aren't. yt-dlp dropped `android_music` in 2025; this is its last profile (2024.12.23),
+    /// and ytmusicapi's `get_lyrics(timestamps=True)` still asks as this client.
+    static let androidMusic = ClientProfile(
+        name: "ANDROID_MUSIC", id: 21, version: "7.27.52",
+        userAgent: "com.google.android.apps.youtube.music/7.27.52 (Linux; U; Android 11) gzip",
+        device: ["androidSdkVersion": 30, "osName": "Android", "osVersion": "11"]
+    )
+
     /// Plays the "Made for Kids" songs visionOS refuses, also without cipher or PO token
     /// (yt-dlp `ios_producer`).
     static let iosProducer = ClientProfile(
@@ -140,7 +149,7 @@ extension YTMClient {
                                  web: WebConfig, context: RequestContext) -> URLRequest {
         // The scraped version is music.youtube.com's; other clients use their own.
         let version = profile.name == ClientProfile.webRemix.name ? web.version : profile.version
-        var client: [String: JSON] = [
+        var client = profile.device.merging([
             "clientName": .string(profile.name),
             "clientVersion": .string(version),
             "hl": .string(context.hl),
@@ -148,10 +157,12 @@ extension YTMClient {
             "timeZone": .string(context.timeZone.identifier),
             "utcOffsetMinutes": .number(Double(context.timeZone.secondsFromGMT() / 60)),
             "platform": "DESKTOP",
-        ]
+        ]) { _, new in new }
         if !web.visitorData.isEmpty { client["visitorData"] = .string(web.visitorData) }
         var payload = body
-        payload["context"] = ["client": .object(client)]
+        payload["context"] = context.restricted
+            ? ["client": .object(client), "user": ["enableSafetyMode": true]]
+            : ["client": .object(client)]
 
         let origin = profile.origin
         var request = jsonRequest(URL(string: "\(origin)/youtubei/v1/\(endpoint)?prettyPrint=false")!, payload)
@@ -253,9 +264,12 @@ extension YTMClient {
     }
 }
 
-/// Locale and time zone sent in every request's context.
+/// Locale, time zone and Restricted Mode, sent in every request's context.
 struct RequestContext: Sendable {
     var hl: String
     var gl: String
     var timeZone: TimeZone
+    /// Restricted Mode (`user.enableSafetyMode`, as youtube.com sends it): YouTube leaves explicit
+    /// songs out of search, Home, radios and the rest of what it lists.
+    var restricted = false
 }

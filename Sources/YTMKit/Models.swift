@@ -46,6 +46,9 @@ public struct PlaylistCard: Sendable, Hashable {
     public let title: String
     public let subtitle: String
     public let thumbnails: [Thumbnail]
+    /// The account's own, so songs can be added to it: its card's menu offers Edit playlist. Only the
+    /// library's Playlists page says; false everywhere else.
+    public var isEditable = false
 }
 
 /// An artist, or a user's channel ("Profile").
@@ -186,7 +189,15 @@ public struct ResolvedStream: Sendable, Hashable {
     /// rather than `url`, which AVFoundation reads whole before it starts. Nil where the index
     /// couldn't be read.
     public internal(set) var playlist: String?
+    /// Where to report the play so it reaches the account's History: signed-in web streams only.
+    public internal(set) var tracking: PlaybackTracking?
     /// The file's `ftyp`+`moov` and its `sidx`, as the format lists them.
     var initRange: ClosedRange<Int64>?
     var indexRange: ClosedRange<Int64>?
+
+    /// A downloaded file on this Mac: it plays as it is, offline, and nothing reports the play.
+    public static func local(_ file: URL, duration: TimeInterval?, loudnessDb: Double?) -> ResolvedStream {
+        ResolvedStream(url: file, isHLS: false, mimeType: "audio/mp4", bitrate: nil, contentLength: nil,
+                       duration: duration, loudnessDb: loudnessDb, expiresAt: nil, hlsURL: nil)
+    }
 }

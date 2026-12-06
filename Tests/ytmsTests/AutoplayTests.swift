@@ -36,6 +36,20 @@ struct AutoplayTests {
         #expect(player.queue.map(\.videoID) == ["p", "q", "r", "s"])
     }
 
+    @Test func aRadioForThePlayingSongFollowsItWithoutStartingOver() async throws {
+        let player = Player(resolve: { _ in throw CancellationError() },
+                            radio: { _ in ["x", "a", "b"].map(Self.item) })
+        player.play(["x", "y"].map(Self.item))
+        let playing = try #require(player.current)
+        await player.playRadio(from: playing)
+        #expect(player.queue.map(\.videoID) == ["x", "a", "b"])
+        #expect(player.current?.id == playing.id && player.index == 0, "the same song, not a fresh start")
+        #expect(player.source == "x Radio")
+
+        await player.playRadio(from: Self.item("y"))   // another song's radio starts it
+        #expect(player.current?.videoID == "x" && player.current?.id != playing.id)
+    }
+
     nonisolated private static func item(_ id: String) -> QueueItem {
         QueueItem(videoID: id, title: id, artist: "")
     }

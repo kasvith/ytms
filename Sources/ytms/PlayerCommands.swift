@@ -9,6 +9,8 @@ extension FocusedValues {
 struct PlayerCommands: Commands {
     let player: Player
     @FocusedValue(\.nowPlaying) private var nowPlaying
+    @Environment(\.openWindow) private var openWindow
+    @AppStorage("miniPlayerArtwork") private var miniPlayerArtwork = true
 
     var body: some Commands {
         CommandMenu("Controls") {
@@ -25,6 +27,12 @@ struct PlayerCommands: Commands {
             }
             .keyboardShortcut("n", modifiers: [.command, .shift])
             .disabled(nowPlaying == nil)
+        }
+        CommandGroup(before: .windowList) {
+            Button("ytms") { MainWindow.show(openWindow) }
+                .keyboardShortcut("0")
+            Toggle("Show Mini Player Artwork", isOn: $miniPlayerArtwork)
+            Divider()
         }
     }
 }

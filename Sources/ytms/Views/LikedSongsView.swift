@@ -60,7 +60,10 @@ struct CollectionHeader: View {
     let summary: String
     let tracks: [Track]
     let source: String
+    /// An album's or playlist's row in Downloads, for More › Download; nil where it can't be downloaded.
+    var download: DownloadItem?
     @Environment(Player.self) private var player
+    @Environment(Downloads.self) private var downloads
     @Environment(\.page) private var page
 
     var body: some View {
@@ -98,6 +101,11 @@ struct CollectionHeader: View {
                         Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
                             player.addToQueue(tracks.map(QueueItem.init))
                         }
+                        if let download {
+                            let downloaded = downloads.contains(item: download.id)
+                            Button(downloaded ? "Remove Download" : "Download",
+                                   systemImage: downloaded ? "trash" : "arrow.down.circle", action: toggleDownload)
+                        }
                     } label: {
                         Label("More", systemImage: "ellipsis")
                     }
@@ -119,6 +127,15 @@ struct CollectionHeader: View {
 
     private func openArtist() {
         if let id = by.lazy.compactMap(\.browseID).first { page?.wrappedValue = .artist(id) }
+    }
+
+    private func toggleDownload() {
+        guard let download else { return }
+        if downloads.contains(item: download.id) {
+            downloads.remove(download)
+        } else {
+            downloads.download(download, tracks: tracks)
+        }
     }
 }
 

@@ -129,6 +129,19 @@ func fixture(_ name: String) throws -> JSON {
         #expect(abs((hls.loudnessDb ?? 0) - 2.12) < 0.001, "from audioConfig: -11.88 LKFS vs -14")
     }
 
+    @Test func liveStreamsPlayOverHLS() async throws {
+        let player: JSON = [
+            "videoDetails": ["isLive": true],
+            "streamingData": [
+                "adaptiveFormats": [["itag": 140, "url": "https://example.com/140", "mimeType": "audio/mp4"]],
+                "hlsManifestUrl": "https://example.com/live.m3u8",
+            ],
+        ]
+        #expect(YTMClient.isLive(player))
+        let stream = try await YTMClient().stream(from: player, client: .visionOS)
+        #expect(stream.isHLS && stream.url.lastPathComponent == "live.m3u8", "the live edge's itag 140 isn't a file")
+    }
+
     @Test func refusals() {
         func error(_ status: String, _ reason: String) -> YTMError? {
             YTMClient.playabilityError(["status": .string(status), "reason": .string(reason)])

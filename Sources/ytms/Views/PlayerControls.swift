@@ -2,18 +2,27 @@ import SwiftUI
 
 /// Shuffle, Previous, Play/Pause, Next, Repeat. Each place sets how its toggles look.
 struct TransportButtons: View {
+    /// Play as a filled accent circle, as the floating bar and the sidebar card have it.
+    var prominentPlay = false
     @Environment(Player.self) private var player
 
     var body: some View {
         @Bindable var player = player
         Toggle("Shuffle", systemImage: "shuffle", isOn: $player.isShuffled)
         Button("Previous", systemImage: "backward.fill", action: player.previous)
+        if prominentPlay {
+            playButton.buttonStyle(ProminentPlayStyle())
+        } else {
+            playButton.imageScale(.large)
+        }
+        Button("Next", systemImage: "forward.fill", action: player.next)
+        Toggle("Repeat", systemImage: "repeat", isOn: $player.repeatAll)
+    }
+
+    private var playButton: some View {
         Button(player.isPlaying ? "Pause" : "Play",
                systemImage: player.isPlaying ? "pause.fill" : "play.fill",
                action: player.togglePlay)
-            .imageScale(.large)
-        Button("Next", systemImage: "forward.fill", action: player.next)
-        Toggle("Repeat", systemImage: "repeat", isOn: $player.repeatAll)
     }
 }
 
@@ -24,17 +33,11 @@ struct NowPlayingLCD: View {
     let cover: Namespace.ID
     @Environment(Player.self) private var player
     @Environment(\.showsNowPlaying) private var showsNowPlaying
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 8) {
             Button(action: open) {
-                if showsNowPlaying?.wrappedValue != true {   // there, it's Now Playing's big cover
-                    Color.clear
-                        .overlay { ArtworkView(url: player.current?.artworkURL) }
-                        .clipShape(.rect(cornerRadius: 9))   // concentric with the surface: 14 − the 5 pt inset
-                        .matchedGeometryEffect(id: "cover", in: cover, properties: reduceMotion ? [] : .frame)
-                }
+                FlyingCover(cover: cover, cornerRadius: 9)   // concentric with the surface: 14 − the 5 pt inset
             }
             .frame(width: 34, height: 34)
             .buttonStyle(.plain)
@@ -86,24 +89,50 @@ struct NowPlayingLCD: View {
     }
 }
 
-/// The toolbar group after the song: Lyrics (opens Now Playing on them), Up Next, Volume.
+/// The group after the song (the toolbar's, the sidebar card's): Lyrics, Up Next, AirPlay, Volume.
 struct PlayerExtras: View {
     @Binding var showsUpNext: Bool
-    @Environment(Player.self) private var player
+
+    var body: some View {
+        LyricsButton()
+        UpNextToggle(showsUpNext: $showsUpNext)
+        AirPlayButton()
+        VolumeButton()
+    }
+}
+
+/// Opens Now Playing on its Lyrics.
+struct LyricsButton: View {
     @Environment(\.showsNowPlaying) private var showsNowPlaying
     @AppStorage("nowPlayingTab") private var tab = NowPlayingTab.upNext
+
+    var body: some View {
+        Button("Lyrics", systemImage: "quote.bubble", action: open)
+    }
+
+    private func open() {
+        tab = .lyrics
+        showsNowPlaying?.wrappedValue = true
+    }
+}
+
+/// Shows or hides the Up Next panel (⌥⌘U).
+struct UpNextToggle: View {
+    @Binding var showsUpNext: Bool
+
+    var body: some View {
+        Toggle("Up Next", systemImage: "text.alignleft", isOn: $showsUpNext)
+            .keyboardShortcut("u", modifiers: [.command, .option])
+    }
+}
+
+/// The speaker, filling with the volume; click it for the slider.
+struct VolumeButton: View {
+    @Environment(Player.self) private var player
     @State private var showsVolume = false
 
     var body: some View {
-        Button("Lyrics", systemImage: "quote.bubble") {
-            tab = .lyrics
-            showsNowPlaying?.wrappedValue = true
-        }
-        Toggle("Up Next", systemImage: "text.alignleft", isOn: $showsUpNext)
-            .keyboardShortcut("u", modifiers: [.command, .option])
-        Button {
-            showsVolume.toggle()
-        } label: {
+        Button(action: toggle) {
             Label {
                 Text("Volume")
             } icon: {
@@ -114,6 +143,8 @@ struct PlayerExtras: View {
             VolumeSlider().padding(14).frame(width: 220)
         }
     }
+
+    private func toggle() { showsVolume.toggle() }
 }
 
 /// Quiet to loud, with a speaker at each end.

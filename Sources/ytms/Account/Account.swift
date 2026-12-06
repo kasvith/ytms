@@ -12,6 +12,12 @@ final class Account {
     private(set) var liked: [Track]?
     /// Which songs are liked, for every like button; changes at once, before YouTube answers.
     private(set) var likedIDs: Set<String> = []
+    /// The sidebar's playlists, as YouTube Music lists them; Liked Music aside (that's Liked Songs).
+    private(set) var playlists: [PlaylistCard] = []
+    /// The song a new playlist is being made with: the window shows the New Playlist sheet while it's set.
+    var newPlaylistSong: Track?
+    /// Restricted Mode as requests carry it (Settings › Account): Home reloads on it, as on signing in.
+    private(set) var restrictedMode = UserDefaults.standard.bool(forKey: "restrictedMode")
 
     /// For `.alert(isPresented:)`: dismissing the alert clears the problem.
     var showsProblem: Bool {
@@ -51,13 +57,21 @@ final class Account {
         isSignedIn = true
         do {
             info = try await ytm.account()
+            async let loadingPlaylists: Void = loadPlaylists()
             try? await loadLiked()   // like buttons show unliked until Liked Songs loads
+            try? await loadingPlaylists
         } catch YTMError.signedOut {
             await signOut()
             problem = "Your YouTube session ended. Sign in again."
         } catch {
             problem = error.localizedDescription
         }
+    }
+
+    /// Restricted Mode on or off for every request from now on; Home reloads once the client has it.
+    func setRestrictedMode(_ on: Bool) async {
+        await ytm.setRestrictedMode(on)
+        if restrictedMode != on { restrictedMode = on }
     }
 
     /// Reads Liked Music again: on sign-in and whenever Liked Songs opens.
@@ -67,17 +81,60 @@ final class Account {
         likedIDs = Set(tracks.map(\.videoID))
     }
 
+    /// Reads the account's playlists, every page: on sign-in.
+    func loadPlaylists() async throws {
+        playlists = try await ytm.playlists().filter { $0.browseID != "VLLM" }
+    }
+
     /// Likes or unlikes a song: the button changes at once, and changes back if YouTube says no.
     func setLiked(_ isLiked: Bool, videoID: String) async {
+        await rate(videoID, isLiked ? .like : .indifferent)
+    }
+
+    /// Likes, unlikes or dislikes a song. Like buttons change at once, and change back if YouTube says no.
+    func rate(_ videoID: String, _ rating: Rating) async {
         let before = likedIDs
-        if isLiked { likedIDs.insert(videoID) } else { likedIDs.remove(videoID) }
+        if rating == .like { likedIDs.insert(videoID) } else { likedIDs.remove(videoID) }
         do {
-            try await ytm.rate(videoID, isLiked ? .like : .indifferent)
-            if !isLiked { liked?.removeAll { $0.videoID == videoID } }
+            try await ytm.rate(videoID, rating)
+            if rating != .like { liked?.removeAll { $0.videoID == videoID } }
         } catch {
             likedIDs = before
-            problem = error.localizedDescription
+            fail("\(rating.rawValue) \(videoID)", error)
         }
+    }
+
+    /// Adds a song to one of the account's playlists. One it has already isn't added again: YouTube
+    /// Music refuses it, and the alert says so.
+    func add(_ track: Track, to playlist: PlaylistCard) async {
+        do {
+            if try await ytm.addToPlaylist(playlist.browseID, videoID: track.videoID) {
+                devLog("added \(track.videoID) to \(playlist.browseID)")
+            } else {
+                devLog("\(track.videoID) is in \(playlist.browseID) already")
+                problem = "“\(track.title)” is already in “\(playlist.title)”."
+            }
+        } catch {
+            fail("add \(track.videoID) to \(playlist.browseID)", error)
+        }
+    }
+
+    /// Makes a playlist with a song in it, then reads the playlists again so the sidebar lists it.
+    func createPlaylist(title: String, description: String, privacy: PlaylistPrivacy, with track: Track) async {
+        do {
+            let id = try await ytm.createPlaylist(title: title, description: description, privacy: privacy,
+                                                  videoIDs: [track.videoID])
+            devLog("created playlist \(id) with \(track.videoID)")
+            try await loadPlaylists()
+        } catch {
+            fail("new playlist with \(track.videoID)", error)
+        }
+    }
+
+    /// A change YouTube didn't make: in the log, and in the account's alert.
+    private func fail(_ what: String, _ error: any Error) {
+        devLog("\(what) failed: \(error.localizedDescription)")
+        problem = error.localizedDescription
     }
 
     func signOut() async {
@@ -86,6 +143,7 @@ final class Account {
         info = nil
         liked = nil
         likedIDs = []
+        playlists = []
         isSignedIn = false
         await ytm.setAuth(nil)
     }
@@ -130,7 +188,7 @@ struct AccountButton: View {
 }
 
 /// The account's picture in a circle; its initial on a purple gradient until the picture loads.
-private struct Avatar: View {
+struct Avatar: View {
     let info: AccountInfo?
 
     var body: some View {

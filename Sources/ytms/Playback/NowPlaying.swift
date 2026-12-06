@@ -35,7 +35,8 @@ extension Player {
             MPMediaItemPropertyArtist: item.artist,
             MPMediaItemPropertyPlaybackDuration: duration,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: position,
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(sound.speed) : 0,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: Double(sound.speed)
         ]
         center.playbackState = isPlaying ? .playing : .paused
     }

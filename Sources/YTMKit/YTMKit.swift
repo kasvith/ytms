@@ -11,7 +11,7 @@ import Foundation
 /// ```
 public actor YTMClient {
     let session: URLSession
-    let context: RequestContext
+    var context: RequestContext
     /// The signed-in session, when there is one (see `InnerTubeAuth`).
     var auth: (any InnerTubeAuth)?
     var web: WebConfig?
@@ -26,10 +26,11 @@ public actor YTMClient {
     ///   - session: what every request goes through; cookies are never stored or sent by it.
     ///   - hl, gl: language and country of titles and results.
     ///   - timeZone: sent as the web client does (YouTube Music uses it for "today" and history).
+    ///   - restrictedMode: YouTube's Restricted Mode, which leaves explicit songs out.
     public init(session: URLSession = .shared, hl: String = "en", gl: String = "US",
-                timeZone: TimeZone = .current, auth: (any InnerTubeAuth)? = nil) {
+                timeZone: TimeZone = .current, restrictedMode: Bool = false, auth: (any InnerTubeAuth)? = nil) {
         self.session = session
-        self.context = RequestContext(hl: hl, gl: gl, timeZone: timeZone)
+        self.context = RequestContext(hl: hl, gl: gl, timeZone: timeZone, restricted: restrictedMode)
         self.auth = auth
         self.solver = ChallengeSolver(session: session)
     }
@@ -42,6 +43,11 @@ public actor YTMClient {
         webTask = nil
         isPremium = nil
         cutOff[ClientProfile.webRemix.name] = nil
+    }
+
+    /// Restricted Mode on or off, from the next request.
+    public func setRestrictedMode(_ on: Bool) {
+        context.restricted = on
     }
 
     /// The home feed, or the feed for one of its mood chips.
@@ -111,6 +117,16 @@ public actor YTMClient {
     /// More of a playlist's songs, from `CollectionPage.continuation`.
     public func collection(continuation: String) async throws -> (tracks: [Track], continuation: String?) {
         Pages.playlist(try await call("browse", ["continuation": .string(continuation)]))
+    }
+
+    /// A `browse` response as it came (a page, or a `continuation`): the dev harness saves pages
+    /// with it, to write parsers and fixtures from.
+    public func rawBrowse(_ browseID: String?, params: String? = nil, continuation: String? = nil) async throws -> Data {
+        var body: [String: JSON] = [:]
+        if let browseID { body["browseId"] = .string(browseID) }
+        if let params { body["params"] = .string(params) }
+        if let continuation { body["continuation"] = .string(continuation) }
+        return try await call("browse", body).data()
     }
 
     /// A URL AVPlayer can play for `videoID`. Resolve again once `expiresAt` has passed.

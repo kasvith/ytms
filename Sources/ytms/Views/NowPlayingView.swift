@@ -53,6 +53,10 @@ struct NowPlayingView: View {
     @Environment(Player.self) private var player
     @Environment(\.openWindow) private var openWindow
     @AppStorage("nowPlayingTab") private var tab = NowPlayingTab.upNext
+    @State private var extras = SongExtras()
+    /// Taken on opening: left on the page under it, keyboard focus fell to the toolbar's Shuffle,
+    /// whose ring then showed through Now Playing.
+    @FocusState private var hasFocus: Bool
 
     var body: some View {
         let art = player.current.flatMap { $0.isVideo ? $0.videoArtwork : $0.artworkURL?.artwork(size: 1200) }
@@ -77,13 +81,18 @@ struct NowPlayingView: View {
         // A background, not a ZStack sibling: the filled artwork is taller than the window, and as a
         // sibling it made the whole view taller, pushing the header off the top.
         .background { LivingArtwork(url: art) }
+        .focusable()
+        .focusEffectDisabled()
+        .focused($hasFocus)
+        .onAppear { hasFocus = true }
     }
 
-    /// In the title bar: the panel's tabs, Mini Player. Close is the window toolbar's one button,
-    /// just after the window's own (RootView): the toolbar takes clicks there.
+    /// In the title bar: the panel's tabs, AirPlay, Mini Player. Close is the window toolbar's one
+    /// button, just after the window's own (RootView): the toolbar takes clicks there.
     private var header: some View {
         HStack(spacing: 10) {
             Spacer()
+            AirPlayButton(size: 36, onGlass: true)
             Button("Mini Player", systemImage: "pip") { openWindow(id: "mini") }
         }
         .labelStyle(.iconOnly)
@@ -117,11 +126,9 @@ struct NowPlayingView: View {
                 AutoplayToggle().padding(.horizontal, 14).padding(.bottom, 14)
             }
         case .lyrics:
-            ContentUnavailableView("No lyrics yet", systemImage: "quote.bubble",
-                                   description: Text("Lyrics from YouTube Music show here when it has them."))
+            LyricsPanel(extras: extras)
         case .related:
-            ContentUnavailableView("Nothing related yet", systemImage: "square.grid.2x2",
-                                   description: Text("Songs and artists like this one show here."))
+            RelatedPanel(extras: extras)
         }
     }
 }
@@ -133,6 +140,8 @@ private struct PlayerColumn: View {
     let cover: Namespace.ID
     @Environment(Player.self) private var player
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.page) private var page
+    @Environment(\.showsNowPlaying) private var showsNowPlaying
 
     var body: some View {
         let isVideo = player.current?.isVideo ?? false
@@ -151,9 +160,13 @@ private struct PlayerColumn: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(player.current?.title ?? "Nothing playing")
                         .font(.system(size: 22, weight: .bold))
-                    Text(player.current?.artist ?? "")
+                    // Their page, as in the design: Now Playing steps aside for it.
+                    Button(player.current?.artist ?? "", action: goToArtist)
+                        .buttonStyle(.plain)
                         .font(.system(size: 15))
                         .foregroundStyle(.secondary)
+                        .pointerStyle(player.current?.artistID == nil ? nil : .link)
+                        .accessibilityHint("Shows the artist")
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -179,6 +192,12 @@ private struct PlayerColumn: View {
                 .tint(.white)
                 .frame(width: isVideo ? 300 : 240)
         }
+    }
+
+    private func goToArtist() {
+        guard let id = player.current?.artistID else { return }
+        showsNowPlaying?.wrappedValue = false
+        page?.wrappedValue = .artist(id)
     }
 }
 
@@ -220,14 +239,23 @@ private struct Transport: View {
 /// The song's More menu: copy or share its link.
 private struct MoreMenu: View {
     let item: QueueItem?
+    @Environment(Player.self) private var player
+    @Environment(\.page) private var page
+    @Environment(\.showsNowPlaying) private var showsNowPlaying
 
     var body: some View {
         Menu {
             if let item, let url = URL(string: "https://music.youtube.com/watch?v=\(item.videoID)") {
-                Button("Copy Link", systemImage: "link") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(url.absoluteString, forType: .string)
+                Button("Start Radio", systemImage: "dot.radiowaves.left.and.right", action: startRadio)
+                Divider()
+                if let artistID = item.artistID {
+                    Button("Go to Artist", systemImage: "music.microphone") { open(.artist(artistID)) }
                 }
+                if let albumID = item.albumID {
+                    Button("Go to Album", systemImage: "square.stack") { open(.collection(albumID)) }
+                }
+                Divider()
+                Button("Copy Link", systemImage: "link") { copy(url) }
                 ShareLink(item: url)
             }
         } label: {
@@ -238,6 +266,22 @@ private struct MoreMenu: View {
         .menuIndicator(.hidden)
         .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))
         .disabled(item == nil)
+    }
+
+    private func startRadio() {
+        guard let item else { return }
+        Task { await player.playRadio(from: item) }
+    }
+
+    /// A page, with Now Playing stepping aside for it.
+    private func open(_ target: SidebarItem) {
+        showsNowPlaying?.wrappedValue = false
+        page?.wrappedValue = target
+    }
+
+    private func copy(_ url: URL) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url.absoluteString, forType: .string)
     }
 }
 
@@ -292,15 +336,18 @@ private struct UpNextList: View {
 private struct LivingArtwork: View {
     let url: URL?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Settings › Appearance › Living artwork; off, like Reduce Motion, the blur stands still.
+    @AppStorage("livingArtwork") private var living = true
 
     var body: some View {
+        let still = reduceMotion || !living
         GeometryReader { geo in
             // Blurred small, flattened, then scaled up to cover the window: it looks the same as
             // blurring a window-sized picture every frame, for a sliver of the work.
             let base: CGFloat = 120
             let fill = max(geo.size.width, geo.size.height) / base * 1.6
-            TimelineView(.animation(paused: reduceMotion)) { context in
-                let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+            TimelineView(.animation(paused: still)) { context in
+                let t = still ? 0 : context.date.timeIntervalSinceReferenceDate
                 ArtworkView(url: url)
                     .frame(width: base, height: base)
                     .blur(radius: 70 / fill)
@@ -313,6 +360,8 @@ private struct LivingArtwork: View {
             }
         }
         .overlay { Color.black.opacity(0.32) }
+        // The design's ground, under a cover still loading or a song without one: never the page.
+        .background(Color(red: 20 / 255, green: 20 / 255, blue: 22 / 255))
         .clipped()
         .ignoresSafeArea()
         .accessibilityHidden(true)

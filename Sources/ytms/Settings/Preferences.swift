@@ -41,6 +41,19 @@ enum AccentChoice: String, CaseIterable, Identifiable {
         case .graphite: .gray
         }
     }
+
+    /// What ytms tints with: the choice's color, or nil to follow the Mac's accent. With Multicolor
+    /// the Mac leaves the accent to each app, and ytms's own is red.
+    var tint: Color? { tint(macIsMulticolor: Self.macIsMulticolor) }
+
+    func tint(macIsMulticolor: Bool) -> Color? {
+        self == .system && macIsMulticolor ? .red : color
+    }
+
+    /// Multicolor is no `AppleAccentColor` in the global domain (AppKit then reports no user accent,
+    /// -2); a color stores its number, -1 for Graphite to 6 for Pink. Read through `standard`,
+    /// whose search list ends in the global domain.
+    static var macIsMulticolor: Bool { UserDefaults.standard.object(forKey: "AppleAccentColor") == nil }
 }
 
 extension CrossfadeSettings {
@@ -71,6 +84,17 @@ struct PlayerSurface: ViewModifier {
                 .background(.windowBackground, in: shape)
                 .overlay { shape.strokeBorder(.separator) }
                 .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
+        }
+    }
+}
+
+extension CrossfadeSettings {
+    /// The length, 0 while crossfade is off: one value for a picker with Off among its lengths.
+    var lengthOrOff: Double {
+        get { enabled ? length : 0 }
+        set {
+            enabled = newValue > 0
+            if newValue > 0 { length = newValue }
         }
     }
 }

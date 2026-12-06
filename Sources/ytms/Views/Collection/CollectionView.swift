@@ -16,7 +16,8 @@ struct CollectionView: View {
                     CollectionHeader(kicker: dotted(page.subtitle), title: page.title,
                                      by: page.isAlbum ? page.artists : [],
                                      art: page.thumbnails.url(atLeast: 400),
-                                     summary: dotted(page.summary ?? ""), tracks: tracks, source: page.title)
+                                     summary: dotted(page.summary ?? ""), tracks: tracks, source: page.title,
+                                     download: downloadItem(page))
                         .padding(.bottom, 16)
                     SongTable(tracks: tracks, source: page.title, numbered: page.isAlbum)
                 }
@@ -54,6 +55,13 @@ struct CollectionView: View {
         } catch where page == nil {
             self.error = error.localizedDescription
         } catch {}   // the first songs show; the rest stay unloaded
+    }
+
+    /// Its row in Downloads; the songs are filled in as it downloads.
+    private func downloadItem(_ page: CollectionPage) -> DownloadItem {
+        DownloadItem(id: browseID, kind: page.isAlbum ? .album : .playlist, title: page.title,
+                     subtitle: page.artists.map(\.name).joined(separator: ", "),
+                     artworkURL: page.thumbnails.url(atLeast: 400), videoIDs: [])
     }
 
     /// YouTube Music's "Album • 2018" as the design writes it: "Album · 2018".

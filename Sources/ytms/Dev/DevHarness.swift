@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import YTMKit
 
@@ -185,12 +186,28 @@ final class DevHarness {
             "action": ["type": "string", "enum": ["toggle", "next", "previous", "seek", "volume"]],
             "seconds": ["type": "number"], "level": ["type": "number"],
         ], required: ["action"]),
+        tool("raw", "A browse response as YouTube Music sends it, signed in as the app is: a page (browseID, params) "
+             + "or a continuation. The account's name and handle come back as \"Account Name\"/\"@account\".", [
+            "browseID": ["type": "string"], "params": ["type": "string"], "continuation": ["type": "string"],
+        ]),
         tool("ui", "Show a page, open or close Up Next and Now Playing, as clicking them would.", [
             "page": ["type": "string",
-                     "description": "home, explore, liked, search, or an album (MPREb_…), playlist (VL…) or artist (UC…) id"],
+                     "description": "home, explore, liked, albums, artists, history, downloads, search, or an album (MPREb_…), playlist (VL…) or artist (UC…) id"],
             "upNext": ["type": "boolean"], "nowPlaying": ["type": "boolean"],
+            "tab": ["type": "string", "enum": ["upNext", "lyrics", "related"], "description": "Now Playing's panel"],
+            "menuBar": ["type": "boolean", "description": "Click the menu bar item: opens or closes its panel"],
         ]),
     ]
+
+    /// Clicks ytms's menu bar item in code, so its panel opens (or closes) without moving the pointer.
+    /// The app has to be active first, or the panel closes as it opens.
+    private static func clickStatusItem() {
+        func button(in view: NSView) -> NSStatusBarButton? {
+            view as? NSStatusBarButton ?? view.subviews.lazy.compactMap(button(in:)).first
+        }
+        NSApp.activate()
+        NSApp.windows.lazy.compactMap(\.contentView).compactMap(button(in:)).first?.performClick(nil)
+    }
 
     private static func tool(_ name: String, _ description: String, _ properties: [String: Any],
                              required: [String] = []) -> [String: Any] {
@@ -229,6 +246,7 @@ final class DevHarness {
             player.play(items, from: arguments["query"] as? String)
             return "playing \(items[0].title), \(items.count) queued"
         case "ui":
+            if arguments["menuBar"] != nil { Self.clickStatusItem() }
             NotificationCenter.default.post(name: .devUI, object: nil, userInfo: arguments)
             return "ok"
         case "control":
@@ -241,6 +259,18 @@ final class DevHarness {
             default: throw DevError("unknown action")
             }
             return state()["player"] ?? [:]
+        case "raw":
+            let data = try await ytm.rawBrowse(arguments["browseID"] as? String, params: arguments["params"] as? String,
+                                               continuation: arguments["continuation"] as? String)
+            guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+            object["responseContext"] = nil   // visitor data and experiment flags: nothing a parser reads
+            object["frameworkUpdates"] = nil
+            var text = String(decoding: try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]),
+                              as: UTF8.self)
+            // Never the account's own name: a library or playlist page can name its owner.
+            if let name = account.info?.name, !name.isEmpty { text = text.replacing(name, with: "Account Name") }
+            if let handle = account.info?.handle, !handle.isEmpty { text = text.replacing(handle, with: "@account") }
+            return ["json": text]
         default:
             throw DevError("no tool \(name)")
         }
@@ -268,6 +298,7 @@ final class DevHarness {
                         "timeControlStatus": deck.timeControlStatus.rawValue,
                         "waiting": deck.reasonForWaitingToPlay?.rawValue ?? NSNull(),
                         "volume": deck.volume,
+                        "externalPlayback": deck.isExternalPlaybackActive,   // AirPlay; see Playback/AirPlay.swift
                         "item": deck.currentItem.map { item in
                             ["status": item.status.rawValue, "error": item.error.map { "\($0)" } ?? NSNull(),
                              "buffered": item.loadedTimeRanges.map { "\(Int($0.timeRangeValue.start.seconds))"

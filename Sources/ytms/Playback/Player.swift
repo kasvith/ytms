@@ -9,6 +9,8 @@ final class Player {
     typealias Resolver = @Sendable (String) async throws -> ResolvedStream
     /// Songs like a video id, it first (its radio).
     typealias Radio = @Sendable (String) async throws -> [QueueItem]
+    /// Tells YouTube a song played (its stats URLs, the seconds heard), for the account's History.
+    typealias Report = @Sendable (PlaybackTracking, TimeInterval) async -> Void
 
     /// A crossfade in progress. `to` is the queue index fading in.
     struct Fade: Equatable {
@@ -28,6 +30,7 @@ final class Player {
     /// What the queue was played from ("Liked Songs", a shelf's title), for "Playing from …".
     private(set) var source: String?
     var settings = CrossfadeSettings.saved { didSet { settings.save() } }
+    var sound = SoundSettings.saved { didSet { sound.save(); applySound() } }
     var repeatAll = false
     /// Shuffle reorders what's after the current song; turning it off puts the original order back.
     var isShuffled = false { didSet { if isShuffled != oldValue { reshuffle() } } }
@@ -45,6 +48,9 @@ final class Player {
 
     @ObservationIgnored private let resolve: Resolver
     @ObservationIgnored private let radio: Radio?
+    @ObservationIgnored private let report: Report?
+    /// Each deck's song's stats URLs, until its play is reported.
+    @ObservationIgnored private var tracking: [PlaybackTracking?] = [nil, nil]
     /// Autoplay fetching more songs, and the song it fetched them for (so it asks once per song).
     @ObservationIgnored private var toppingUp: Task<Void, Never>?
     @ObservationIgnored private var toppedUpFrom: String?
@@ -53,10 +59,12 @@ final class Player {
     @ObservationIgnored let decks = [AVPlayer(), AVPlayer()]
     @ObservationIgnored private var active = 0
     @ObservationIgnored private var gains: [Float] = [1, 0]
-    /// Per-deck loudness normalization: YouTube's `loudnessDb`, turned into a volume cut.
-    @ObservationIgnored private var levels: [Float] = [1, 1]
+    /// Each deck's song's `loudnessDb`, for Match loudness: a loud song is turned down on its own deck.
+    @ObservationIgnored private var loudness: [Double?] = [nil, nil]
     /// Each deck's playlist loader, which its asset only holds weakly.
     @ObservationIgnored private var loaders: [PlaylistLoader?] = [nil, nil]
+    /// Watches each deck's item for a stream that won't load (a 403, say).
+    @ObservationIgnored private var failures: [NSKeyValueObservation?] = [nil, nil]
     /// The idle deck holds this queue index, loaded and ready to start.
     @ObservationIgnored private var ready: (index: Int, deck: Int)?
     @ObservationIgnored private var preparing: Task<Void, Never>?
@@ -67,11 +75,13 @@ final class Player {
     /// When the current song was asked for, until it's heard (for the dev log's timings).
     @ObservationIgnored private var askedAt: Date?
 
-    init(resolve: @escaping Resolver, radio: Radio? = nil) {
+    init(resolve: @escaping Resolver, radio: Radio? = nil, report: Report? = nil) {
         self.resolve = resolve
         self.radio = radio
+        self.report = report
         for (n, deck) in decks.enumerated() {
             deck.volume = 0
+            deck.defaultRate = sound.speed   // what play() starts at
             deck.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.tick(deck: n) }
             }
@@ -89,10 +99,7 @@ final class Player {
 
     /// Replaces the queue and starts playing `items[index]`.
     func play(_ items: [QueueItem], startingAt index: Int = 0, from source: String? = nil) {
-        toppingUp?.cancel()
-        toppingUp = nil
-        toppedUpFrom = nil
-        resumeAfterTopUp = false
+        forgetTopUp()
         self.source = source
         queue = items
         unshuffled = items
@@ -161,7 +168,7 @@ final class Player {
     func next() {
         if fade != nil { return finishFade() }   // a skip mid-fade lands on the incoming song
         if let ready {
-            if isPlaying, let length = Crossfade.length(reason: .skip, settings: settings, sameAlbum: false) {
+            if isPlaying, let length = Crossfade.length(reason: .skip, settings: fadeSettings, sameAlbum: false) {
                 crossfade(to: ready, length: length)
             } else {
                 cut(to: ready)
@@ -175,7 +182,7 @@ final class Player {
 
     func previous() {
         if position > 3 || (index ?? 0) == 0 { return seek(to: 0) }
-        start(index! - 1)
+        skipBack(to: index! - 1)
     }
 
     func seek(to seconds: Double) {
@@ -230,6 +237,7 @@ final class Player {
     private func tick(deck n: Int) {
         guard n == active, let item = decks[n].currentItem else { return }
         position = decks[n].currentTime().seconds
+        reportIfDue(deck: n)
         if let askedAt, position > 0 {
             devLog(String(format: "playing after %.2fs", Date.now.timeIntervalSince(askedAt)))
             self.askedAt = nil
@@ -240,11 +248,12 @@ final class Player {
             duration = total
             publishNowPlaying()
         }
+        let left = (duration - position) / Double(sound.speed)   // seconds, at this speed
         guard fade == nil, isPlaying, let ready, let i = index, duration > 0,
-              let length = Crossfade.length(reason: .natural, settings: settings,
+              let length = Crossfade.length(reason: .natural, settings: fadeSettings,
                                             sameAlbum: sameAlbum(i, ready.index)),
-              duration - position <= length else { return }
-        crossfade(to: ready, length: max(0.1, duration - position))
+              left <= length else { return }
+        crossfade(to: ready, length: max(0.1, left))
     }
 
     private func itemEnded(_ item: ObjectIdentifier) {
@@ -294,10 +303,29 @@ final class Player {
                 item.forwardPlaybackEndTime = CMTime(seconds: seconds, preferredTimescale: 1000)
             }
         }
-        // ponytail: normalization only turns loud songs down (AVPlayer can't boost past 1);
-        // quiet ones need the audio tap planned for the EQ.
-        levels[deck] = Float(pow(10, -max(0, stream.loudnessDb ?? 0) / 20))
+        loudness[deck] = stream.loudnessDb
+        item.audioTimePitchAlgorithm = .spectral   // keeps the pitch at other speeds; the best for music
+        tracking[deck] = stream.tracking
+        let id = ObjectIdentifier(item)
+        failures[deck] = item.observe(\.status) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            Task { @MainActor in self?.itemFailed(id, on: deck) }
+        }
         decks[deck].replaceCurrentItem(with: item)
+    }
+
+    /// A stream that won't load. The playing song stops and says why, rather than sitting at 0:00;
+    /// a next song that won't load is let go, to be fetched again when it's due.
+    private func itemFailed(_ item: ObjectIdentifier, on deck: Int) {
+        guard let current = decks[deck].currentItem, ObjectIdentifier(current) == item else { return }
+        devLog("deck \(deck) couldn't load: \(current.error?.localizedDescription ?? "no reason given")")
+        if ready?.deck == deck {
+            ready = nil
+        } else if deck == active, fade == nil {
+            lastError = current.error?.localizedDescription ?? "This stream won't play."
+            isPlaying = false
+            publishNowPlaying()
+        }
     }
 
     /// Starts the ready deck at once, no fade.
@@ -370,7 +398,9 @@ final class Player {
     }
 
     private func applyGains() {
-        for (n, deck) in decks.enumerated() { deck.volume = gains[n] * levels[n] * volume }
+        for (n, deck) in decks.enumerated() {
+            deck.volume = gains[n] * sound.level(loudnessDb: loudness[n]) * volume
+        }
     }
 
     private func nextIndex() -> Int? {
@@ -385,13 +415,65 @@ final class Player {
     }
 }
 
+// MARK: - Sound and skipping back
+
+extension Player {
+    /// Settings › Sound changed: both decks follow, the one fading in too.
+    private func applySound() {
+        applyGains()
+        for deck in decks {
+            deck.defaultRate = sound.speed
+            if deck.rate != 0 { deck.rate = sound.speed }
+        }
+        publishNowPlaying()
+    }
+
+    /// Previous, onto the song before. With Quick fade on, that song loads on the idle deck while this
+    /// one plays on, then fades in over 0.8 s; otherwise (or mid-fade) a straight cut.
+    private func skipBack(to i: Int) {
+        guard isPlaying, fade == nil,
+              let length = Crossfade.length(reason: .skip, settings: fadeSettings, sameAlbum: false) else {
+            return start(i)
+        }
+        generation += 1
+        let gen = generation, deck = 1 - active, videoID = queue[i].videoID
+        preparing?.cancel()
+        ready = nil
+        decks[deck].replaceCurrentItem(with: nil)
+        preparing = Task { [weak self] in
+            let stream = try? await self?.resolve(videoID)
+            guard let self, gen == self.generation, !Task.isCancelled else { return }
+            guard let stream else { return self.start(i) }   // start says why it won't play
+            self.load(stream, on: deck)
+            self.setGains(deck: deck, to: 0)
+            if self.isPlaying { self.crossfade(to: (i, deck), length: length) } else { self.cut(to: (i, deck)) }
+        }
+    }
+}
+
 // MARK: - Radio and Autoplay
 
 extension Player {
-    /// Plays songs like `seed`, it first: its radio, which Autoplay then keeps going.
+    /// Plays songs like `seed`, it first: its radio, which Autoplay then keeps going. The song
+    /// that's playing keeps playing, with its radio after it, rather than starting over.
     func playRadio(from seed: QueueItem) async {
-        guard let radio, let items = try? await radio(seed.videoID), !items.isEmpty else { return }
-        play(items, from: "\(seed.title) Radio")
+        guard let radio else { return }
+        let items: [QueueItem]
+        do {
+            items = try await radio(seed.videoID)
+        } catch {
+            lastError = "Couldn't start \(seed.title) Radio. \(error.localizedDescription)"
+            return
+        }
+        guard !items.isEmpty else { return }
+        guard let current, current.videoID == seed.videoID else {
+            return play(items, from: "\(seed.title) Radio")
+        }
+        forgetTopUp()
+        source = "\(seed.title) Radio"
+        editQueue { $0 = [current] + items.filter { $0.videoID != seed.videoID } }
+        unshuffled = queue
+        if isShuffled { reshuffle() }
     }
 
     /// With Autoplay on and the queue down to its last song or two, fetches songs like its last
@@ -424,13 +506,27 @@ extension Player {
 
     /// Autoplay off: the songs it added and that haven't played go.
     func dropAutoplay() {
-        toppingUp?.cancel()
-        toppingUp = nil
-        toppedUpFrom = nil
-        resumeAfterTopUp = false
+        forgetTopUp()
         let now = index ?? -1
         editQueue { queue in
             queue = queue.enumerated().filter { !$0.element.isAutoplay || $0.offset <= now }.map(\.element)
         }
+    }
+
+    /// A new queue: whatever Autoplay was fetching, or had fetched for, was for the old one.
+    private func forgetTopUp() {
+        toppingUp?.cancel()
+        toppingUp = nil
+        toppedUpFrom = nil
+        resumeAfterTopUp = false
+    }
+
+    /// A song heard for 30 s, or half of a short one, is reported once: as on YouTube Music, it
+    /// goes into the account's History.
+    private func reportIfDue(deck n: Int) {
+        guard let report, let tracking = tracking[n], duration > 0, position >= min(30, duration / 2) else { return }
+        self.tracking[n] = nil
+        let played = position
+        Task { await report(tracking, played) }
     }
 }

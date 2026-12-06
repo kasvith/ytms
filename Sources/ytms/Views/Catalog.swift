@@ -1,8 +1,9 @@
 import SwiftUI
 import YTMKit
 
-/// The one YouTube Music client the app shares.
-let ytm = YTMClient()
+/// The one YouTube Music client the app shares; in Restricted Mode from its first request when
+/// Settings › Account has it on.
+let ytm = YTMClient(restrictedMode: UserDefaults.standard.bool(forKey: "restrictedMode"))
 
 extension [Thumbnail] {
     /// The smallest thumbnail at least `pixels` wide, else the largest there is.
@@ -16,7 +17,8 @@ extension QueueItem {
     init(_ track: Track) {
         self.init(videoID: track.videoID, title: track.title,
                   artist: track.artists.map(\.name).joined(separator: ", "),
-                  albumID: track.album?.browseID,
+                  artistID: track.artists.lazy.compactMap(\.browseID).first,
+                  albumID: track.album?.browseID, album: track.album?.name,
                   artworkURL: track.thumbnails.url(atLeast: 120),
                   duration: track.duration, isVideo: track.isVideo)
     }
@@ -80,11 +82,12 @@ extension ShelfItem: Identifiable {
     }
 }
 
-/// A card that opens its album, playlist or artist.
+/// A card that opens its album, playlist or artist; from Now Playing's Related tab, Now Playing steps aside for it.
 struct PageLink<Label: View>: View {
     let item: ShelfItem
     @ViewBuilder let label: Label
     @Environment(\.page) private var page
+    @Environment(\.showsNowPlaying) private var showsNowPlaying
 
     var body: some View {
         Button(action: open) { label }
@@ -92,7 +95,9 @@ struct PageLink<Label: View>: View {
     }
 
     private func open() {
-        if let target = item.page { page?.wrappedValue = target }
+        guard let target = item.page else { return }
+        showsNowPlaying?.wrappedValue = false
+        page?.wrappedValue = target
     }
 }
 
@@ -121,9 +126,11 @@ struct CardView: View {
     var size: CGFloat?
     /// Width over height of the picture: square, or 16:9 for a video shown big.
     var aspectRatio: CGFloat = 1
+    /// The title and subtitle's: centred under the Library's round artists.
+    var alignment: HorizontalAlignment = .leading
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: alignment, spacing: 5) {
             Color.clear
                 .aspectRatio(aspectRatio, contentMode: .fit)
                 .overlay { art }
@@ -165,7 +172,8 @@ struct CardView: View {
                 }
             }
         } else {
-            ArtworkView(url: url)
+            // A row's artist picture (the Library's) is at most 120 px: ask for the card's size.
+            ArtworkView(url: item.isArtist ? url?.artwork(size: 400) : url)
         }
     }
 }
