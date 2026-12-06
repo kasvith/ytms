@@ -9,6 +9,7 @@ struct RootView: View {
     @State private var selection: SidebarItem? = .home
     @State private var showsUpNext = false
     @State private var showsNowPlaying = false
+    @Environment(Account.self) private var account
     @State private var query = ""
     @State private var submittedQuery = ""
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
@@ -35,7 +36,9 @@ struct RootView: View {
             NavigationStack {
                 switch selection {
                 case .home, nil:
-                    HomeView()
+                    HomeView().id(account.isSignedIn)   // signing in or out reloads Home
+                case .liked:
+                    LikedSongsView()
                 case .search:
                     SearchView(query: submittedQuery)
                 default:
@@ -60,6 +63,7 @@ struct RootView: View {
                 ToolbarItemGroup(placement: .principal) { TransportButtons() }
                 ToolbarItem(placement: .principal) { NowPlayingLCD() }
             }
+            ToolbarItem(placement: .primaryAction) { AccountButton() }
             ToolbarItem(placement: .primaryAction) {
                 Toggle("Up Next", systemImage: "list.bullet", isOn: $showsUpNext)
                     .keyboardShortcut("u", modifiers: [.command, .option])

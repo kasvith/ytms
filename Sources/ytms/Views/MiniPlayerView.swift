@@ -23,8 +23,10 @@ struct MiniPlayerView: View {
         }
         .padding(12)
         .frame(width: 440)
-        .containerBackground(liquidGlass && !reduceTransparency ? AnyShapeStyle(.thinMaterial)
-                                                                 : AnyShapeStyle(Color(nsColor: .windowBackgroundColor)),
+        .containerBackground(glass ? AnyShapeStyle(.thinMaterial) : AnyShapeStyle(Color(nsColor: .windowBackgroundColor)),
                              for: .window)
+    }
+
+    private var glass: Bool { liquidGlass && !reduceTransparency
     }
 }

@@ -4,6 +4,7 @@ import YTMKit
 @main
 struct YTMSApp: App {
     @State private var player = Player(resolve: YTMSApp.stream)
+    @State private var account = Account()
     @AppStorage("menuBarExtra") private var showsMenuBarExtra = true
 
     nonisolated private static func stream(_ videoID: String) async throws -> ResolvedStream {
@@ -20,6 +21,7 @@ struct YTMSApp: App {
             RootView()
                 .frame(minWidth: 900, minHeight: 600)
                 .environment(player)
+                .environment(account)
                 .onAppear { SpaceToPlay.install(player) }
         }
         .commands { PlayerCommands(player: player) }
