@@ -1,0 +1,284 @@
+import Foundation
+import YTMKit
+
+/// A line for the dev harness's log; a no-op in release builds.
+@MainActor func devLog(_ line: @autoclosure () -> String) {
+    #if DEBUG
+    DevHarness.log.append("\(Date.now.formatted(.dateTime.hour().minute().second())) \(line())")
+    if DevHarness.log.count > 300 { DevHarness.log.removeFirst(DevHarness.log.count - 300) }
+    #endif
+}
+
+extension ResolvedStream {
+    /// "itag 141 · 256 kbps · playlist of 712 segments", for the log.
+    var summary: String {
+        let itag = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+            .first { $0.name == "itag" }?.value
+        let segments = playlist.map { $0.components(separatedBy: "#EXTINF").count - 1 }
+        let how = isHLS ? "YouTube HLS" : segments.map { "playlist of \($0) segments" } ?? "whole file"
+        return [itag.map { "itag \($0)" }, bitrate.map { "\($0 / 1000) kbps" }, how].compactMap(\.self)
+            .joined(separator: " · ")
+    }
+}
+
+#if DEBUG
+import Network
+
+/// Debug builds only: an MCP server on 127.0.0.1 that lets Claude Code look at and drive the
+/// running app (`.mcp.json` registers it as `ytms-dev`). Streamable HTTP with plain JSON answers.
+@MainActor
+final class DevHarness {
+    static let port: NWEndpoint.Port = 47811
+    static var log: [String] = []
+    private static var running: DevHarness?
+
+    private let player: Player
+    private let account: Account
+    private let listener: NWListener
+
+    static func start(player: Player, account: Account) {
+        guard running == nil else { return }
+        do {
+            let parameters = NWParameters.tcp
+            parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: port)
+            running = DevHarness(player: player, account: account, listener: try NWListener(using: parameters))
+        } catch {
+            devLog("dev harness: \(error)")
+        }
+    }
+
+    private init(player: Player, account: Account, listener: NWListener) {
+        self.player = player
+        self.account = account
+        self.listener = listener
+        listener.newConnectionHandler = { [weak self] connection in
+            MainActor.assumeIsolated {
+                connection.start(queue: .main)
+                self?.receive(connection, Data())
+            }
+        }
+        listener.start(queue: .main)
+        devLog("dev harness on http://127.0.0.1:\(Self.port)/mcp")
+    }
+
+    // MARK: HTTP
+
+    private func receive(_ connection: NWConnection, _ buffer: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { [weak self] data, _, done, error in
+            MainActor.assumeIsolated {
+                let buffer = buffer + (data ?? Data())
+                if let request = Request(buffer) {
+                    Task { await self?.respond(to: request, on: connection) }
+                } else if done || error != nil || buffer.count > 1 << 20 {
+                    connection.cancel()
+                } else {
+                    self?.receive(connection, buffer)
+                }
+            }
+        }
+    }
+
+    private func respond(to request: Request, on connection: NWConnection) async {
+        var status = "200 OK", body: Data?
+        if request.headers["origin"] != nil {
+            status = "403 Forbidden"   // a web page: browsers send Origin, MCP clients don't
+        } else if request.method != "POST" {
+            status = "405 Method Not Allowed"
+        } else if let answer = await rpc(request.body) {
+            body = answer
+        } else {
+            status = "202 Accepted"   // a notification
+        }
+        var head = "HTTP/1.1 \(status)\r\nContent-Length: \(body?.count ?? 0)\r\nConnection: close\r\n"
+        if body != nil { head += "Content-Type: application/json\r\n" }
+        connection.send(content: Data((head + "\r\n").utf8) + (body ?? Data()),
+                        completion: .contentProcessed { _ in connection.cancel() })
+    }
+
+    private struct Request {
+        let method: String
+        let headers: [String: String]
+        let body: Data
+
+        /// Nil until the whole request has arrived.
+        init?(_ data: Data) {
+            guard let end = data.firstRange(of: Data("\r\n\r\n".utf8)),
+                  let head = String(data: data[..<end.lowerBound], encoding: .utf8) else { return nil }
+            let lines = head.components(separatedBy: "\r\n")
+            var headers: [String: String] = [:]
+            for line in lines.dropFirst() {
+                guard let colon = line.firstIndex(of: ":") else { continue }
+                let value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+                headers[line[..<colon].lowercased()] = value
+            }
+            let body = data[end.upperBound...]
+            guard body.count >= Int(headers["content-length"] ?? "0") ?? 0 else { return nil }
+            self.method = lines.first?.components(separatedBy: " ").first ?? ""
+            self.headers = headers
+            self.body = Data(body)
+        }
+    }
+
+    // MARK: JSON-RPC
+
+    private func rpc(_ body: Data) async -> Data? {
+        guard let message = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              let method = message["method"] as? String else {
+            return reply(nil, error: (-32700, "parse error"))
+        }
+        guard let id = message["id"] else { return nil }
+        let params = message["params"] as? [String: Any] ?? [:]
+        switch method {
+        case "initialize":
+            return reply(id, result: [
+                "protocolVersion": params["protocolVersion"] as? String ?? "2025-06-18",
+                "capabilities": ["tools": [String: Any]()],
+                "serverInfo": ["name": "ytms-dev", "version": "1"],
+                "instructions": "The running ytms app (debug build). app_state first; it includes the log.",
+            ])
+        case "ping":
+            return reply(id, result: [String: Any]())
+        case "tools/list":
+            return reply(id, result: ["tools": Self.tools])
+        case "tools/call":
+            let arguments = params["arguments"] as? [String: Any] ?? [:]
+            do {
+                let result = try await call(params["name"] as? String ?? "", arguments)
+                return reply(id, result: ["content": [["type": "text", "text": Self.json(result)]]])
+            } catch {
+                return reply(id, result: ["content": [["type": "text", "text": "\(error)"]], "isError": true])
+            }
+        default:
+            return reply(id, error: (-32601, "no method \(method)"))
+        }
+    }
+
+    private func reply(_ id: Any?, result: Any? = nil, error: (Int, String)? = nil) -> Data {
+        var message: [String: Any] = ["jsonrpc": "2.0", "id": id ?? NSNull()]
+        if let error { message["error"] = ["code": error.0, "message": error.1] } else { message["result"] = result }
+        guard JSONSerialization.isValidJSONObject(message) else {
+            return reply(id, error: (-32603, "unwritable result"))
+        }
+        return (try? JSONSerialization.data(withJSONObject: message)) ?? Data()
+    }
+
+    /// JSONSerialization raises (and AppKit quietly swallows) on anything it can't write, so check first.
+    private static func json(_ value: Any) -> String {
+        guard JSONSerialization.isValidJSONObject(value) else { return "\(value)" }
+        let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys])
+        return data.flatMap { String(data: $0, encoding: .utf8) } ?? "\(value)"
+    }
+
+    // MARK: Tools
+
+    private static let tools: [[String: Any]] = [
+        tool("app_state", "Player (queue, position, fade, decks), account, crossfade settings, the app's log.", [:]),
+        tool("search", "Search YouTube Music as the app does.", [
+            "query": ["type": "string"],
+            "filter": ["type": "string", "enum": SearchFilter.allCases.map(\.rawValue)],
+        ], required: ["query"]),
+        tool("play", "Replace the queue and play: a videoID, or the first song a search finds.", [
+            "videoID": ["type": "string"], "query": ["type": "string"],
+        ]),
+        tool("control", "Transport: toggle, next, previous, or seek (with seconds).", [
+            "action": ["type": "string", "enum": ["toggle", "next", "previous", "seek"]],
+            "seconds": ["type": "number"],
+        ], required: ["action"]),
+    ]
+
+    private static func tool(_ name: String, _ description: String, _ properties: [String: Any],
+                             required: [String] = []) -> [String: Any] {
+        ["name": name, "description": description,
+         "inputSchema": ["type": "object", "properties": properties, "required": required]]
+    }
+
+    private func call(_ name: String, _ arguments: [String: Any]) async throws -> Any {
+        switch name {
+        case "app_state":
+            return state()
+        case "search":
+            let filter = (arguments["filter"] as? String).flatMap(SearchFilter.init(rawValue:))
+            let results = try await ytm.search(arguments["query"] as? String ?? "", filter: filter)
+            return results.sections.map { section in
+                ["title": section.title ?? "", "items": section.items.prefix(10).map(Self.describe)]
+            }
+        case "play":
+            var item: QueueItem
+            if let videoID = arguments["videoID"] as? String {
+                item = QueueItem(videoID: videoID, title: videoID, artist: "")
+            } else {
+                let found = try await ytm.search(arguments["query"] as? String ?? "", filter: .songs)
+                guard let track = found.sections.flatMap(\.items).compactMap(\.track).first else {
+                    throw DevError("no song found")
+                }
+                item = QueueItem(track)
+            }
+            player.play([item])
+            return "playing \(item.title)"
+        case "control":
+            switch arguments["action"] as? String {
+            case "toggle": player.togglePlay()
+            case "next": player.next()
+            case "previous": player.previous()
+            case "seek": player.seek(to: arguments["seconds"] as? Double ?? 0)
+            default: throw DevError("unknown action")
+            }
+            return state()["player"] ?? [:]
+        default:
+            throw DevError("no tool \(name)")
+        }
+    }
+
+    private func state() -> [String: Any] {
+        let settings = (try? JSONEncoder().encode(player.settings))
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? [:]
+        return [
+            "player": [
+                "index": player.index ?? NSNull(),
+                "isPlaying": player.isPlaying,
+                "position": player.position,
+                "duration": player.duration,
+                "volume": player.volume,
+                "shuffle": player.isShuffled,
+                "repeat": player.repeatAll,
+                "lastError": player.lastError ?? NSNull(),
+                "fade": player.fade.map { ["to": $0.to, "length": $0.length] } ?? NSNull(),
+                "queue": player.queue.enumerated().map { n, item in
+                    "\(n == player.index ? "▶ " : "")\(item.title) — \(item.artist) [\(item.videoID)]"
+                },
+                "decks": player.decks.map { deck in
+                    [
+                        "timeControlStatus": deck.timeControlStatus.rawValue,
+                        "waiting": deck.reasonForWaitingToPlay?.rawValue ?? NSNull(),
+                        "volume": deck.volume,
+                        "item": deck.currentItem.map { item in
+                            ["status": item.status.rawValue, "error": item.error.map { "\($0)" } ?? NSNull(),
+                             "buffered": item.loadedTimeRanges.map { "\(Int($0.timeRangeValue.start.seconds))"
+                                 + "+\(Int($0.timeRangeValue.duration.seconds))s" }] as [String: Any]
+                        } ?? NSNull(),
+                    ] as [String: Any]
+                },
+            ] as [String: Any],
+            "crossfade": settings,
+            // No name or handle: transcripts don't need who the user is.
+            "account": ["signedIn": account.isSignedIn, "premium": account.info?.isPremium ?? NSNull(),
+                        "problem": account.problem ?? NSNull()] as [String: Any],
+            "log": Array(Self.log.suffix(60)),
+        ]
+    }
+
+    private static func describe(_ item: ShelfItem) -> String {
+        switch item {
+        case .track(let t): "song: \(t.title) — \(t.artists.map(\.name).joined(separator: ", ")) [\(t.videoID)]"
+        case .album(let a): "album: \(a.title) — \(a.subtitle) [\(a.browseID)]"
+        case .playlist(let p): "playlist: \(p.title) — \(p.subtitle) [\(p.browseID)]"
+        case .artist(let a): "artist: \(a.name) [\(a.browseID)]"
+        }
+    }
+
+    private struct DevError: Error, CustomStringConvertible {
+        let description: String
+        init(_ description: String) { self.description = description }
+    }
+}
+#endif

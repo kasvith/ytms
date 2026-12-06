@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # Builds a release ytms.app bundle (Dock identity, bundle id com.kasvith.ytms) into dist/.
-# Usage: scripts/package.sh [--open]
+# Usage: scripts/package.sh [--debug] [--open]
+#   --debug  a debug build instead, with the dev harness MCP server on 127.0.0.1:47811 (see .mcp.json)
 #
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,9 +11,19 @@ APP_NAME="ytms"
 DIST="dist"
 APP="$DIST/$APP_NAME.app"
 
-echo "▸ Building release…"
-swift build -c release
-RELEASE_DIR="$(swift build -c release --show-bin-path)"
+CONFIG=release
+OPEN=false
+for arg in "$@"; do
+    case "$arg" in
+        --debug) CONFIG=debug ;;
+        --open) OPEN=true ;;
+        *) echo "unknown option $arg" >&2; exit 1 ;;
+    esac
+done
+
+echo "▸ Building ${CONFIG}…"
+swift build -c "$CONFIG"
+RELEASE_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
 
 echo "▸ Assembling $APP_NAME.app…"
 rm -rf "$APP"
@@ -53,7 +64,7 @@ codesign --verify --strict "$APP"
 echo "✓ Built $APP"
 codesign -dv "$APP" 2>&1 | sed 's/^/    /' || true
 
-if [[ "${1:-}" == "--open" ]]; then
+if $OPEN; then
     echo "▸ Launching…"
     open "$APP"
 fi

@@ -18,6 +18,7 @@ swift build                 # compile; the source of truth
 swift test                  # Swift Testing; YTMKit tests run offline against recorded fixtures
 swift run ytms              # launch the app unbundled (no Dock identity; fine for dev)
 ./scripts/package.sh        # build release + assemble and ad-hoc sign dist/ytms.app (--open to launch)
+./scripts/package.sh --debug --open   # debug app with the dev harness (below)
 swiftlint lint              # CI runs this non-strict: only error-severity violations fail
 ```
 
@@ -30,6 +31,9 @@ swiftlint lint              # CI runs this non-strict: only error-severity viola
   `CHANGELOG.md` (`[skip ci]`) and POSTs the `CF_DEPLOY_HOOK` secret so the site rebuilds.
 - **Commits** are conventional (`feat:`, `fix:`, `perf:` reach the notes; `docs/chore/ci/build/
   refactor/style/test` don't; `*(site)` scopes are left out of app release notes).
+- **Dev harness:** debug builds serve an MCP server on 127.0.0.1:47811 (`Sources/ytms/Dev/`), registered
+  as `ytms-dev` in `.mcp.json`: `app_state` (player, decks, account, the `devLog` timeline), `search`, `play`,
+  `control`. Use it to see what the running app is doing. It never returns credentials or the account's name.
 - **Tests never hit the network.** Parsers run against real responses saved under
   `Tests/YTMKitTests/Fixtures/`; live checks are opt-in (`YTMS_LIVE=1 swift test`).
 

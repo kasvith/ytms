@@ -22,7 +22,12 @@ struct YTMSApp: App {
                 .frame(minWidth: 900, minHeight: 600)
                 .environment(player)
                 .environment(account)
-                .onAppear { SpaceToPlay.install(player) }
+                .onAppear {
+                    SpaceToPlay.install(player)
+                    #if DEBUG
+                    DevHarness.start(player: player, account: account)
+                    #endif
+                }
         }
         .commands { PlayerCommands(player: player) }
         Window("Mini Player", id: "mini") {

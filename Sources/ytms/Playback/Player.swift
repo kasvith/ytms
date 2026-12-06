@@ -47,6 +47,8 @@ final class Player {
     /// Bumped on every jump, so a stream that resolves late for an old song is dropped.
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var unshuffled: [QueueItem] = []
+    /// When the current song was asked for, until it's heard (for the dev log's timings).
+    @ObservationIgnored private var askedAt: Date?
 
     init(resolve: @escaping Resolver) {
         self.resolve = resolve
@@ -168,17 +170,22 @@ final class Player {
         lastError = nil
         isPlaying = true
         publishNowPlaying()
+        let asked = Date.now
+        askedAt = asked
+        devLog("start \(queue[i].title) [\(videoID)]")
         Task { [weak self] in
             guard let self else { return }
             do {
                 let stream = try await self.resolve(videoID)
                 guard gen == self.generation else { return }
+                devLog(String(format: "resolved in %.2fs: ", Date.now.timeIntervalSince(asked)) + stream.summary)
                 self.load(stream, on: deck)
                 self.setGains(deck: deck, to: 1)
                 if self.isPlaying { self.decks[deck].play() }
                 self.prepareNext()
             } catch {
                 guard gen == self.generation else { return }
+                devLog("couldn't play \(videoID): \(error)")
                 self.lastError = error.localizedDescription
                 self.isPlaying = false
                 self.publishNowPlaying()
@@ -191,6 +198,10 @@ final class Player {
     private func tick(deck n: Int) {
         guard n == active, let item = decks[n].currentItem else { return }
         position = decks[n].currentTime().seconds
+        if let askedAt, position > 0 {
+            devLog(String(format: "playing after %.2fs", Date.now.timeIntervalSince(askedAt)))
+            self.askedAt = nil
+        }
         let end = item.forwardPlaybackEndTime
         let total = end.isNumeric ? end.seconds : item.duration.seconds
         if total.isFinite, total > 0, total != duration {
@@ -229,6 +240,7 @@ final class Player {
             self.load(stream, on: deck)
             self.setGains(deck: deck, to: 0)
             self.ready = (n, deck)
+            devLog("next ready: \(self.queue[n].title) (\(stream.summary))")
         }
     }
 
@@ -274,6 +286,7 @@ final class Player {
     private func crossfade(to target: (index: Int, deck: Int), length: Double) {
         let from = active
         ready = nil
+        devLog(String(format: "crossfade %.1fs into ", length) + queue[target.index].title)
         fade = Fade(to: target.index, length: length, fromDeck: from, toDeck: target.deck)
         decks[target.deck].play()
         let began = Date.now

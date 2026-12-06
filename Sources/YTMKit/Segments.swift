@@ -55,7 +55,8 @@ extension YTMClient {
         let target = Int((segments.map(\.duration).max() ?? 1).rounded(.up))
         var lines = ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-TARGETDURATION:\(target)",
                      "#EXT-X-PLAYLIST-TYPE:VOD",
-                     "#EXT-X-MAP:URI=\"\(url.absoluteString)\",BYTERANGE=\"\(initRange.count)@\(initRange.lowerBound)\""]
+                     "#EXT-X-MAP:URI=\"\(url.absoluteString)\","
+                        + "BYTERANGE=\"\(initRange.count)@\(initRange.lowerBound)\""]
         for segment in segments {
             lines += [String(format: "#EXTINF:%.3f,", segment.duration),
                       "#EXT-X-BYTERANGE:\(segment.size)@\(segment.offset)", url.absoluteString]
