@@ -1,0 +1,95 @@
+---
+// The song in the hero window plays along as you read. Its script drives three things off the page scroll:
+// the window's player moves from the toolbar to the floating bar to the sidebar as the window passes (until
+// you pick a style yourself); every replica's time and progress follow the page, so scrolling plays the
+// song and scrolling back rewinds it; and once the window is gone this mini player floats at the bottom.
+// Pause freezes the song; the other button scrolls back to the window. 1em = 10 design px.
+import Icon from './Icon.astro';
+import { nowPlaying as now } from '../data/site';
+---
+
+<div id="mini" class="mac mini g max-sm:hidden" data-show="false">
+  <span class="art beat" style={`background:${now.album.art}`} aria-hidden="true"></span>
+  <span class="lines">
+    <span class="t13 w6 ell">{now.t}</span>
+    <span class="t12 dim ell">{now.a}</span>
+    <span class="track" aria-hidden="true"><i></i></span>
+  </span>
+  <button type="button" id="mini-pause" class="play tint" aria-pressed="false" aria-label="Pause the demo song">
+    <Icon name="pause" class="ic fill on-play" /><Icon name="play" class="ic fill on-pause" />
+  </button>
+  <a href="#hero-window" class="up" aria-label="Back to the window"><Icon name="down" class="ic rotate-180" /></a>
+</div>
+
+<style>
+  .mini {
+    position: fixed; z-index: 30; left: 50%; bottom: 20px; width: 34em; font-size: 10px;
+    display: flex; align-items: center; gap: 1.2em; padding: 0.8em 1em 0.8em 0.8em; border-radius: 1.8em;
+    transform: translateX(-50%); transition: opacity 0.35s, transform 0.5s cubic-bezier(0.3, 1.3, 0.5, 1), visibility 0.35s;
+  }
+  .mini[data-show="false"] { opacity: 0; visibility: hidden; transform: translate(-50%, 2em) scale(0.96); }
+  .art { flex: none; width: 4.4em; height: 4.4em; border-radius: 0.8em; }
+  .lines { display: flex; flex-direction: column; gap: 0.1em; flex: 1; min-width: 0; }
+  .track { display: block; height: 0.3em; margin-top: 0.5em; border-radius: 0.2em; background: var(--w-line); }
+  .track i { display: block; width: var(--played, 38%); height: 100%; border-radius: inherit; background: var(--w-fg); }
+  .play, .up { display: grid; place-items: center; flex: none; width: 3.6em; height: 3.6em; border-radius: 50%; cursor: pointer; }
+  .up { color: var(--w-fg2); }
+  .up:hover { color: var(--w-fg); background: var(--chip); }
+  /* The icons are Icon.astro's, outside this component's scope, hence :global. */
+  .play[aria-pressed="false"] :global(.on-pause), .play[aria-pressed="true"] :global(.on-play) { display: none; }
+</style>
+
+<script>
+  const root = document.documentElement;
+  const win = document.getElementById('hero-window')!;
+  const mini = document.getElementById('mini')!;
+  const pause = document.getElementById('mini-pause')!;
+  const footer = document.querySelector('footer')!;
+  const styles = [...document.querySelectorAll<HTMLElement>('[data-set^="style="][data-target="hero-window"]')];
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Home is 4:31; from the top of the page to the bottom it plays 1:43 to 4:22.
+  const length = 271, start = 103, end = 262;
+  const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const atScroll = () => start + (end - start) * Math.min(1, scrollY / Math.max(1, root.scrollHeight - innerHeight));
+  let t = start, offset = 0, paused = false, picked = false, idle = 0, queued = false;
+
+  function update() {
+    queued = false;
+    if (!paused) t = Math.min(length, Math.max(0, atScroll() + offset));
+    root.style.setProperty('--played', `${(t / length) * 100}%`);
+    document.querySelectorAll('[data-pos]').forEach((e) => (e.textContent = fmt(t)));
+    document.querySelectorAll('[data-rem]').forEach((e) => (e.textContent = `-${fmt(length - t)}`));
+
+    const box = win.getBoundingClientRect();
+    if (!picked && !still.matches) {
+      const top = box.top / innerHeight;
+      const style = top > 0.25 ? 'toolbar' : top > -0.15 ? 'bar' : 'sidebar';
+      if (win.dataset.style !== style) {
+        win.dataset.style = style;
+        styles.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.set === `style=${style}`)));
+      }
+    }
+    mini.dataset.show = String(box.bottom < 0 && footer.getBoundingClientRect().top > innerHeight);
+  }
+
+  addEventListener('scroll', () => {
+    // While the page moves, the players' artwork pulses to the beat.
+    root.classList.add('scrolling');
+    clearTimeout(idle);
+    idle = window.setTimeout(() => root.classList.remove('scrolling'), 200);
+    if (!queued) (queued = true), requestAnimationFrame(update);
+  }, { passive: true });
+  addEventListener('resize', update);
+  // Picking a style yourself stops the scroll from changing it.
+  styles.forEach((b) => b.addEventListener('click', () => (picked = true)));
+  pause.addEventListener('click', () => {
+    paused = !paused;
+    // Carry on from where it stopped, not from wherever the page is now.
+    if (!paused) offset = t - atScroll();
+    root.toggleAttribute('data-paused', paused);
+    pause.setAttribute('aria-pressed', String(paused));
+    update();
+  });
+  update();
+</script>

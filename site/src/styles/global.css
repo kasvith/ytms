@@ -106,6 +106,12 @@ html { background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialia
 .eq i:nth-child(2) { animation-delay: -0.35s; }
 .eq i:nth-child(3) { animation-delay: -0.6s; }
 @keyframes eq { to { height: 1.2em; } }
+/* The players' artwork pulses to the beat while the page scrolls (MiniPlayer.astro plays the song along it). */
+.beat { animation: beat 0.49s ease-in-out infinite paused; }
+.scrolling:not([data-paused]) .beat { animation-play-state: running; }
+@keyframes beat { 50% { transform: scale(1.06); } }
+/* The mini player's Pause stops the playing row's bars too. */
+[data-paused] .eq i { animation-play-state: paused; }
 .drift { animation: drift 26s ease-in-out infinite alternate; }
 .drift2 { animation: drift 34s ease-in-out infinite alternate-reverse; }
 @keyframes drift { 0% { transform: rotate(0) scale(1.1); } 50% { transform: rotate(25deg) scale(1.35) translate(4%, -3%); } 100% { transform: rotate(-15deg) scale(1.2) translate(-5%, 4%); } }

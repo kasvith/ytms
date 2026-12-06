@@ -126,11 +126,11 @@ const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, a
 
       <div class="p-side card-player">
         <div class="row">
-          <span class="art-sm" style={`background:${now.art}`}></span>
+          <span class="art-sm beat" style={`background:${now.art}`}></span>
           <span class="lines"><span class="t125 w6 ell">{now.t}</span><span class="t115 dim ell">{now.s}</span></span>
           <span class="b sm liked"><Icon name="like" /></span>
         </div>
-        <div class="progress t105 dim"><span>{now.pos}</span><span class="track"><i style={`width:${now.pct}`}></i></span><span>{now.rem}</span></div>
+        <div class="progress t105 dim"><span data-pos>{now.pos}</span><span class="track"><i style={`width:var(--played, ${now.pct})`}></i></span><span data-rem>{now.rem}</span></div>
         <div class="row between">
           <span class="b"><Icon name="shuffle" /></span><span class="b"><Icon name="prev" /></span>
           <span class="b tint play"><Icon name="pause" /></span>
@@ -151,10 +151,10 @@ const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, a
         <span class="b"><Icon name="next" /></span><span class="b"><Icon name="repeat" /></span>
       </div>
       <div class="p-toolbar lcd g">
-        <span class="art-xs" style={`background:${now.art}`}></span>
+        <span class="art-xs beat" style={`background:${now.art}`}></span>
         <span class="lines center"><span class="t125 w6 ell">{now.t}</span><span class="t115 dim ell">{now.s}</span></span>
         <span class="b sm liked"><Icon name="like" /></span>
-        <span class="lcd-track"><i style={`width:${now.pct}`}></i></span>
+        <span class="lcd-track"><i style={`width:var(--played, ${now.pct})`}></i></span>
       </div>
       <div class="p-toolbar capsule g">
         <span class="b"><Icon name="lyrics" /></span><span class="b"><Icon name="queue" /></span><span class="b"><Icon name="airplay" /></span><span class="b"><Icon name="volume" /></span>
@@ -166,7 +166,7 @@ const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, a
 
     <div class="p-bar bar g">
       <div class="row">
-        <span class="art-md" style={`background:${now.art}`}></span>
+        <span class="art-md beat" style={`background:${now.art}`}></span>
         <span class="lines"><span class="t13 w6 ell">{now.t}</span><span class="t12 dim ell">{now.s}</span></span>
         <span class="b liked"><Icon name="like" /></span>
       </div>
@@ -176,7 +176,7 @@ const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, a
           <span class="b tint play"><Icon name="pause" /></span>
           <span class="b"><Icon name="next" /></span><span class="b"><Icon name="repeat" /></span>
         </div>
-        <div class="progress t105 dim"><span>{now.pos}</span><span class="track"><i style={`width:${now.pct}`}></i></span><span>{now.rem}</span></div>
+        <div class="progress t105 dim"><span data-pos>{now.pos}</span><span class="track"><i style={`width:var(--played, ${now.pct})`}></i></span><span data-rem>{now.rem}</span></div>
       </div>
       <div class="row end">
         <span class="b"><Icon name="lyrics" /></span><span class="b"><Icon name="queue" /></span><span class="b"><Icon name="airplay" /></span>
@@ -188,7 +188,7 @@ const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, a
 
 <style>
   .win {
-    position: relative; aspect-ratio: 1280 / 800; overflow: hidden; font-size: calc(100cqw / 128);
+    position: relative; aspect-ratio: 1280 / 800; overflow: hidden; font-size: calc(100cqw / 128); scroll-margin-top: 80px;
     border-radius: 1.6em; background: var(--w-bg);
     box-shadow: 0 0 0 0.1em light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.6)), inset 0 0 0 0.1em light-dark(transparent, rgb(255 255 255 / 0.12)), 0 3em 8em -1em rgb(0 0 0 / 0.3);
   }
@@ -279,5 +279,10 @@ const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, a
   @keyframes win-tilt { from { transform: perspective(1800px) rotateX(14deg) scale(0.94); opacity: 0.6; } to { transform: none; opacity: 1; } }
   @keyframes win-feed { to { transform: translateY(-26em); } }
 
-  .win:not([data-style="toolbar"]) .p-toolbar, .win:not([data-style="bar"]) .p-bar, .win:not([data-style="sidebar"]) .p-side { display: none; }
+  /* The chosen player style shows; the other two step aside (up into the toolbar, down off the bottom, down
+     the sidebar), so a change of style, by hand or by scrolling (MiniPlayer.astro), moves rather than cuts. */
+  .p-toolbar, .p-bar, .p-side { transition: opacity 0.4s, transform 0.6s cubic-bezier(0.3, 1.3, 0.5, 1), visibility 0.4s; }
+  .win:not([data-style="toolbar"]) .p-toolbar { opacity: 0; visibility: hidden; transform: translateY(-1.4em) scale(0.92); }
+  .win:not([data-style="bar"]) .p-bar { opacity: 0; visibility: hidden; transform: translateY(4em) scale(0.96); }
+  .win:not([data-style="sidebar"]) .p-side { opacity: 0; visibility: hidden; transform: translateY(3em); }
 </style>

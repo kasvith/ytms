@@ -6,6 +6,7 @@ import UpNext from '../components/UpNext.astro';
 import NowPlaying from '../components/NowPlaying.astro';
 import MenuBar from '../components/MenuBar.astro';
 import InstallCard from '../components/InstallCard.astro';
+import MiniPlayer from '../components/MiniPlayer.astro';
 import Icon from '../components/Icon.astro';
 import { site, release, features, integrations, highlights, milestones, faqs, nowPlaying } from '../data/site';
 
@@ -112,6 +113,7 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
     <p class="mt-4 px-3 text-center text-sm text-muted">An HTML mock-up of the design, not a screenshot: ytms is still being built. Album art is shown for illustration.</p>
   </section>
   </div>
+  <MiniPlayer />
 
   <section id="features" class="scroll-mt-20 border-t border-line">
     <div class="mx-auto max-w-6xl px-5 py-16 sm:py-24">

@@ -18,7 +18,7 @@ import { albums as A, nowPlaying as now } from '../data/site';
         <span class="art" style={`background:${now.album.art}`}></span>
         <span class="lines"><span class="t13 w6 ell">{now.t}</span><span class="t12 dim ell">{now.a} — {now.album.t}</span></span>
       </div>
-      <div class="progress t105 dim"><span>{now.pos}</span><span class="track"><i></i></span><span>{now.rem}</span></div>
+      <div class="progress t105 dim"><span data-pos>{now.pos}</span><span class="track"><i></i></span><span data-rem>{now.rem}</span></div>
       <div class="row around">
         <Icon name="shuffle" /><Icon name="prev" /><span class="play tint"><Icon name="pause" /></span><Icon name="next" /><Icon name="airplay" />
       </div>
@@ -65,7 +65,7 @@ import { albums as A, nowPlaying as now } from '../data/site';
   .art-md { flex: none; width: 4.4em; height: 4.4em; border-radius: 0.7em; }
   .progress { display: flex; align-items: center; gap: 0.6em; font-variant-numeric: tabular-nums; }
   .track { flex: 1; height: 0.3em; border-radius: 0.2em; background: var(--w-line); }
-  .track i { display: block; width: 38%; height: 100%; border-radius: inherit; background: var(--w-fg); }
+  .track i { display: block; width: var(--played, 38%); height: 100%; border-radius: inherit; background: var(--w-fg); }
   .play { display: grid; place-items: center; width: 3.6em; height: 3.6em; border-radius: 50%; }
   hr { margin: 0.2em 0; border: 0; border-top: 1px solid var(--w-line); }
   .label { padding: 0 0.1em; }

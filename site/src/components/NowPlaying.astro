@@ -24,7 +24,7 @@ const tabs = ['Lyrics', 'Up Next', 'Related', 'Credits'];
         <div class="player">
           <span class="art" style={`background:${now.album.art}`}></span>
           <div class="title"><span class="lines"><span class="t15 w7 ell">{now.t}</span><span class="t12 muted ell">{now.a} — {now.album.t}</span></span><span class="b g sm"><Icon name="like" class="ic liked" /></span></div>
-          <div><span class="track"><i></i></span><span class="times t105"><span>{now.pos}</span><span>{now.rem}</span></span></div>
+          <div><span class="track"><i></i></span><span class="times t105"><span data-pos>{now.pos}</span><span data-rem>{now.rem}</span></span></div>
           <div class="controls">
             <Icon name="shuffle" /><Icon name="prev" class="ic big" /><span class="b g play"><Icon name="pause" class="ic big" /></span><Icon name="next" class="ic big" /><Icon name="repeat" />
           </div>
@@ -67,7 +67,7 @@ const tabs = ['Lyrics', 'Up Next', 'Related', 'Credits'];
   .muted { color: rgb(255 255 255 / 0.72); }
   .liked { color: var(--ac); fill: var(--ac); }
   .track { display: block; height: 0.5em; border-radius: 0.25em; background: rgb(255 255 255 / 0.22); }
-  .track i { display: block; width: 38%; height: 100%; border-radius: inherit; background: rgb(255 255 255 / 0.92); }
+  .track i { display: block; width: var(--played, 38%); height: 100%; border-radius: inherit; background: rgb(255 255 255 / 0.92); }
   .times { display: flex; justify-content: space-between; margin-top: 0.4em; color: rgb(255 255 255 / 0.62); font-variant-numeric: tabular-nums; }
   .controls { display: flex; align-items: center; justify-content: space-between; padding: 0 0.8em; }
   .ic.big { width: 2.6em; height: 2.6em; }
