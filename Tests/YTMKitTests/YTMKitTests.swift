@@ -58,8 +58,10 @@ func fixture(_ name: String) throws -> JSON {
         guard case .track(let song) = items[1] else { Issue.record("second row isn't a track"); return }
         #expect(song.videoID == "k_4DQcUrDnY")
         #expect(song.artists.map(\.name) == ["Glee Cast"])
+        #expect(!song.isVideo, "a song (ATV) has album art")
 
         let tracks = items.compactMap { if case .track(let t) = $0 { t } else { nil } }
+        #expect(tracks.filter(\.isVideo).map(\.videoID) == ["fJ9rUzIMcZQ", "ojhKHe8sDtg"], "an official video and an upload")
         let episode = try #require(tracks.first { $0.videoID == "vF9LbtE8ASw" })
         #expect(episode.artists.first?.browseID?.hasPrefix("MPSP") == true)
         let playlists = items.compactMap { if case .playlist(let p) = $0 { p.browseID } else { nil } }

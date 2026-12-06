@@ -8,17 +8,21 @@ struct HomeView: View {
     @State private var shelves: [Shelf] = []
     @State private var continuation: String?
     @State private var error: String?
+    /// Cards across, from the width: six in a 1280-pt window.
+    @State private var columns = 6
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 28) {
+            LazyVStack(alignment: .leading, spacing: 22) {
                 if !chips.isEmpty { chipRow }
                 ForEach(shelves) { shelf in
-                    ShelfView(shelf: shelf)
+                    ShelfView(shelf: shelf, eyebrow: shelf.id == shelves.first?.id ? greeting : nil, columns: columns)
                         .task { if shelf.id == shelves.last?.id { await loadMore() } }
                 }
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
+            .onGeometryChange(for: Int.self) { max(3, Int(($0.size.width + 18) / 168)) } action: { columns = $0 }
         }
         .overlay {
             if let error {
@@ -37,12 +41,19 @@ struct HomeView: View {
             HStack(spacing: 8) {
                 ForEach(chips, id: \.params) { item in
                     Toggle(item.title, isOn: $chip[selects: item])
-                        .toggleStyle(.button)
-                        .buttonBorderShape(.capsule)
+                        .toggleStyle(ChipStyle())
                 }
             }
         }
         .scrollIndicators(.never)
+    }
+
+    private var greeting: String {
+        switch Calendar.current.component(.hour, from: .now) {
+        case 5..<12: "Good morning"
+        case 12..<17: "Good afternoon"
+        default: "Good evening"
+        }
     }
 
     private func load() async {
@@ -76,5 +87,22 @@ extension Optional where Wrapped: Hashable {
     subscript(selects value: Wrapped) -> Bool {
         get { self == value }
         set { self = newValue ? value : nil }
+    }
+}
+
+/// A mood chip: a soft capsule, filled with the text colour while it's chosen.
+private struct ChipStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            configuration.label
+                .fontWeight(.medium)
+                .padding(.horizontal, 13)
+                .frame(height: 28)
+                .foregroundStyle(configuration.isOn ? AnyShapeStyle(Color.canvas) : AnyShapeStyle(.primary))
+                .background(configuration.isOn ? AnyShapeStyle(.primary) : AnyShapeStyle(.fill.tertiary), in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
     }
 }

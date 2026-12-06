@@ -147,6 +147,12 @@ public actor YouTubeSession: InnerTubeAuth {
 
 // MARK: - Account
 
+/// A song's rating: each is its own InnerTube endpoint (`like/like`, …).
+public enum Rating: String, Sendable {
+    case like, dislike
+    case indifferent = "removelike"
+}
+
 /// Who's signed in, as the account menu shows it (a brand channel's, when acting as one).
 public struct AccountInfo: Sendable, Hashable {
     public let name: String
@@ -181,6 +187,12 @@ extension YTMClient {
             tracks += page.tracks
         }
         return tracks
+    }
+
+    /// Likes, dislikes or clears the rating of a song on the signed-in account (Liked Music follows).
+    public func rate(_ videoID: String, _ rating: Rating) async throws {
+        guard auth != nil else { throw YTMError.signedOut }
+        _ = try await call("like/\(rating.rawValue)", ["target": ["videoId": .string(videoID)]])
     }
 
     /// Premium, read from youtube.com's top bar logo as yt-dlp does; nil when the check fails.

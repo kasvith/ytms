@@ -64,10 +64,12 @@ if [ -n "${VERSION:-}" ]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" "$APP/Contents/Info.plist"
 fi
 
-# A local self-signed "ytms Development" identity, when there is one, keeps the app's designated
-# requirement the same from build to build, so the Keychain stops asking after every rebuild.
-# Without it (CI, a fresh Mac) the app is signed ad hoc. YTMS_SIGN_IDENTITY picks another identity.
-IDENTITY="${YTMS_SIGN_IDENTITY:-ytms Development}"
+# The Keychain ties the saved session to the signing team: an Apple Development certificate (free
+# with an Apple ID, made in Xcode › Settings › Accounts) keeps it the same app from build to build,
+# so it stops asking after every rebuild. Without a team, it's tied to the exact build. Failing that,
+# a self-signed "ytms Development" identity; then ad hoc (CI, a fresh Mac). YTMS_SIGN_IDENTITY overrides.
+APPLE_DEV="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development/ {print $2; exit}')"
+IDENTITY="${YTMS_SIGN_IDENTITY:-${APPLE_DEV:-ytms Development}}"
 if security find-certificate -c "$IDENTITY" >/dev/null 2>&1; then
     echo "▸ Code signing (${IDENTITY})…"
     codesign --force --sign "$IDENTITY" "$APP"

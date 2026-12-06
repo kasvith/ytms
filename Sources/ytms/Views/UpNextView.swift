@@ -1,40 +1,37 @@
 import SwiftUI
 
-/// The Up Next inspector: the queue, with the playing song marked. Click a song to jump to it.
+/// The Up Next inspector: where the queue came from, the playing song, then what plays next.
+/// Click a song to jump to it, drag to reorder.
 struct UpNextView: View {
+    var close: (() -> Void)?
     @Environment(Player.self) private var player
 
     var body: some View {
-        List {
-            // A header, not navigationTitle: from the inspector that retitled the whole window.
-            Section("Up Next") {
-                ForEach(Array(player.queue.enumerated()), id: \.element.id) { i, item in
-                    Button { player.start(i) } label: {
-                        HStack(spacing: 10) {
-                            ArtworkView(url: item.artworkURL)
-                                .frame(width: 36, height: 36)
-                                .clipShape(.rect(cornerRadius: 6))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.title).fontWeight(i == player.index ? .semibold : .regular)
-                                Text(item.artist).font(.callout).foregroundStyle(.secondary)
-                            }
-                            .lineLimit(1)
-                            Spacer()
-                            if i == player.index {
-                                Image(systemName: "speaker.wave.2.fill").foregroundStyle(.tint)
-                                    .accessibilityLabel("Now playing")
-                            }
-                        }
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button("Remove from Queue", role: .destructive) { player.remove(atOffsets: [i]) }
-                            .disabled(i == player.index)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Up Next").font(.system(size: 15, weight: .bold))
+                    if let source = player.source {
+                        Text("Playing from \(source)").font(.callout).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
-                .onMove { player.move(fromOffsets: $0, toOffset: $1) }
+                Spacer()
+                if let close {
+                    Button("Close Up Next", systemImage: "xmark", action: close)
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .buttonBorderShape(.circle)
+                }
             }
+            .padding(.horizontal, 18)
+            .padding(.top, 14)
+            .padding(.bottom, 10)
+
+            if let current = player.current {
+                QueueRow(item: current, isCurrent: true)
+                    .padding(.horizontal, 12)
+            }
+            UpcomingList()
         }
         .overlay {
             if player.queue.isEmpty {
@@ -42,5 +39,66 @@ struct UpNextView: View {
                                        description: Text("Songs you play show up here."))
             }
         }
+    }
+}
+
+/// The songs after the playing one. Offsets here start after it; the queue's start at its top.
+private struct UpcomingList: View {
+    @Environment(Player.self) private var player
+
+    var body: some View {
+        let base = (player.index ?? -1) + 1
+        let upcoming = Array(player.queue.enumerated().dropFirst(base))
+        List {
+            Section {
+                ForEach(upcoming, id: \.element.id) { i, item in
+                    Button { player.start(i) } label: {
+                        QueueRow(item: item, showsHandle: true)
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                        Button("Remove from Queue", role: .destructive) { player.remove(atOffsets: [i]) }
+                    }
+                }
+                .onMove { source, destination in
+                    player.move(fromOffsets: IndexSet(source.map { $0 + base }), toOffset: destination + base)
+                }
+            } header: {
+                if !upcoming.isEmpty { Text("Next") }
+            }
+        }
+        .scrollContentBackground(.hidden)
+    }
+}
+
+/// One song in the queue: cover, title, artist; bars on the playing one, a drag handle on the rest.
+struct QueueRow: View {
+    let item: QueueItem
+    var isCurrent = false
+    var showsHandle = false
+    @Environment(Player.self) private var player
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ArtworkView(url: item.artworkURL)
+                .frame(width: 36, height: 36)
+                .clipShape(.rect(cornerRadius: 5))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.title).fontWeight(isCurrent ? .semibold : .medium)
+                Text(item.artist).font(.callout).foregroundStyle(.secondary)
+            }
+            .lineLimit(1)
+            Spacer(minLength: 4)
+            if isCurrent {
+                EqualizerBars(isPlaying: player.isPlaying)
+            } else if showsHandle {
+                Image(systemName: "line.2.horizontal")
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(6)
+        .contentShape(.rect)
+        .modifier(RowHighlight(isCurrent: isCurrent))
     }
 }

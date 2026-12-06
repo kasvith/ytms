@@ -23,6 +23,8 @@ final class Player {
     private(set) var duration: Double = 0
     private(set) var fade: Fade?
     private(set) var lastError: String?
+    /// What the queue was played from ("Liked Songs", a shelf's title), for "Playing from …".
+    private(set) var source: String?
     var settings = CrossfadeSettings.saved { didSet { settings.save() } }
     var repeatAll = false
     /// Shuffle reorders what's after the current song; turning it off puts the original order back.
@@ -70,7 +72,8 @@ final class Player {
     // MARK: - Commands
 
     /// Replaces the queue and starts playing `items[index]`.
-    func play(_ items: [QueueItem], startingAt index: Int = 0) {
+    func play(_ items: [QueueItem], startingAt index: Int = 0, from source: String? = nil) {
+        self.source = source
         queue = items
         unshuffled = items
         start(index)

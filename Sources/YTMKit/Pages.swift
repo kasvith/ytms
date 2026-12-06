@@ -128,8 +128,10 @@ enum Pages {
         guard let videoID else { return nil }
         // Playlist rows put the length in a fixed column.
         let fixed = r["fixedColumns"][0]["musicResponsiveListItemFixedColumnRenderer"]["text"]["runs"].array
+        let watch = titleRuns["runs"][0]["navigationEndpoint"]["watchEndpoint"]
         return .track(track(videoID, title: title, detail: detail + fixed, labelled: labelled,
-                            thumbnails: thumbs, explicit: explicit))
+                            thumbnails: thumbs, explicit: explicit,
+                            watch: watch.isNull ? playButton["playNavigationEndpoint"]["watchEndpoint"] : watch))
     }
 
     /// A square or round card (album, playlist, artist, or a song shown as a card).
@@ -140,7 +142,7 @@ enum Pages {
         let explicit = isExplicit(r["subtitleBadges"])
         if let videoID = nav["watchEndpoint"]["videoId"].string {
             return .track(track(videoID, title: title, detail: r["subtitle"]["runs"].array, labelled: false,
-                                thumbnails: thumbs, explicit: explicit))
+                                thumbnails: thumbs, explicit: explicit, watch: nav["watchEndpoint"]))
         }
         return card(nav, title: title, detail: r["subtitle"], thumbnails: thumbs, explicit: explicit)
     }
@@ -154,7 +156,7 @@ enum Pages {
         let explicit = isExplicit(r["subtitleBadges"])
         if let videoID = nav["watchEndpoint"]["videoId"].string {
             return .track(track(videoID, title: title, detail: r["subtitle"]["runs"].array, labelled: true,
-                                thumbnails: thumbs, explicit: explicit))
+                                thumbnails: thumbs, explicit: explicit, watch: nav["watchEndpoint"]))
         }
         return card(nav, title: title, detail: r["subtitle"], thumbnails: thumbs, explicit: explicit)
     }
@@ -187,7 +189,7 @@ enum Pages {
     /// "m:ss" shape. Unlinked artists are the names before the first " • " (after the kind
     /// label, on `labelled` rows).
     static func track(_ videoID: String, title: String, detail: [JSON], labelled: Bool,
-                      thumbnails: [Thumbnail], explicit: Bool) -> Track {
+                      thumbnails: [Thumbnail], explicit: Bool, watch: JSON = .null) -> Track {
         var artists = artistLinks(detail)
         if artists.isEmpty {
             let segments = detail.split { $0["text"].string?.trimmingCharacters(in: .whitespaces) == "•" }
@@ -200,8 +202,11 @@ enum Pages {
         let album = detail.first { pageType($0["navigationEndpoint"]) == "MUSIC_PAGE_TYPE_ALBUM" }
             .flatMap { run in run["text"].string.map { BrowseLink(name: $0, browseID: browseID(run)) } }
         let duration = detail.lazy.compactMap { $0["text"].string.flatMap(parseDuration) }.first
+        // ATV is a song with album art; OMV (official video) and UGC (upload) are 16:9 videos.
+        let type = watch["watchEndpointMusicSupportedConfigs"]["watchEndpointMusicConfig"]["musicVideoType"].string
         return Track(videoID: videoID, title: title, artists: artists, album: album, duration: duration,
-                     thumbnails: thumbnails, isExplicit: explicit)
+                     thumbnails: thumbnails, isExplicit: explicit,
+                     isVideo: type == "MUSIC_VIDEO_TYPE_OMV" || type == "MUSIC_VIDEO_TYPE_UGC")
     }
 
     // MARK: Small readers

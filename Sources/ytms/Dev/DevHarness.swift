@@ -177,6 +177,7 @@ final class DevHarness {
             "query": ["type": "string"],
             "filter": ["type": "string", "enum": SearchFilter.allCases.map(\.rawValue)],
         ], required: ["query"]),
+        tool("home", "Home's shelves as the app gets them: each item's kind, title and cover (host, size).", [:]),
         tool("play", "Replace the queue and play: a videoID, or the first song a search finds.", [
             "videoID": ["type": "string"], "query": ["type": "string"],
         ]),
@@ -201,6 +202,14 @@ final class DevHarness {
             let results = try await ytm.search(arguments["query"] as? String ?? "", filter: filter)
             return results.sections.map { section in
                 ["title": section.title ?? "", "items": section.items.prefix(10).map(Self.describe)]
+            }
+        case "home":
+            // Titles and covers only: a playlist's subtitle can carry the account's name.
+            return try await ytm.home().shelves.map { shelf in
+                ["title": shelf.title ?? "", "items": shelf.items.prefix(8).map { item in
+                    let cover = item.thumbnails.last.map { "\($0.url.host ?? "") \($0.width)×\($0.height)" } ?? "none"
+                    return "\(Self.describe(item).prefix { $0 != ":" }): \(item.title) [\(cover)]"
+                }] as [String: Any]
             }
         case "play":
             var item: QueueItem

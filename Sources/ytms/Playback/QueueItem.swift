@@ -9,4 +9,9 @@ struct QueueItem: Identifiable, Hashable, Sendable {
     var albumID: String?
     var artworkURL: URL?
     var duration: Double?
+    /// A music video or upload: its picture is 16:9 (`videoArtwork`), not square album art.
+    var isVideo = false
+
+    /// A video's own 16:9 picture at 1280×720, whatever crop the list it came from showed.
+    var videoArtwork: URL? { URL(string: "https://i.ytimg.com/vi/\(videoID)/maxresdefault.jpg") }
 }

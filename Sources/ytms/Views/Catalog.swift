@@ -18,7 +18,7 @@ extension QueueItem {
                   artist: track.artists.map(\.name).joined(separator: ", "),
                   albumID: track.album?.browseID,
                   artworkURL: track.thumbnails.url(atLeast: 120),
-                  duration: track.duration)
+                  duration: track.duration, isVideo: track.isVideo)
     }
 }
 
@@ -64,61 +64,142 @@ extension ShelfItem: Identifiable {
     var isArtist: Bool { if case .artist = self { true } else { false } }
 }
 
-/// Plays `tracks` from `start`, and offers Play Next / Add to Queue on right-click.
+/// Plays `tracks` from `start`, and puts the song menu on right-click.
 struct TrackActions: ViewModifier {
     let tracks: [Track]
     let start: Track
-    @Environment(Player.self) private var player
 
     func body(content: Content) -> some View {
-        content.contextMenu {
-            Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
-                player.playNext([QueueItem(start)])
-            }
-            Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
-                player.addToQueue([QueueItem(start)])
-            }
-        }
+        content.contextMenu { SongMenu(track: start) }
     }
 
-    static func play(_ tracks: [Track], from start: Track, on player: Player) {
-        player.play(tracks.map(QueueItem.init), startingAt: tracks.firstIndex(of: start) ?? 0)
+    static func play(_ tracks: [Track], from start: Track, on player: Player, source: String? = nil) {
+        player.play(tracks.map(QueueItem.init), startingAt: tracks.firstIndex(of: start) ?? 0, from: source)
     }
 }
 
-/// A square (round for artists) card with a title and subtitle under it.
-struct CardView: View {
-    let item: ShelfItem
-    var size: CGFloat = 160
+/// A song's menu, on right-click and behind "…": queue it, like it, copy or share its link.
+struct SongMenu: View {
+    let track: Track
+    @Environment(Player.self) private var player
+    @Environment(Account.self) private var account
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ArtworkView(url: item.thumbnails.url(atLeast: Int(size * 2)))
-                .frame(width: size, height: size)
-                .clipShape(item.isArtist ? AnyShape(Circle()) : AnyShape(.rect(cornerRadius: 8)))
-            Text(item.title).fontWeight(.medium).lineLimit(1)
-            Text(item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+            player.playNext([QueueItem(track)])
         }
-        .frame(width: size, alignment: .leading)
+        Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
+            player.addToQueue([QueueItem(track)])
+        }
+        if account.isSignedIn {
+            Divider()
+            let liked = account.likedIDs.contains(track.videoID)
+            Button(liked ? "Remove from Liked Songs" : "Like",
+                   systemImage: liked ? "hand.thumbsup.slash" : "hand.thumbsup") {
+                Task { await account.setLiked(!liked, videoID: track.videoID) }
+            }
+        }
+        Divider()
+        let link = URL(string: "https://music.youtube.com/watch?v=\(track.videoID)")!
+        Button("Copy Link", systemImage: "link") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(link.absoluteString, forType: .string)
+        }
+        ShareLink(item: link)
     }
 }
 
-/// One song as a row: art, title, artists, length.
+/// A square card (round for artists) with a title and subtitle under it. A video's 16:9 picture
+/// sits in the square over a blurred copy of itself, with its length in the corner.
+struct CardView: View {
+    let item: ShelfItem
+    /// A fixed width; nil fills the grid column.
+    var size: CGFloat?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay { art }
+                .clipShape(item.isArtist ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 8)))
+            Text(item.title).fontWeight(.semibold).lineLimit(1)
+            Text(item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1).padding(.top, -3)
+        }
+        .frame(width: size)
+        .modifier(CardHover())
+    }
+
+    @ViewBuilder private var art: some View {
+        let url = item.thumbnails.url(atLeast: 400)
+        // A video's own 16:9 picture: YouTube Music often lists it as a square crop.
+        if let track = item.track, track.isVideo {
+            let url = URL(string: "https://i.ytimg.com/vi/\(track.videoID)/mqdefault.jpg")
+            // Each layer bounded by Color.clear: a filled image draws past its own frame.
+            ZStack {
+                Color.clear
+                    .overlay { ArtworkView(url: url) }
+                    .scaleEffect(1.3)
+                    .blur(radius: 16)
+                    .brightness(-0.25)
+                Color.clear
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                    .overlay { ArtworkView(url: url) }
+                    .clipped()
+            }
+            .background(.black)
+            .overlay(alignment: .bottomTrailing) {
+                if let duration = item.track?.duration {
+                    Text(timeText(duration))
+                        .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(.black.opacity(0.65), in: .rect(cornerRadius: 5))
+                        .padding(6)
+                }
+            }
+        } else {
+            ArtworkView(url: url)
+        }
+    }
+}
+
+/// Lifts a card a little under the pointer, with a springy settle.
+struct CardHover: ViewModifier {
+    @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(hovering && !reduceMotion ? 1.025 : 1)
+            .offset(y: hovering && !reduceMotion ? -3 : 0)
+            .animation(.spring(duration: 0.45, bounce: 0.4), value: hovering)
+            .onHover { hovering = $0 }
+    }
+}
+
+/// One song as a row: cover (with bars while it plays), title, artist and album, length.
 struct TrackRow: View {
     let track: Track
     @Environment(Player.self) private var player
 
     var body: some View {
-        HStack(spacing: 10) {
+        let isCurrent = player.current?.videoID == track.videoID
+        HStack(spacing: 11) {
             ArtworkView(url: track.thumbnails.url(atLeast: 80))
                 .frame(width: 40, height: 40)
+                .overlay {
+                    if isCurrent {
+                        Color.black.opacity(0.5).overlay { EqualizerBars(isPlaying: player.isPlaying) }
+                    }
+                }
                 .clipShape(.rect(cornerRadius: 5))
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(track.title)
                     .fontWeight(.medium)
-                    .foregroundStyle(player.current?.videoID == track.videoID
-                                     ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                Text(track.artists.map(\.name).joined(separator: ", "))
+                    .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                Text(([track.artists.map(\.name).joined(separator: ", ")] + [track.album?.name].compactMap { $0 })
+                        .joined(separator: " · "))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -131,52 +212,127 @@ struct TrackRow: View {
                 Text(timeText(duration)).monospacedDigit().foregroundStyle(.secondary)
             }
         }
+        .padding(.horizontal, 6)
+        .frame(height: 52)
         .contentShape(.rect)
+        .modifier(RowHighlight(isCurrent: isCurrent))
     }
 }
 
-/// A heading and a horizontal row: song shelves as a grid of rows (like Quick picks), the rest as cards.
+/// A Home shelf in one of three looks: songs as rows three across (Quick picks) with Play All,
+/// mixes as wide cards, anything else as one row of square cards that See All opens out.
 struct ShelfView: View {
     let shelf: Shelf
+    /// A small line above the title (Home's greeting).
+    var eyebrow: String?
+    var columns = 6
     @Environment(Player.self) private var player
+    @State private var expanded = false
 
     var body: some View {
         let tracks = shelf.items.compactMap(\.track)
-        VStack(alignment: .leading, spacing: 10) {
-            if let title = shelf.title {
-                Text(title).font(.title2.bold())
-            }
-            ScrollView(.horizontal) {
-                if tracks.count == shelf.items.count {
-                    LazyHGrid(rows: Array(repeating: GridItem(.fixed(48), spacing: 6), count: min(4, tracks.count)),
-                              spacing: 24) {
-                        ForEach(tracks) { track in
-                            Button { TrackActions.play(tracks, from: track, on: player) } label: {
-                                TrackRow(track: track).frame(width: 320)
-                            }
-                            .buttonStyle(.plain)
-                            .modifier(TrackActions(tracks: tracks, start: track))
-                        }
+        let songs = !tracks.isEmpty && tracks.count == shelf.items.count
+        VStack(alignment: .leading, spacing: songs ? 6 : 12) {
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let eyebrow {
+                        Text(eyebrow).font(.callout).textCase(.uppercase).kerning(0.7).foregroundStyle(.secondary)
                     }
-                } else {
-                    LazyHStack(alignment: .top, spacing: 16) {
-                        ForEach(shelf.items) { item in
-                            VStack {   // one view per item, whichever kind: keeps the lazy stack's fast path
-                                if let track = item.track {
-                                    Button { TrackActions.play(tracks, from: track, on: player) } label: {
-                                        CardView(item: item)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .modifier(TrackActions(tracks: tracks, start: track))
-                                } else {
-                                    CardView(item: item)   // album, playlist and artist pages come next
-                                }
-                            }
+                    if let title = shelf.title {
+                        Text(title).font(.system(size: 22, weight: .bold))
+                    }
+                }
+                Spacer()
+                if songs {
+                    Button("Play All", systemImage: "play.fill") {
+                        TrackActions.play(tracks, from: tracks[0], on: player, source: shelf.title)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                } else if !isMixes, shelf.items.count > columns {
+                    Button(expanded ? "Show Less" : "See All") {
+                        withAnimation(.smooth) { expanded.toggle() }
+                    }
+                    .buttonStyle(.glass)
+                }
+            }
+            .controlSize(.small)
+            if songs {
+                songRows(tracks)
+            } else if isMixes {
+                mixes
+            } else {
+                cards(tracks)
+            }
+        }
+    }
+
+    /// Mixed for you: playlists named "… Mix".
+    private var isMixes: Bool {
+        shelf.items.allSatisfy { item in
+            if case .playlist(let p) = item { p.title.localizedCaseInsensitiveContains("mix") } else { false }
+        }
+    }
+
+    private func songRows(_ tracks: [Track]) -> some View {
+        ScrollView(.horizontal) {
+            LazyHGrid(rows: Array(repeating: GridItem(.fixed(52), spacing: 0), count: min(3, tracks.count)),
+                      spacing: 16) {
+                ForEach(tracks) { track in
+                    Button { TrackActions.play(tracks, from: track, on: player, source: shelf.title) } label: {
+                        TrackRow(track: track)
+                    }
+                    .buttonStyle(.plain)
+                    .modifier(TrackActions(tracks: tracks, start: track))
+                    .containerRelativeFrame(.horizontal, count: 3, spacing: 16)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned)
+        .scrollIndicators(.never)
+    }
+
+    private var mixes: some View {
+        let count = max(2, columns - 1)
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: count), spacing: 16) {
+            ForEach(shelf.items.prefix(count)) { item in
+                Color.clear
+                    .frame(height: 120)
+                    .overlay { ArtworkView(url: item.thumbnails.url(atLeast: 400)) }
+                    .overlay {
+                        LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
+                    }
+                    .overlay(alignment: .bottomLeading) {
+                        Text(item.title)
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                            .padding(12)
+                    }
+                    .clipShape(.rect(cornerRadius: 14))
+                    .shadow(color: .black.opacity(0.3), radius: 12, y: 10)
+                    .modifier(CardHover())
+            }
+        }
+    }
+
+    private func cards(_ tracks: [Track]) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 18), count: columns),
+                  alignment: .leading, spacing: 18) {
+            ForEach(expanded ? shelf.items : Array(shelf.items.prefix(columns))) { item in
+                VStack {   // one view per item, whichever kind: keeps the lazy grid's fast path
+                    if let track = item.track {
+                        Button { TrackActions.play(tracks, from: track, on: player, source: shelf.title) } label: {
+                            CardView(item: item)
                         }
+                        .buttonStyle(.plain)
+                        .modifier(TrackActions(tracks: tracks, start: track))
+                    } else {
+                        CardView(item: item)   // album, playlist and artist pages come next
                     }
                 }
             }
-            .scrollIndicators(.never)
         }
     }
 }

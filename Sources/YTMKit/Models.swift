@@ -25,6 +25,8 @@ public struct Track: Sendable, Hashable, Identifiable {
     /// Smallest first, as YouTube lists them.
     public let thumbnails: [Thumbnail]
     public let isExplicit: Bool
+    /// A music video or an upload, with a 16:9 picture; songs ("Art Tracks") have square album art.
+    public var isVideo = false
 }
 
 public struct AlbumCard: Sendable, Hashable {

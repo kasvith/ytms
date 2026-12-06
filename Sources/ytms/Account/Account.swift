@@ -8,6 +8,10 @@ final class Account {
     private(set) var info: AccountInfo?
     private(set) var isSignedIn = false
     var problem: String?
+    /// Liked Music, newest first; nil until it has loaded.
+    private(set) var liked: [Track]?
+    /// Which songs are liked, for every like button; changes at once, before YouTube answers.
+    private(set) var likedIDs: Set<String> = []
 
     /// For `.alert(isPresented:)`: dismissing the alert clears the problem.
     var showsProblem: Bool {
@@ -40,6 +44,7 @@ final class Account {
         isSignedIn = true
         do {
             info = try await ytm.account()
+            try? await loadLiked()   // like buttons show unliked until Liked Songs loads
         } catch YTMError.signedOut {
             await signOut()
             problem = "Your YouTube session ended. Sign in again."
@@ -48,16 +53,38 @@ final class Account {
         }
     }
 
+    /// Reads Liked Music again: on sign-in and whenever Liked Songs opens.
+    func loadLiked() async throws {
+        let tracks = try await ytm.likedSongs()
+        liked = tracks
+        likedIDs = Set(tracks.map(\.videoID))
+    }
+
+    /// Likes or unlikes a song: the button changes at once, and changes back if YouTube says no.
+    func setLiked(_ isLiked: Bool, videoID: String) async {
+        let before = likedIDs
+        if isLiked { likedIDs.insert(videoID) } else { likedIDs.remove(videoID) }
+        do {
+            try await ytm.rate(videoID, isLiked ? .like : .indifferent)
+            if !isLiked { liked?.removeAll { $0.videoID == videoID } }
+        } catch {
+            likedIDs = before
+            problem = error.localizedDescription
+        }
+    }
+
     func signOut() async {
         Keychain.set(nil, for: Self.key)
         session = nil
         info = nil
+        liked = nil
+        likedIDs = []
         isSignedIn = false
         await ytm.setAuth(nil)
     }
 }
 
-/// The toolbar's account button: Sign In…, or the account with Sign Out.
+/// The toolbar's account button: the account's picture, with Sign Out in its menu; Sign In when signed out.
 struct AccountButton: View {
     @Environment(Account.self) private var account
     @State private var signingIn = false
@@ -74,8 +101,12 @@ struct AccountButton: View {
                     Divider()
                     Button("Sign Out") { Task { await account.signOut() } }
                 } label: {
-                    Label(account.info?.name ?? "Account", systemImage: "person.crop.circle.fill")
+                    Avatar(info: account.info)
                 }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .accessibilityLabel("Account")
             } else {
                 Button("Sign In", systemImage: "person.crop.circle") { signingIn = true }
                     .help("Sign in with your Google account")
@@ -88,5 +119,28 @@ struct AccountButton: View {
             if !account.isSignedIn { Button("Sign In…") { signingIn = true } }
             Button("OK", role: .cancel) {}
         } message: { Text($0) }
+    }
+}
+
+/// The account's picture in a circle; its initial on a purple gradient until the picture loads.
+private struct Avatar: View {
+    let info: AccountInfo?
+
+    var body: some View {
+        AsyncImage(url: info?.photo) { image in
+            image.resizable().scaledToFill()
+        } placeholder: {
+            LinearGradient(colors: [Color(red: 0.37, green: 0.36, blue: 0.9),
+                                    Color(red: 0.75, green: 0.35, blue: 0.95)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                .overlay {
+                    Text(info?.name.first.map(String.init) ?? "")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+        }
+        .frame(width: 32, height: 32)
+        .clipShape(.circle)
+        .contentShape(.circle)
     }
 }
