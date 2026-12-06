@@ -34,6 +34,12 @@ swiftlint lint              # CI runs this non-strict: only error-severity viola
 - **Dev harness:** debug builds serve an MCP server on 127.0.0.1:47811 (`Sources/ytms/Dev/`), registered
   as `ytms-dev` in `.mcp.json`: `app_state` (player, decks, account, the `devLog` timeline), `search`, `play`,
   `control`. Use it to see what the running app is doing. It never returns credentials or the account's name.
+- **Updates** (`Sources/ytms/Updates/`): `UpdateChecker` GETs the `kasvith/ytms` releases list at launch, then
+  daily/weekly (Settings › General), against `CFBundleShortVersionString` (nil under `swift run` → off). A newer
+  tag shows in the menu bar panel, dots its icon until seen and posts one notification; each opens the update
+  window (git-cliff notes since this version). `UpdateInstaller` fetches that version's `ytms.zip`, checks
+  `.sha256`, bundle id, version and `codesign --verify --strict`, swaps it in, relaunches. To see it, run
+  `VERSION=0.0.0 ./scripts/package.sh --open` (an ad-hoc build may get notifications only from `/Applications`).
 - **Tests never hit the network.** Parsers run against real responses saved under
   `Tests/YTMKitTests/Fixtures/`; live checks are opt-in (`YTMS_LIVE=1 swift test`).
 
