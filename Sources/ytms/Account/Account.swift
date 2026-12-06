@@ -20,6 +20,13 @@ final class Account {
     }
 
     nonisolated private static let key = "youtube-cookies"
+    /// Keychain writes, in order and off the main thread and the request path: a write can wait on
+    /// macOS asking whether ytms may use its own item, and nothing else should wait with it.
+    nonisolated private static let saving = DispatchQueue(label: "ytms.keychain", qos: .utility)
+
+    nonisolated private static func save(_ cookies: String?) {
+        saving.async { Keychain.set(cookies, for: key) }
+    }
     @ObservationIgnored private var session: YouTubeSession?
 
     @ObservationIgnored private var restored = false
@@ -36,8 +43,8 @@ final class Account {
 
     func signIn(cookies: String) async {
         problem = nil
-        Keychain.set(cookies, for: Self.key)
-        let session = YouTubeSession(cookies: cookies) { Keychain.set($0, for: Account.key) }
+        Self.save(cookies)
+        let session = YouTubeSession(cookies: cookies) { Account.save($0) }
         self.session = session
         await ytm.setAuth(session)
         await session.startRotating()
@@ -74,7 +81,7 @@ final class Account {
     }
 
     func signOut() async {
-        Keychain.set(nil, for: Self.key)
+        Self.save(nil)
         session = nil
         info = nil
         liked = nil

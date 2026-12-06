@@ -48,7 +48,10 @@ private struct UpcomingList: View {
 
     var body: some View {
         let base = (player.index ?? -1) + 1
-        let upcoming = Array(player.queue.enumerated().dropFirst(base))
+        // ponytail: the next 200, so a whole library played as one queue stays quick to show and
+        // reorder; a lazy list with drag and drop if anyone wants to reorder further down.
+        let upcoming = Array(player.queue.enumerated().dropFirst(base).prefix(200))
+        let more = player.queue.count - base - upcoming.count
         List {
             Section {
                 ForEach(upcoming, id: \.element.id) { i, item in
@@ -65,6 +68,8 @@ private struct UpcomingList: View {
                 }
             } header: {
                 if !upcoming.isEmpty { Text("Next") }
+            } footer: {
+                if more > 0 { Text("and \(more) more").foregroundStyle(.secondary) }
             }
         }
         .scrollContentBackground(.hidden)

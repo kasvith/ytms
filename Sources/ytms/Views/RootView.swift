@@ -14,7 +14,6 @@ struct RootView: View {
     @State private var showsUpNext = false
     @State private var showsNowPlaying = false
     @Environment(Account.self) private var account
-    @Environment(Player.self) private var player
     @State private var query = ""
     @State private var submittedQuery = ""
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
@@ -45,7 +44,7 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // Inside the stack, which paints its own ground over anything behind it. Mirrored
                 // under the sidebar's glass, so the wash runs the window's width.
-                .background { WindowWash(url: player.current?.artworkURL).backgroundExtensionEffect() }
+                .background { WindowWash().backgroundExtensionEffect() }
             }
             .safeAreaInset(edge: .bottom) {
                 if style == .bar { PlayerBar(showsUpNext: $showsUpNext) }
@@ -65,9 +64,10 @@ struct RootView: View {
             }
         }
         .inspector(isPresented: $showsUpNext) {
-            UpNextView { showsUpNext = false }
-                .inspectorColumnWidth(min: 280, ideal: 304)
+            // Built only while it shows: closed, it still rebuilt on every queue change.
+            if showsUpNext { UpNextView { showsUpNext = false } }
         }
+        .inspectorColumnWidth(min: 280, ideal: 304)
         .toolbar(removing: .title)
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
@@ -161,9 +161,10 @@ private struct Sidebar: View {
 }
 
 /// The window's ground: the playing song's cover, blurred into a wash of its colours across the
-/// top, fading into the ground below. The sidebar's and toolbar's glass pick it up.
+/// top, fading into the ground below. The sidebar's and toolbar's glass pick it up. It reads the
+/// song itself, so a new song redraws just this, not the window around it.
 private struct WindowWash: View {
-    let url: URL?
+    @Environment(Player.self) private var player
 
     var body: some View {
         Color.canvas
@@ -171,19 +172,19 @@ private struct WindowWash: View {
                 Color.clear
                     .frame(height: 470)
                     .overlay(alignment: .top) {
-                        ArtworkView(url: url)
+                        ArtworkView(url: player.current?.artworkURL)
                             .frame(height: 620)
                             .padding(.horizontal, -120)   // wider than the window, so the blur has no edge
                             .offset(y: -220)
                             .blur(radius: 80)
                             .saturation(1.3)
                             .opacity(0.45)
-                            .id(url)
+                            .id(player.current?.artworkURL)
                             .transition(.opacity)
                     }
                     .mask(LinearGradient(colors: [.black, .black.opacity(0.6), .clear],
                                          startPoint: .top, endPoint: .bottom))
-                    .animation(.easeInOut(duration: 0.8), value: url)
+                    .animation(.easeInOut(duration: 0.8), value: player.current?.artworkURL)
             }
             .ignoresSafeArea()
             .accessibilityHidden(true)
