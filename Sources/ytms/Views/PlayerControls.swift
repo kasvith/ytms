@@ -28,7 +28,7 @@ struct NowPlayingLCD: View {
             Button { showsNowPlaying?.wrappedValue = true } label: {
                 ArtworkView(url: player.current?.artworkURL)
                     .frame(width: 28, height: 28)
-                    .clipShape(.rect(cornerRadius: 5))
+                    .clipShape(.rect(cornerRadius: 6))   // concentric with the surface: 10 − the 4 pt inset
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Open Now Playing")
@@ -46,7 +46,7 @@ struct NowPlayingLCD: View {
         .padding(.leading, 4)
         .padding(.trailing, 14)
         .frame(width: 380, height: 36)
-        .modifier(PlayerSurface(cornerRadius: 18))
+        .modifier(PlayerSurface(cornerRadius: 10))   // a capsule's round ends cut into the artwork
         .padding(.leading, 8)
         .help(player.lastError ?? "")
     }
@@ -116,7 +116,7 @@ struct ArtworkView: View {
     var fallback: URL?
 
     var body: some View {
-        AsyncImage(url: url) { phase in
+        AsyncImage(url: url?.unboxed) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFill()
             } else if phase.error != nil, let fallback {

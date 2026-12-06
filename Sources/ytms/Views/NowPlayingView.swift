@@ -6,6 +6,14 @@ extension EnvironmentValues {
 }
 
 extension URL {
+    /// Video thumbnails come as hqdefault: 4:3, the 16:9 picture between black bars, which a square crop
+    /// keeps. mqdefault is the same picture without them (320×180).
+    var unboxed: URL {
+        guard host == "i.ytimg.com", pathComponents.count == 4, pathComponents[1] == "vi",
+              ["hqdefault.jpg", "sddefault.jpg", "default.jpg"].contains(pathComponents[3]) else { return self }
+        return URL(string: "https://i.ytimg.com/vi/\(pathComponents[2])/mqdefault.jpg") ?? self
+    }
+
     /// YouTube's artwork URLs carry their size (`=w120-h120…`); ask for a bigger one.
     func artwork(size: Int) -> URL {
         // Video thumbnails come as hqdefault, 480×360 with the picture letterboxed; maxresdefault is 1280×720.
