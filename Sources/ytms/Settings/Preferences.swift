@@ -26,7 +26,7 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
     }
 }
 
-/// Accent: the Mac's own by default, or one of the system colors.
+/// Accent: red by default, as in the design; the Mac's own, or another system color.
 enum AccentChoice: String, CaseIterable, Identifiable {
     case system, red, orange, green, blue, purple, graphite
     var id: Self { self }

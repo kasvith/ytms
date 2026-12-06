@@ -4,9 +4,11 @@ enum SidebarItem: Hashable {
     case home, explore, liked, albums, artists, history, downloads, search
 }
 
-/// The main window: sidebar, content, the player in the toolbar, Up Next as an inspector.
+/// The main window, laid out as in the design: the sidebar as a glass panel inset from the
+/// window's edges, the bar of controls across the top of the content, the page under it, and
+/// Up Next as a glass panel beside the page.
 struct RootView: View {
-    @State private var selection: SidebarItem? = .home
+    @State private var selection = SidebarItem.home
     /// Pages visited before and after this one, for Back and Forward.
     @State private var back: [SidebarItem] = []
     @State private var forward: [SidebarItem] = []
@@ -14,154 +16,137 @@ struct RootView: View {
     @State private var showsUpNext = false
     @State private var showsNowPlaying = false
     @Environment(Account.self) private var account
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var query = ""
     @State private var submittedQuery = ""
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
+    @FocusState private var pageHasFocus: Bool
+    @Namespace private var cover
 
     var body: some View {
-        NavigationSplitView {
-            Sidebar(selection: $selection)
-                .navigationSplitViewColumnWidth(min: 220, ideal: 244)
-                .toolbar(removing: .sidebarToggle)
-                .safeAreaInset(edge: .bottom) {
-                    if style == .sidebar { SidebarPlayerCard() }
-                }
-        } detail: {
-            NavigationStack {
-                Group {
-                    switch selection {
-                    case .home, nil:
-                        HomeView().id(account.isSignedIn)   // signing in or out reloads Home
-                    case .liked:
-                        LikedSongsView()
-                    case .search:
-                        SearchView(query: submittedQuery)
-                    default:
-                        ContentUnavailableView("Coming soon", systemImage: "music.note",
-                                               description: Text("This page isn't built yet."))
+        HStack(spacing: 0) {
+            Sidebar(selection: $selection, query: $query, search: search)
+                .frame(width: 244)
+                .padding(8)
+            VStack(spacing: 10) {
+                TopBar(canGoBack: !back.isEmpty, canGoForward: !forward.isEmpty,
+                       goBack: { travel(from: &back, to: &forward) },
+                       goForward: { travel(from: &forward, to: &back) },
+                       showsUpNext: $showsUpNext, cover: cover)
+                    .padding(.top, 12)
+                    .zIndex(1)   // over the page while the cover flies back into it
+                HStack(alignment: .top, spacing: 16) {
+                    page
+                        .id(selection)
+                        .transition(.rise(reduceMotion: reduceMotion))
+                        .padding(.horizontal, 4)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // The window's first focus: not the search field (Space would type into
+                        // it) nor, with keyboard navigation on, Shuffle. defaultFocus alone loses.
+                        .focusable()
+                        .focusEffectDisabled()
+                        .focused($pageHasFocus)
+                        .task { pageHasFocus = true }
+                        .safeAreaInset(edge: .bottom) {
+                            if style == .bar { PlayerBar(showsUpNext: $showsUpNext) }
+                        }
+                    if showsUpNext {
+                        // Built only while it shows: hidden, it still rebuilt on every queue change.
+                        UpNextView { showsUpNext = false }
+                            .frame(width: 304)
+                            .padding(.bottom, 16)
+                            .transition(.slide(reduceMotion: reduceMotion))
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                // Inside the stack, which paints its own ground over anything behind it. Mirrored
-                // under the sidebar's glass, so the wash runs the window's width.
-                .background { WindowWash().backgroundExtensionEffect() }
+                .animation(.spring(duration: 0.4, bounce: 0.2), value: selection)
             }
-            .safeAreaInset(edge: .bottom) {
-                if style == .bar { PlayerBar(showsUpNext: $showsUpNext) }
+            .padding(.leading, 8)
+            .padding(.trailing, 16)
+        }
+        .animation(.snappy(duration: 0.3), value: showsUpNext)
+        .background { WindowWash() }
+        .ignoresSafeArea()
+        .toolbar {
+            // A toolbar so the window's close, minimise and zoom buttons sit 26 pt in, inside the
+            // sidebar panel, rather than 16 pt in, across its rounded corner. Its one item, just after
+            // them, takes clicks there: Now Playing's close button, an empty spot otherwise.
+            ToolbarItem {
+                if showsNowPlaying {
+                    Button("Close Now Playing", systemImage: "chevron.down") { showsNowPlaying = false }
+                        .keyboardShortcut(.cancelAction)
+                } else {
+                    Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+                }
             }
+            .sharedBackgroundVisibility(showsNowPlaying ? .visible : .hidden)
         }
-        .searchable(text: $query, placement: .sidebar, prompt: "Songs, albums, artists")
-        .onSubmit(of: .search) {
-            submittedQuery = query
-            selection = .search
-        }
+        .toolbar(removing: .title)
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .onChange(of: selection) { old, _ in
             if traveling {
                 traveling = false
-            } else if let old {
+            } else {
                 back.append(old)
                 forward.removeAll()
             }
         }
-        .inspector(isPresented: $showsUpNext) {
-            // Built only while it shows: closed, it still rebuilt on every queue change.
-            if showsUpNext { UpNextView { showsUpNext = false } }
-        }
-        .inspectorColumnWidth(min: 280, ideal: 304)
-        .toolbar(removing: .title)
-        .toolbar {
-            ToolbarItemGroup(placement: .navigation) {
-                Button("Back", systemImage: "chevron.left") { travel(from: &back, to: &forward) }
-                    .disabled(back.isEmpty)
-                    .keyboardShortcut("[")
-                Button("Forward", systemImage: "chevron.right") { travel(from: &forward, to: &back) }
-                    .disabled(forward.isEmpty)
-                    .keyboardShortcut("]")
-            }
-            if style == .toolbar {
-                ToolbarItemGroup(placement: .principal) { TransportButtons() }
-                // Its own surface, as in Music: in the buttons' capsule both were crowded.
-                ToolbarItem(placement: .principal) { NowPlayingLCD() }
-                    .sharedBackgroundVisibility(.hidden)
-                ToolbarItemGroup(placement: .principal) { PlayerExtras(showsUpNext: $showsUpNext) }
-            } else {
-                ToolbarItem(placement: .primaryAction) {
-                    Toggle("Up Next", systemImage: "list.bullet", isOn: $showsUpNext)
-                        .keyboardShortcut("u", modifiers: [.command, .option])
-                }
-            }
-            ToolbarItem(placement: .primaryAction) {
-                SettingsLink { Label("Settings", systemImage: "gearshape") }
-            }
-            ToolbarSpacer(.fixed, placement: .primaryAction)
-            ToolbarItem(placement: .primaryAction) { AccountButton() }
-                .sharedBackgroundVisibility(account.isSignedIn ? .hidden : .automatic)
-        }
         .overlay {
             if showsNowPlaying {
-                NowPlayingView().transition(.move(edge: .bottom).combined(with: .opacity))
+                // A quick fade, while the cover flies between the bar and its place here.
+                NowPlayingView(cover: cover)
+                    .ignoresSafeArea()
+                    .transition(.opacity.animation(.easeOut(duration: 0.2)))
             }
         }
-        .animation(.smooth(duration: 0.35), value: showsNowPlaying)
-        .toolbarVisibility(showsNowPlaying ? .hidden : .automatic, for: .windowToolbar)
+        .animation(.spring(duration: 0.4, bounce: 0.15), value: showsNowPlaying)
         .environment(\.showsNowPlaying, $showsNowPlaying)
         .focusedSceneValue(\.nowPlaying, $showsNowPlaying)
+        #if DEBUG
+        .onReceive(NotificationCenter.default.publisher(for: .devUI)) { note in
+            let ask = note.userInfo ?? [:]
+            switch ask["page"] as? String {
+            case "home": selection = .home
+            case "explore": selection = .explore
+            case "liked": selection = .liked
+            case "search": selection = .search
+            default: break
+            }
+            if let open = ask["upNext"] as? Bool { showsUpNext = open }
+            if let open = ask["nowPlaying"] as? Bool { showsNowPlaying = open }
+        }
+        #endif
+    }
+
+    @ViewBuilder private var page: some View {
+        switch selection {
+        case .home:
+            HomeView().id(account.isSignedIn)   // signing in or out reloads Home
+        case .liked:
+            LikedSongsView()
+        case .search:
+            SearchView(query: submittedQuery)
+        default:
+            ContentUnavailableView("Coming soon", systemImage: "music.note",
+                                   description: Text("This page isn't built yet."))
+        }
+    }
+
+    private func search() {
+        submittedQuery = query
+        selection = .search
     }
 
     /// Back or Forward: the page we leave goes on the other list.
     private func travel(from: inout [SidebarItem], to: inout [SidebarItem]) {
         guard let page = from.popLast() else { return }
-        if let selection { to.append(selection) }
+        to.append(selection)
         traveling = true
         selection = page
     }
 }
 
-/// Home and Explore, then the library (or, signed out, an offer to sign in).
-private struct Sidebar: View {
-    @Binding var selection: SidebarItem?
-    @Environment(Account.self) private var account
-    @State private var signingIn = false
-
-    var body: some View {
-        List(selection: $selection) {
-            Label("Home", systemImage: "house").tag(SidebarItem.home)
-            Label("Explore", systemImage: "safari").tag(SidebarItem.explore)
-            if account.isSignedIn {
-                Section("Library") {
-                    Label("Liked Songs", systemImage: "hand.thumbsup").tag(SidebarItem.liked)
-                    Label("Albums", systemImage: "opticaldisc").tag(SidebarItem.albums)
-                    Label("Artists", systemImage: "person").tag(SidebarItem.artists)
-                    Label("History", systemImage: "clock").tag(SidebarItem.history)
-                    Label("Downloads", systemImage: "arrow.down.to.line").tag(SidebarItem.downloads)
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Your library").fontWeight(.semibold)
-                    Text("Sign in to see your playlists, likes and history.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                    Button("Sign In…") { signingIn = true }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.capsule)
-                        .controlSize(.small)
-                }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.fill.tertiary, in: .rect(cornerRadius: 14))
-                .padding(.top, 14)
-                .selectionDisabled()
-                .listRowSeparator(.hidden)
-            }
-        }
-        .sheet(isPresented: $signingIn) {
-            SignInView { cookies in Task { await account.signIn(cookies: cookies) } }
-        }
-    }
-}
-
 /// The window's ground: the playing song's cover, blurred into a wash of its colours across the
-/// top, fading into the ground below. The sidebar's and toolbar's glass pick it up. It reads the
+/// top, fading into the ground below. The sidebar's and the bar's glass pick it up. It reads the
 /// song itself, so a new song redraws just this, not the window around it.
 private struct WindowWash: View {
     @Environment(Player.self) private var player
@@ -182,11 +167,11 @@ private struct WindowWash: View {
                             .id(player.current?.artworkURL)
                             .transition(.opacity)
                     }
-                    .mask(LinearGradient(colors: [.black, .black.opacity(0.6), .clear],
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0),
+                                                 .init(color: .clear, location: 0.92)],
                                          startPoint: .top, endPoint: .bottom))
                     .animation(.easeInOut(duration: 0.8), value: player.current?.artworkURL)
             }
-            .ignoresSafeArea()
             .accessibilityHidden(true)
     }
 }

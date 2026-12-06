@@ -171,6 +171,9 @@ struct CardHover: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // Only the card's own frame takes the pointer (and clicks): its filled picture runs past
+            // it, invisibly once clipped, and stole the hover from the card before.
+            .contentShape(.rect)
             .scaleEffect(hovering && !reduceMotion ? 1.025 : 1)
             .offset(y: hovering && !reduceMotion ? -3 : 0)
             .animation(.spring(duration: 0.45, bounce: 0.4), value: hovering)
@@ -250,10 +253,12 @@ struct ShelfView: View {
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
                 } else if !isMixes, shelf.items.count > columns {
-                    Button(expanded ? "Show Less" : "See All") {
-                        withAnimation(.smooth) { expanded.toggle() }
+                    Button { withAnimation(.smooth) { expanded.toggle() } } label: {
+                        Text(expanded ? "Show less" : "See all")
+                            .font(.callout.weight(.semibold))
+                            .padding(.horizontal, 12)
                     }
-                    .buttonStyle(.glass)
+                    .buttonStyle(GlyphButtonStyle(size: 28, onGlass: true))   // plain glass: not the accent
                 }
             }
             .controlSize(.small)

@@ -17,7 +17,7 @@ struct MiniPlayerView: View {
                 SeekBar(thickness: 3)
             }
             .lineLimit(1)
-            HStack(spacing: 10) { TransportButtons() }
+            HStack(spacing: 10) { TransportButtons() }.toggleStyle(.button)
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
         }

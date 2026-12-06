@@ -35,7 +35,7 @@ private struct GeneralPane: View {
 private struct AppearancePane: View {
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
     @AppStorage("appearance") private var appearance = AppearanceMode.automatic
-    @AppStorage("accent") private var accent = AccentChoice.system
+    @AppStorage("accent") private var accent = AccentChoice.red
     @AppStorage("liquidGlass") private var liquidGlass = true
 
     var body: some View {

@@ -44,7 +44,8 @@ struct SearchView: View {
                     }
                 }
             }
-            .padding(24)
+            .padding(.horizontal, 4)
+            .padding(.bottom, 24)
         }
         .overlay {
             if let error {

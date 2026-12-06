@@ -8,7 +8,8 @@ struct HomeView: View {
     @State private var shelves: [Shelf] = []
     @State private var continuation: String?
     @State private var error: String?
-    /// Cards across, from the width: six in a 1280-pt window.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Cards across, from the width: six in a 1280-pt window (988 pt of page).
     @State private var columns = 6
 
     var body: some View {
@@ -17,12 +18,13 @@ struct HomeView: View {
                 if !chips.isEmpty { chipRow }
                 ForEach(shelves) { shelf in
                     ShelfView(shelf: shelf, eyebrow: shelf.id == shelves.first?.id ? greeting : nil, columns: columns)
+                        .transition(.rise(reduceMotion: reduceMotion))
                         .task { if shelf.id == shelves.last?.id { await loadMore() } }
                 }
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 4)
             .padding(.bottom, 24)
-            .onGeometryChange(for: Int.self) { max(3, Int(($0.size.width + 18) / 168)) } action: { columns = $0 }
+            .onGeometryChange(for: Int.self) { max(3, Int(($0.size.width + 18) / 160)) } action: { columns = $0 }
         }
         .overlay {
             if let error {
@@ -62,7 +64,7 @@ struct HomeView: View {
         do {
             let page = try await ytm.home(chip: chip)
             if chip == nil { chips = page.chips }
-            shelves = page.shelves
+            withAnimation(.spring(duration: 0.4, bounce: 0.2)) { shelves = page.shelves }
             continuation = page.continuation
         } catch {
             self.error = error.localizedDescription
@@ -74,7 +76,7 @@ struct HomeView: View {
         continuation = nil
         do {
             let page = try await ytm.home(continuation: token)
-            shelves += page.shelves
+            withAnimation(.spring(duration: 0.4, bounce: 0.2)) { shelves += page.shelves }
             continuation = page.continuation
         } catch {
             continuation = token   // tried again when the last shelf next appears

@@ -134,7 +134,7 @@ private struct Avatar: View {
     let info: AccountInfo?
 
     var body: some View {
-        AsyncImage(url: info?.photo) { image in
+        AsyncImage(url: info?.photo?.artwork(size: 144)) { image in   // YouTube sends a small one
             image.resizable().scaledToFill()
         } placeholder: {
             LinearGradient(colors: [Color(red: 0.37, green: 0.36, blue: 0.9),
@@ -142,11 +142,11 @@ private struct Avatar: View {
                            startPoint: .topLeading, endPoint: .bottomTrailing)
                 .overlay {
                     Text(info?.name.first.map(String.init) ?? "")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(.white)
                 }
         }
-        .frame(width: 32, height: 32)
+        .frame(width: 36, height: 36)
         .clipShape(.circle)
         .contentShape(.circle)
     }

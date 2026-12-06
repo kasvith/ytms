@@ -18,7 +18,7 @@ struct MenuBarPlayer: View {
                 .lineLimit(1)
             }
             SeekBar(thickness: 3)
-            HStack { TransportButtons() }
+            HStack { TransportButtons() }.toggleStyle(.button)
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
                 .frame(maxWidth: .infinity)

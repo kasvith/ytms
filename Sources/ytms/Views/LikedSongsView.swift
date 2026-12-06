@@ -17,7 +17,7 @@ struct LikedSongsView: View {
                     .padding(.bottom, 16)
                 SongTable(tracks: tracks, source: "Liked Songs")
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 4)
             .padding(.bottom, 24)
         }
         .overlay {
@@ -49,7 +49,7 @@ struct LikedSongsView: View {
     }
 }
 
-/// An album or playlist's head: the cover, what it is, its name, a summary, Play and Shuffle.
+/// An album or playlist's head: the cover, what it is, its name, a summary, Play, Shuffle and More.
 struct CollectionHeader: View {
     let kicker: String
     let title: String
@@ -80,6 +80,22 @@ struct CollectionHeader: View {
                                     from: source)
                     }
                     .buttonStyle(.bordered)
+                    .tint(.primary)   // a plain pill, as in the design; the accent is Play's
+                    Menu {
+                        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                            player.playNext(tracks.map(QueueItem.init))
+                        }
+                        Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
+                            player.addToQueue(tracks.map(QueueItem.init))
+                        }
+                    } label: {
+                        Label("More", systemImage: "ellipsis")
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.circle)
+                    .menuIndicator(.hidden)
+                    .labelStyle(.iconOnly)
                 }
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)

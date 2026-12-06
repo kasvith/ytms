@@ -1,0 +1,229 @@
+import SwiftUI
+
+/// The sidebar: a glass panel inset from the window's edges, holding the window's own close,
+/// minimise and zoom buttons, the search field, and the pages.
+struct Sidebar: View {
+    @Binding var selection: SidebarItem
+    @Binding var query: String
+    let search: () -> Void
+    @Environment(Account.self) private var account
+    @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
+    @State private var signingIn = false
+    @FocusState private var searching: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Color.clear
+                .frame(height: 26)   // the window's close, minimise and zoom buttons sit here
+                .contentShape(.rect)
+                .gesture(WindowDragGesture())
+            searchField.padding(.bottom, 10)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    row(.home, "Home", "house")
+                    row(.explore, "Explore", "safari")
+                    if account.isSignedIn {
+                        heading("Library")
+                        row(.liked, "Liked Songs", "hand.thumbsup")
+                        row(.albums, "Albums", "opticaldisc")
+                        row(.artists, "Artists", "person")
+                        row(.history, "History", "clock")
+                        row(.downloads, "Downloads", "arrow.down.to.line")
+                    } else {
+                        signInOffer.padding(.top, 14)
+                    }
+                }
+            }
+            .scrollIndicators(.never)
+            if style == .sidebar { SidebarPlayerCard() }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 14)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .modifier(PlayerSurface(cornerRadius: 22))
+        .sheet(isPresented: $signingIn) {
+            SignInView { cookies in Task { await account.signIn(cookies: cookies) } }
+        }
+    }
+
+    /// A soft capsule with the search field; ⌘F, or a click anywhere on it, puts the cursor in it.
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField("Songs, albums, artists", text: $query)
+                .textFieldStyle(.plain)
+                .focused($searching)
+                .onSubmit(search)
+            Text("⌘F").font(.system(size: 11)).foregroundStyle(.secondary).accessibilityHidden(true)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 32)
+        .background(.fill.tertiary, in: .capsule)
+        .background {
+            Button("Search") { searching = true }
+                .keyboardShortcut("f")
+                .buttonStyle(.plain)
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func heading(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .padding(EdgeInsets(top: 14, leading: 10, bottom: 4, trailing: 10))
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func row(_ item: SidebarItem, _ title: LocalizedStringKey, _ icon: String) -> some View {
+        let selected = selection == item
+        return Button { selection = item } label: {
+            HStack(spacing: 10) {
+                Image(systemName: icon).foregroundStyle(.tint).frame(width: 18)
+                Text(title).fontWeight(selected ? .semibold : .regular)
+            }
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(RowButtonStyle(isSelected: selected))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var signInOffer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Your library").fontWeight(.semibold)
+            Text("Sign in to see your playlists, likes and history.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Sign In…") { signingIn = true }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.fill.tertiary, in: .rect(cornerRadius: 14))
+        .padding(.horizontal, 4)
+    }
+}
+
+/// The bar across the top of the content: Back and Forward, the player's groups in the middle,
+/// Settings and the account at the end. Its empty parts drag the window.
+struct TopBar: View {
+    let canGoBack: Bool
+    let canGoForward: Bool
+    let goBack: () -> Void
+    let goForward: () -> Void
+    @Binding var showsUpNext: Bool
+    /// Where the cover flies between the bar and Now Playing.
+    let cover: Namespace.ID
+    @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
+
+    var body: some View {
+        HStack(spacing: 10) {
+            GlassGroup {
+                Button("Back", systemImage: "chevron.left", action: goBack)
+                    .disabled(!canGoBack)
+                    .keyboardShortcut("[")
+                Button("Forward", systemImage: "chevron.right", action: goForward)
+                    .disabled(!canGoForward)
+                    .keyboardShortcut("]")
+            }
+            Spacer(minLength: 0)
+            if style == .toolbar {
+                GlassGroup { TransportButtons() }
+                NowPlayingLCD(cover: cover)
+                    .layoutPriority(1)   // its full width before the spaces either side
+                GlassGroup { PlayerExtras(showsUpNext: $showsUpNext) }
+            } else {
+                GlassGroup {
+                    Toggle("Up Next", systemImage: "text.alignleft", isOn: $showsUpNext)
+                        .keyboardShortcut("u", modifiers: [.command, .option])
+                }
+            }
+            Spacer(minLength: 0)
+            SettingsLink { Label("Settings", systemImage: "gearshape") }
+                .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))
+            AccountButton()
+                .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))
+        }
+        .labelStyle(.iconOnly)
+        .frame(height: 44)
+        .background {
+            Color.clear.contentShape(.rect).gesture(WindowDragGesture())
+        }
+    }
+}
+
+/// Buttons sharing one glass capsule, as in the toolbar.
+struct GlassGroup<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(spacing: 0) { content }
+            .buttonStyle(GlyphButtonStyle())
+            .toggleStyle(GlyphToggleStyle())
+            .labelStyle(.iconOnly)
+            .padding(4)
+            .modifier(PlayerSurface(cornerRadius: 20))
+    }
+}
+
+/// A round icon button: a soft circle under the pointer, a little smaller while pressed; on a
+/// glass circle of its own when it stands alone (Settings, Sign In).
+struct GlyphButtonStyle: ButtonStyle {
+    var size: CGFloat = 32
+    var onGlass = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        Glyph(configuration: configuration, size: size, onGlass: onGlass)
+    }
+
+    private struct Glyph: View {
+        let configuration: Configuration
+        let size: CGFloat
+        let onGlass: Bool
+        @State private var hovering = false
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            configuration.label
+                .frame(minWidth: size, minHeight: size)
+                .background(hovering && isEnabled ? AnyShapeStyle(.fill.quaternary) : AnyShapeStyle(.clear),
+                            in: .capsule)
+                .background {
+                    if onGlass { Color.clear.modifier(PlayerSurface(cornerRadius: size / 2)) }
+                }
+                .opacity(isEnabled ? 1 : 0.4)
+                .scaleEffect(configuration.isPressed ? 0.92 : 1)
+                .animation(.spring(duration: 0.3, bounce: 0.5), value: configuration.isPressed)
+                .contentShape(.capsule)
+                .onHover { hovering = $0 }
+        }
+    }
+}
+
+/// An on/off icon button (Shuffle, Repeat, Up Next): the accent colour while on.
+struct GlyphToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            configuration.label
+                .foregroundStyle(configuration.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+        }
+        .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
+    }
+}
+
+/// A row button (sidebar, menus): a soft fill when chosen, a lighter one under the pointer.
+struct RowButtonStyle: ButtonStyle {
+    var isSelected = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .modifier(RowHighlight(isCurrent: isSelected, cornerRadius: 10))
+            .opacity(configuration.isPressed ? 0.8 : 1)
+    }
+}

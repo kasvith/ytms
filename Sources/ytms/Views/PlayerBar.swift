@@ -27,7 +27,7 @@ struct PlayerBar: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             VStack(spacing: 0) {
-                HStack(spacing: 14) { TransportButtons() }
+                HStack(spacing: 14) { TransportButtons() }.toggleStyle(.button)
                 HStack(spacing: 8) {
                     Text(timeText(player.position))
                     SeekBar()
@@ -76,7 +76,7 @@ struct SidebarPlayerCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             SeekBar(thickness: 3)
-            HStack { TransportButtons() }
+            HStack { TransportButtons() }.toggleStyle(.button)
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
         }

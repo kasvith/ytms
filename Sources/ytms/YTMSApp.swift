@@ -7,7 +7,7 @@ struct YTMSApp: App {
     @State private var account = Account()
     @AppStorage("menuBarExtra") private var showsMenuBarExtra = true
     @AppStorage("appearance") private var appearance = AppearanceMode.automatic
-    @AppStorage("accent") private var accent = AccentChoice.system
+    @AppStorage("accent") private var accent = AccentChoice.red
 
     nonisolated private static func stream(_ videoID: String) async throws -> ResolvedStream {
         try await ytm.stream(videoID: videoID)
@@ -21,7 +21,7 @@ struct YTMSApp: App {
     var body: some Scene {
         WindowGroup(id: "main") {
             RootView()
-                .frame(minWidth: 900, minHeight: 600)
+                .frame(minWidth: 980, minHeight: 600)
                 .environment(player)
                 .environment(account)
                 .tint(accent.color)

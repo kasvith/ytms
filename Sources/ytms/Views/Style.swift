@@ -80,3 +80,19 @@ struct Columns: Layout {
         }
     }
 }
+
+extension AnyTransition {
+    /// A page coming in, as in the design: up from a little below while it fades in; only the fade
+    /// with Reduce Motion. The page it replaces goes at once, so there's nothing to wait through.
+    static func rise(reduceMotion: Bool) -> AnyTransition {
+        .asymmetric(insertion: reduceMotion ? .opacity
+                        : .opacity.combined(with: .offset(y: 28)).combined(with: .scale(scale: 0.985)),
+                    removal: .identity)
+    }
+
+    /// A side panel coming and going: a short way in from the right while it fades; only the fade
+    /// with Reduce Motion. A short trip, not its whole width, so it's there as soon as you ask.
+    static func slide(reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .offset(x: 28))
+    }
+}

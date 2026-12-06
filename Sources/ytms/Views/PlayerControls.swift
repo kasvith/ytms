@@ -1,36 +1,42 @@
 import SwiftUI
 
-/// Style A: the player lives in the toolbar. Transport buttons, then the "LCD" with the song.
+/// Shuffle, Previous, Play/Pause, Next, Repeat. Each place sets how its toggles look.
 struct TransportButtons: View {
     @Environment(Player.self) private var player
 
     var body: some View {
         @Bindable var player = player
         Toggle("Shuffle", systemImage: "shuffle", isOn: $player.isShuffled)
-            .toggleStyle(.button)
         Button("Previous", systemImage: "backward.fill", action: player.previous)
         Button(player.isPlaying ? "Pause" : "Play",
                systemImage: player.isPlaying ? "pause.fill" : "play.fill",
                action: player.togglePlay)
+            .imageScale(.large)
         Button("Next", systemImage: "forward.fill", action: player.next)
         Toggle("Repeat", systemImage: "repeat", isOn: $player.repeatAll)
-            .toggleStyle(.button)
     }
 }
 
 /// The song now playing, as in Music: cover, title and artist, a like button, and a thin
 /// progress line along the bottom you can click to seek. Clicking the song opens Now Playing.
 struct NowPlayingLCD: View {
+    /// Where the cover flies to and from Now Playing's.
+    let cover: Namespace.ID
     @Environment(Player.self) private var player
     @Environment(\.showsNowPlaying) private var showsNowPlaying
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 8) {
             Button(action: open) {
-                ArtworkView(url: player.current?.artworkURL)
-                    .frame(width: 34, height: 34)
-                    .clipShape(.rect(cornerRadius: 9))   // concentric with the surface: 14 − the 5 pt inset
+                if showsNowPlaying?.wrappedValue != true {   // there, it's Now Playing's big cover
+                    Color.clear
+                        .overlay { ArtworkView(url: player.current?.artworkURL) }
+                        .clipShape(.rect(cornerRadius: 9))   // concentric with the surface: 14 − the 5 pt inset
+                        .matchedGeometryEffect(id: "cover", in: cover, properties: reduceMotion ? [] : .frame)
+                }
             }
+            .frame(width: 34, height: 34)
             .buttonStyle(.plain)
             .accessibilityLabel("Open Now Playing")
             Button(action: open) {
@@ -52,7 +58,8 @@ struct NowPlayingLCD: View {
                 .frame(width: 28, height: 28)
         }
         .padding(.horizontal, 5)
-        .frame(width: 400, height: 44)
+        .frame(minWidth: 200, maxWidth: 400)
+        .frame(height: 44)
         .overlay(alignment: .bottom) {
             SeekBar(thickness: 2, height: 9)
                 .padding(.leading, 47)
@@ -92,7 +99,7 @@ struct PlayerExtras: View {
             tab = .lyrics
             showsNowPlaying?.wrappedValue = true
         }
-        Toggle("Up Next", systemImage: "list.bullet", isOn: $showsUpNext)
+        Toggle("Up Next", systemImage: "text.alignleft", isOn: $showsUpNext)
             .keyboardShortcut("u", modifiers: [.command, .option])
         Button {
             showsVolume.toggle()
@@ -190,14 +197,14 @@ func timeText(_ seconds: Double) -> String {
 /// Album art, or a neutral tile while it loads.
 struct ArtworkView: View {
     let url: URL?
-    /// Shown if `url` fails: the size YouTube gave, when `url` asks for a bigger one that may not exist.
+    /// Shown while `url` loads or if it fails: the size YouTube gave, when `url` asks for a bigger one.
     var fallback: URL?
 
     var body: some View {
         AsyncImage(url: url?.unboxed) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFill()
-            } else if phase.error != nil, let fallback {
+            } else if let fallback {   // loading, or there's no bigger one: the size YouTube gave, likely cached
                 ArtworkView(url: fallback)
             } else {
                 Rectangle().fill(.quaternary)

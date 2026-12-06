@@ -14,15 +14,21 @@ extension URL {
         return URL(string: "https://i.ytimg.com/vi/\(pathComponents[2])/mqdefault.jpg") ?? self
     }
 
-    /// YouTube's artwork URLs carry their size (`=w120-h120…`); ask for a bigger one.
+    /// YouTube's picture URLs carry their size (`=w120-h120…` for artwork, `=s88…` for account and
+    /// channel pictures); ask for a bigger one.
     func artwork(size: Int) -> URL {
         // Video thumbnails come as hqdefault, 480×360 with the picture letterboxed; maxresdefault is 1280×720.
         if host == "i.ytimg.com", size > 480, pathComponents.count == 4, pathComponents[1] == "vi" {
             return URL(string: "https://i.ytimg.com/vi/\(pathComponents[2])/maxresdefault.jpg") ?? self
         }
         let string = absoluteString
-        guard let range = string.range(of: #"=w\d+-h\d+"#, options: .regularExpression) else { return self }
-        return URL(string: string.replacingCharacters(in: range, with: "=w\(size)-h\(size)")) ?? self
+        if let range = string.range(of: #"=w\d+-h\d+"#, options: .regularExpression) {
+            return URL(string: string.replacingCharacters(in: range, with: "=w\(size)-h\(size)")) ?? self
+        }
+        if let range = string.range(of: #"=s\d+"#, options: .regularExpression) {
+            return URL(string: string.replacingCharacters(in: range, with: "=s\(size)")) ?? self
+        }
+        return self
     }
 }
 
@@ -42,8 +48,9 @@ enum NowPlayingTab: String, CaseIterable, Identifiable {
 /// Full-window Now Playing: the artwork blurred and slowly drifting behind everything; the cover
 /// with the song's controls under it; Up Next, Lyrics or Related beside it.
 struct NowPlayingView: View {
+    /// Where the cover flies to and from the bar's.
+    let cover: Namespace.ID
     @Environment(Player.self) private var player
-    @Environment(\.showsNowPlaying) private var showsNowPlaying
     @Environment(\.openWindow) private var openWindow
     @AppStorage("nowPlayingTab") private var tab = NowPlayingTab.upNext
 
@@ -52,7 +59,7 @@ struct NowPlayingView: View {
         VStack(spacing: 0) {
             header
             HStack(spacing: 48) {
-                PlayerColumn(art: art)
+                PlayerColumn(art: art, cover: cover)
                     .frame(maxWidth: .infinity)
                 panel
                     .frame(width: 380)
@@ -72,18 +79,15 @@ struct NowPlayingView: View {
         .background { LivingArtwork(url: art) }
     }
 
-    /// In the title bar, after the window's buttons: close, the panel's tabs, Mini Player.
+    /// In the title bar: the panel's tabs, Mini Player. Close is the window toolbar's one button,
+    /// just after the window's own (RootView): the toolbar takes clicks there.
     private var header: some View {
         HStack(spacing: 10) {
-            Button("Close Now Playing", systemImage: "chevron.down") { showsNowPlaying?.wrappedValue = false }
-                .keyboardShortcut(.cancelAction)
             Spacer()
             Button("Mini Player", systemImage: "pip") { openWindow(id: "mini") }
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .controlSize(.large)
+        .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))   // plain glass: .glass takes the accent
         .overlay {
             Picker("Show", selection: $tab) {
                 ForEach(NowPlayingTab.allCases) { Text($0.title).tag($0) }
@@ -92,9 +96,9 @@ struct NowPlayingView: View {
             .labelsHidden()
             .controlSize(.large)
             .fixedSize()
+            .tint(.white.opacity(0.22))   // the chosen tab a soft chip, not the accent
         }
-        .padding(.leading, 84)   // clear of the close, minimise and zoom buttons
-        .padding(.trailing, 14)
+        .padding(.horizontal, 14)
         .frame(height: 52)
     }
 
@@ -125,15 +129,20 @@ struct NowPlayingView: View {
 /// transport and the volume, all as wide as the cover.
 private struct PlayerColumn: View {
     let art: URL?
+    let cover: Namespace.ID
     @Environment(Player.self) private var player
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let isVideo = player.current?.isVideo ?? false
         let width: CGFloat = isVideo ? 600 : 380
         VStack(spacing: 16) {
-            ArtworkView(url: art, fallback: player.current?.artworkURL)
-                .frame(width: width, height: isVideo ? 338 : 380)
+            Color.clear   // bounds the filled picture, whatever size it flies through
+                .overlay { ArtworkView(url: art, fallback: player.current?.artworkURL) }
                 .clipShape(.rect(cornerRadius: 12))
+                // Before the frame, so the cover takes the size it's flying through.
+                .matchedGeometryEffect(id: "cover", in: cover, properties: reduceMotion ? [] : .frame)
+                .frame(width: width, height: isVideo ? 338 : 380)
                 .shadow(color: .black.opacity(0.5), radius: 30, y: 24)
                 .scaleEffect(player.isPlaying ? 1 : 0.94)
                 .animation(.spring(duration: 0.5, bounce: 0.3), value: player.isPlaying)
@@ -148,10 +157,7 @@ private struct PlayerColumn: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 LikeButton(videoID: player.current?.videoID)
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
-                    .controlSize(.large)
-                    .foregroundStyle(.white)
+                    .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))
                 MoreMenu(item: player.current)
             }
             .padding(.top, 6)
@@ -169,6 +175,7 @@ private struct PlayerColumn: View {
             .frame(width: width)
             Transport()
             VolumeSlider()
+                .tint(.white)
                 .frame(width: isVideo ? 300 : 240)
         }
     }
@@ -226,10 +233,9 @@ private struct MoreMenu: View {
             Label("More", systemImage: "ellipsis")
         }
         .labelStyle(.iconOnly)
+        .menuStyle(.button)
         .menuIndicator(.hidden)
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .controlSize(.large)
+        .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))
         .disabled(item == nil)
     }
 }
@@ -284,15 +290,22 @@ private struct LivingArtwork: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
-            let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
-            Color.clear.overlay {   // sized by the window, whatever the artwork's own size
+        GeometryReader { geo in
+            // Blurred small, flattened, then scaled up to cover the window: it looks the same as
+            // blurring a window-sized picture every frame, for a sliver of the work.
+            let base: CGFloat = 120
+            let fill = max(geo.size.width, geo.size.height) / base * 1.6
+            TimelineView(.animation(paused: reduceMotion)) { context in
+                let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
                 ArtworkView(url: url)
-                    .scaleEffect(1.6 + 0.08 * sin(t / 9))
+                    .frame(width: base, height: base)
+                    .blur(radius: 70 / fill)
+                    .saturation(1.4)
+                    .drawingGroup()
+                    .scaleEffect(fill * (1 + 0.05 * sin(t / 9)))
                     .rotationEffect(.degrees(6 * sin(t / 13)))
                     .offset(x: 40 * sin(t / 11), y: 30 * cos(t / 15))
-                    .blur(radius: 70)
-                    .saturation(1.4)
+                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
             }
         }
         .overlay { Color.black.opacity(0.32) }
