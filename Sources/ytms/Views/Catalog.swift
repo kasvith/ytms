@@ -120,7 +120,8 @@ struct TrackRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(track.title)
                     .fontWeight(.medium)
-                    .foregroundStyle(player.current?.videoID == track.videoID ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                    .foregroundStyle(player.current?.videoID == track.videoID
+                                     ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                 Text(track.artists.map(\.name).joined(separator: ", "))
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -165,7 +166,9 @@ struct ShelfView: View {
                     LazyHStack(alignment: .top, spacing: 16) {
                         ForEach(shelf.items) { item in
                             if let track = item.track {
-                                Button { TrackActions.play(tracks, from: track, on: player) } label: { CardView(item: item) }
+                                Button { TrackActions.play(tracks, from: track, on: player) } label: {
+                                    CardView(item: item)
+                                }
                                     .buttonStyle(.plain)
                                     .modifier(TrackActions(tracks: tracks, start: track))
                             } else {

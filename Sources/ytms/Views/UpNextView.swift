@@ -26,7 +26,12 @@ struct UpNextView: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .contextMenu {
+                    Button("Remove from Queue", role: .destructive) { player.remove(atOffsets: [i]) }
+                        .disabled(i == player.index)
+                }
             }
+            .onMove { player.move(fromOffsets: $0, toOffset: $1) }
         }
         .overlay {
             if player.queue.isEmpty {

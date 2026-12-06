@@ -1,0 +1,37 @@
+import AppKit
+import SwiftUI
+
+/// The Controls menu.
+struct PlayerCommands: Commands {
+    let player: Player
+
+    var body: some Commands {
+        CommandMenu("Controls") {
+            @Bindable var player = player
+            Button(player.isPlaying ? "Pause" : "Play", action: player.togglePlay)
+            Button("Next", action: player.next).keyboardShortcut(.rightArrow)
+            Button("Previous", action: player.previous).keyboardShortcut(.leftArrow)
+            Divider()
+            Toggle("Shuffle", isOn: $player.isShuffled)
+            Toggle("Repeat", isOn: $player.repeatAll)
+        }
+    }
+}
+
+/// Space plays and pauses, as in Music, except while you're typing (a search field takes it).
+/// A menu shortcut can't tell the two apart, so this is a local key monitor.
+@MainActor
+enum SpaceToPlay {
+    private static var monitor: Any?
+
+    static func install(_ player: Player) {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.keyCode == 49,   // space
+                  event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
+                  !(event.window?.firstResponder is NSText) else { return event }
+            player.togglePlay()
+            return nil
+        }
+    }
+}

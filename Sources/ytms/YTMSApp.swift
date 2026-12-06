@@ -9,12 +9,19 @@ struct YTMSApp: App {
         try await ytm.stream(videoID: videoID)
     }
 
+    init() {
+        // Artwork comes through AsyncImage → URLSession.shared; give it room to stay cached.
+        URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 512 << 20)
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
                 .frame(minWidth: 900, minHeight: 600)
                 .environment(player)
+                .onAppear { SpaceToPlay.install(player) }
         }
+        .commands { PlayerCommands(player: player) }
         Settings {
             SettingsView().environment(player)
         }

@@ -25,6 +25,8 @@ final class Player {
     private(set) var lastError: String?
     var settings = CrossfadeSettings.saved { didSet { settings.save() } }
     var repeatAll = false
+    /// Shuffle reorders what's after the current song; turning it off puts the original order back.
+    var isShuffled = false { didSet { if isShuffled != oldValue { reshuffle() } } }
     var volume: Float = 1 { didSet { applyGains() } }
 
     var current: QueueItem? { index.map { queue[$0] } }
@@ -42,6 +44,7 @@ final class Player {
     @ObservationIgnored private var fading: Task<Void, Never>?
     /// Bumped on every jump, so a stream that resolves late for an old song is dropped.
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var unshuffled: [QueueItem] = []
 
     init(resolve: @escaping Resolver) {
         self.resolve = resolve
@@ -65,7 +68,41 @@ final class Player {
     /// Replaces the queue and starts playing `items[index]`.
     func play(_ items: [QueueItem], startingAt index: Int = 0) {
         queue = items
+        unshuffled = items
         start(index)
+        if isShuffled { reshuffle() }
+    }
+
+    /// Up Next drag-to-reorder. The playing song stays playing wherever it lands.
+    func move(fromOffsets source: IndexSet, toOffset destination: Int) {
+        editQueue { $0.move(fromOffsets: source, toOffset: destination) }
+    }
+
+    /// Removes songs from the queue; the playing one stays.
+    func remove(atOffsets offsets: IndexSet) {
+        let keep = offsets.filter { $0 != index }
+        editQueue { $0.remove(atOffsets: IndexSet(keep)) }
+    }
+
+    /// Applies a queue edit, then finds the playing song again and reloads what's next.
+    private func editQueue(_ edit: (inout [QueueItem]) -> Void) {
+        if fade != nil { finishFade() }
+        let playing = current?.id
+        edit(&queue)
+        index = queue.firstIndex { $0.id == playing }
+        prepareNext()
+    }
+
+    private func reshuffle() {
+        guard let i = index else { return }
+        if isShuffled {
+            unshuffled = queue
+            editQueue { $0 = Array($0[...i]) + $0[(i + 1)...].shuffled() }
+        } else {
+            // The original order, minus songs removed since; songs added since keep their place at the end.
+            let now = Set(queue.map(\.id)), before = Set(unshuffled.map(\.id))
+            editQueue { $0 = unshuffled.filter { now.contains($0.id) } + $0.filter { !before.contains($0.id) } }
+        }
     }
 
     /// Inserts songs right after the current one.

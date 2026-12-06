@@ -6,11 +6,12 @@ struct TransportButtons: View {
 
     var body: some View {
         @Bindable var player = player
+        Toggle("Shuffle", systemImage: "shuffle", isOn: $player.isShuffled)
+            .toggleStyle(.button)
         Button("Previous", systemImage: "backward.fill", action: player.previous)
         Button(player.isPlaying ? "Pause" : "Play",
                systemImage: player.isPlaying ? "pause.fill" : "play.fill",
                action: player.togglePlay)
-            .keyboardShortcut(.space, modifiers: [])
         Button("Next", systemImage: "forward.fill", action: player.next)
         Toggle("Repeat", systemImage: "repeat", isOn: $player.repeatAll)
             .toggleStyle(.button)

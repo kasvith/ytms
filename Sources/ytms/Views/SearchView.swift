@@ -24,7 +24,9 @@ struct SearchView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Top result").font(.title2.bold())
                         if let track = top.track {
-                            Button { TrackActions.play([track], from: track, on: player) } label: { CardView(item: top, size: 180) }
+                            Button { TrackActions.play([track], from: track, on: player) } label: {
+                                CardView(item: top, size: 180)
+                            }
                                 .buttonStyle(.plain)
                                 .modifier(TrackActions(tracks: [track], start: track))
                         } else {

@@ -37,7 +37,8 @@ struct HomeView: View {
             HStack(spacing: 8) {
                 ForEach(chips, id: \.self) { item in
                     Button(item.title) { chip = chip == item ? nil : item }
-                        .buttonStyle(chip == item ? AnyPrimitiveButtonStyle(.borderedProminent) : AnyPrimitiveButtonStyle(.bordered))
+                        .buttonStyle(chip == item ? AnyPrimitiveButtonStyle(.borderedProminent)
+                                                   : AnyPrimitiveButtonStyle(.bordered))
                         .buttonBorderShape(.capsule)
                 }
             }
