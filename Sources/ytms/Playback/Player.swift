@@ -1,11 +1,12 @@
 import AVFoundation
 import Observation
+import YTMKit
 
 /// Plays the queue on two decks: one plays, the other holds the next song ready. That gives
 /// instant skips, crossfades, and gapless albums (the ready deck starts the moment the other ends).
 @MainActor @Observable
 final class Player {
-    typealias Resolver = @Sendable (String) async throws -> URL
+    typealias Resolver = @Sendable (String) async throws -> ResolvedStream
 
     /// A crossfade in progress. `to` is the queue index fading in.
     struct Fade: Equatable {
@@ -22,7 +23,7 @@ final class Player {
     private(set) var duration: Double = 0
     private(set) var fade: Fade?
     private(set) var lastError: String?
-    var settings = CrossfadeSettings()
+    var settings = CrossfadeSettings.saved { didSet { settings.save() } }
     var repeatAll = false
     var volume: Float = 1 { didSet { applyGains() } }
 
@@ -33,6 +34,8 @@ final class Player {
     @ObservationIgnored let decks = [AVPlayer(), AVPlayer()]
     @ObservationIgnored private var active = 0
     @ObservationIgnored private var gains: [Float] = [1, 0]
+    /// Per-deck loudness normalization: YouTube's `loudnessDb`, turned into a volume cut.
+    @ObservationIgnored private var levels: [Float] = [1, 1]
     /// The idle deck holds this queue index, loaded and ready to start.
     @ObservationIgnored private var ready: (index: Int, deck: Int)?
     @ObservationIgnored private var preparing: Task<Void, Never>?
@@ -127,9 +130,9 @@ final class Player {
         Task { [weak self] in
             guard let self else { return }
             do {
-                let url = try await self.resolve(videoID)
+                let stream = try await self.resolve(videoID)
                 guard gen == self.generation else { return }
-                self.decks[deck].replaceCurrentItem(with: AVPlayerItem(url: url))
+                self.load(stream, on: deck)
                 self.setGains(deck: deck, to: 1)
                 if self.isPlaying { self.decks[deck].play() }
                 self.prepareNext()
@@ -147,7 +150,8 @@ final class Player {
     private func tick(deck n: Int) {
         guard n == active, let item = decks[n].currentItem else { return }
         position = decks[n].currentTime().seconds
-        let total = item.duration.seconds
+        let end = item.forwardPlaybackEndTime
+        let total = end.isNumeric ? end.seconds : item.duration.seconds
         if total.isFinite, total > 0, total != duration {
             duration = total
             publishNowPlaying()
@@ -179,12 +183,26 @@ final class Player {
         let deck = 1 - active, gen = generation, videoID = queue[n].videoID
         decks[deck].replaceCurrentItem(with: nil)
         preparing = Task { [weak self] in
-            guard let self, let url = try? await self.resolve(videoID),
+            guard let self, let stream = try? await self.resolve(videoID),
                   gen == self.generation, !Task.isCancelled else { return }
-            self.decks[deck].replaceCurrentItem(with: AVPlayerItem(url: url))
+            self.load(stream, on: deck)
             self.setGains(deck: deck, to: 0)
             self.ready = (n, deck)
         }
+    }
+
+    private func load(_ stream: ResolvedStream, on deck: Int) {
+        let item = AVPlayerItem(url: stream.url)
+        // YouTube's AAC files are fragmented MP4 whose header also states the full length, and
+        // AVFoundation counts both: it reports twice the length and plays on past the end without
+        // ever posting didPlayToEndTime. Stopping at the real length fixes both.
+        if !stream.isHLS, let seconds = stream.duration {
+            item.forwardPlaybackEndTime = CMTime(seconds: seconds, preferredTimescale: 1000)
+        }
+        // ponytail: normalization only turns loud songs down (AVPlayer can't boost past 1);
+        // quiet ones need the audio tap planned for the EQ.
+        levels[deck] = Float(pow(10, -max(0, stream.loudnessDb ?? 0) / 20))
+        decks[deck].replaceCurrentItem(with: item)
     }
 
     /// Starts the ready deck at once, no fade.
@@ -256,7 +274,7 @@ final class Player {
     }
 
     private func applyGains() {
-        for (n, deck) in decks.enumerated() { deck.volume = gains[n] * volume }
+        for (n, deck) in decks.enumerated() { deck.volume = gains[n] * levels[n] * volume }
     }
 
     private func nextIndex() -> Int? {

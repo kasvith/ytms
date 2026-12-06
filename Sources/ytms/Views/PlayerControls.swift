@@ -13,6 +13,7 @@ struct TransportButtons: View {
             .keyboardShortcut(.space, modifiers: [])
         Button("Next", systemImage: "forward.fill", action: player.next)
         Toggle("Repeat", systemImage: "repeat", isOn: $player.repeatAll)
+            .toggleStyle(.button)
     }
 }
 
@@ -37,7 +38,7 @@ struct NowPlayingLCD: View {
         }
         .padding(.horizontal, 6)
         .frame(width: 360, height: 34)
-        .overlay(alignment: .bottom) { progress }
+        .overlay(alignment: .bottom) { SeekBar(thickness: 2).padding(.horizontal, 40) }
         .help(player.lastError ?? "")
     }
 
@@ -54,28 +55,40 @@ struct NowPlayingLCD: View {
         if let fade = player.fade { return fade.length < 1 ? "Quick fade" : "Crossfading" }
         return player.current?.artist ?? "Nothing playing"
     }
+}
 
-    private var progress: some View {
+/// The playback position as a thin line; click or drag along it to seek.
+struct SeekBar: View {
+    var thickness: CGFloat = 4
+    @Environment(Player.self) private var player
+
+    var body: some View {
         GeometryReader { geo in
             let fraction = player.duration > 0 ? min(1, player.position / player.duration) : 0
             ZStack(alignment: .leading) {
                 Capsule().fill(.quaternary)
                 Capsule().fill(.primary).frame(width: geo.size.width * fraction)
             }
-            .frame(height: 2)
-            .frame(maxHeight: .infinity, alignment: .bottom)
+            .frame(height: thickness)
+            .frame(maxHeight: .infinity)
             .contentShape(.rect)
-            .onTapGesture { point in
-                guard player.duration > 0 else { return }
-                player.seek(to: player.duration * point.x / geo.size.width)
-            }
+            .gesture(DragGesture(minimumDistance: 0).onEnded { value in
+                guard player.duration > 0, geo.size.width > 0 else { return }
+                player.seek(to: player.duration * min(1, max(0, value.location.x / geo.size.width)))
+            })
         }
-        .frame(height: 8)
-        .padding(.horizontal, 40)
+        .frame(height: thickness + 8)
         .accessibilityElement()
         .accessibilityLabel("Playback position")
         .accessibilityValue("\(Int(player.position)) of \(Int(player.duration)) seconds")
     }
+}
+
+/// "1:23" for a number of seconds.
+func timeText(_ seconds: Double) -> String {
+    guard seconds.isFinite, seconds >= 0 else { return "0:00" }
+    let s = Int(seconds)
+    return "\(s / 60):" + String(format: "%02d", s % 60)
 }
 
 /// Album art, or a neutral tile while it loads.

@@ -14,6 +14,10 @@ let package = Package(
             dependencies: ["YTMKit"]
         ),
         .testTarget(
+            name: "ytmsTests",
+            dependencies: ["ytms", "YTMKit"]
+        ),
+        .testTarget(
             name: "YTMKitTests",
             dependencies: ["YTMKit"],
             resources: [.copy("Fixtures")]

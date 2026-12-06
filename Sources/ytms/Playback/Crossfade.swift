@@ -1,12 +1,12 @@
 import Foundation
 
 /// How the outgoing song's volume hands over to the incoming one.
-enum FadeCurve: String, CaseIterable, Sendable {
+enum FadeCurve: String, CaseIterable, Codable, Sendable {
     case equalPower, linear, sCurve
 }
 
 /// Settings › Playback › Crossfade.
-struct CrossfadeSettings: Sendable, Equatable {
+struct CrossfadeSettings: Codable, Sendable, Equatable {
     var enabled = true
     var length: Double = 6
     var curve: FadeCurve = .equalPower
