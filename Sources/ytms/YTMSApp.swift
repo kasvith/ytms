@@ -23,6 +23,15 @@ struct YTMSApp: App {
                 .onAppear { SpaceToPlay.install(player) }
         }
         .commands { PlayerCommands(player: player) }
+        Window("Mini Player", id: "mini") {
+            MiniPlayerView().environment(player)
+        }
+        .windowLevel(.floating)
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .windowBackgroundDragBehavior(.enabled)
+        .defaultPosition(.topTrailing)
+        .keyboardShortcut("m", modifiers: [.command, .option])
         Settings {
             SettingsView().environment(player)
         }
