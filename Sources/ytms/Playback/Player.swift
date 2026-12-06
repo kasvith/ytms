@@ -38,6 +38,8 @@ final class Player {
     @ObservationIgnored private var gains: [Float] = [1, 0]
     /// Per-deck loudness normalization: YouTube's `loudnessDb`, turned into a volume cut.
     @ObservationIgnored private var levels: [Float] = [1, 1]
+    /// Each deck's playlist loader, which its asset only holds weakly.
+    @ObservationIgnored private var loaders: [PlaylistLoader?] = [nil, nil]
     /// The idle deck holds this queue index, loaded and ready to start.
     @ObservationIgnored private var ready: (index: Int, deck: Int)?
     @ObservationIgnored private var preparing: Task<Void, Never>?
@@ -144,7 +146,9 @@ final class Player {
 
     func seek(to seconds: Double) {
         if fade != nil { finishFade() }
-        decks[active].seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
+        // Exact: by default AVFoundation lands on the playlist segment's start, up to 10 s early.
+        decks[active].seek(to: CMTime(seconds: seconds, preferredTimescale: 600),
+                           toleranceBefore: .zero, toleranceAfter: .zero)
         position = seconds
         publishNowPlaying()
     }
@@ -229,12 +233,20 @@ final class Player {
     }
 
     private func load(_ stream: ResolvedStream, on deck: Int) {
-        let item = AVPlayerItem(url: stream.url)
-        // YouTube's AAC files are fragmented MP4 whose header also states the full length, and
-        // AVFoundation counts both: it reports twice the length and plays on past the end without
-        // ever posting didPlayToEndTime. Stopping at the real length fixes both.
-        if !stream.isHLS, let seconds = stream.duration {
-            item.forwardPlaybackEndTime = CMTime(seconds: seconds, preferredTimescale: 1000)
+        let item: AVPlayerItem
+        if let playlist = stream.playlist {
+            let (asset, loader) = PlaylistLoader.asset(playing: playlist)
+            loaders[deck] = loader
+            item = AVPlayerItem(asset: asset)
+        } else {
+            loaders[deck] = nil
+            item = AVPlayerItem(url: stream.url)
+            // YouTube's AAC files are fragmented MP4 whose header also states the full length, and
+            // AVFoundation counts both: it reports twice the length and plays on past the end without
+            // ever posting didPlayToEndTime. Stopping at the real length fixes both.
+            if !stream.isHLS, let seconds = stream.duration {
+                item.forwardPlaybackEndTime = CMTime(seconds: seconds, preferredTimescale: 1000)
+            }
         }
         // ponytail: normalization only turns loud songs down (AVPlayer can't boost past 1);
         // quiet ones need the audio tap planned for the EQ.

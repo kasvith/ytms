@@ -127,4 +127,11 @@ public struct ResolvedStream: Sendable, Hashable {
     /// The player's HLS manifest even when `url` is the file: what to switch to if the file is
     /// refused mid-song (googlevideo's 1 MiB cut-off).
     public let hlsURL: URL?
+    /// For a file: an HLS media playlist of byte ranges into it, built from its index. Play this
+    /// rather than `url`, which AVFoundation reads whole before it starts. Nil where the index
+    /// couldn't be read.
+    public internal(set) var playlist: String?
+    /// The file's `ftyp`+`moov` and its `sidx`, as the format lists them.
+    var initRange: ClosedRange<Int64>?
+    var indexRange: ClosedRange<Int64>?
 }

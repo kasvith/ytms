@@ -143,8 +143,15 @@ extension YTMClient {
             contentLength: f["contentLength"].string.flatMap { Int64($0) },
             duration: f["approxDurationMs"].double.map { $0 / 1000 } ?? player["videoDetails"]["lengthSeconds"].double,
             loudnessDb: f["loudnessDb"].double ?? trackLoudness(player),
-            expiresAt: expiry(url), hlsURL: hlsURL(player)
+            expiresAt: expiry(url), hlsURL: hlsURL(player),
+            initRange: byteRange(f["initRange"]), indexRange: byteRange(f["indexRange"])
         )
+    }
+
+    static func byteRange(_ range: JSON) -> ClosedRange<Int64>? {
+        guard let start = range["start"].string.flatMap({ Int64($0) }),
+              let end = range["end"].string.flatMap({ Int64($0) }), start <= end else { return nil }
+        return start...end
     }
 
     static func hlsStream(_ player: JSON) -> ResolvedStream? {

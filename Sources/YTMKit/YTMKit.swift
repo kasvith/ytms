@@ -69,6 +69,6 @@ public actor YTMClient {
 
     /// A URL AVPlayer can play for `videoID`. Resolve again once `expiresAt` has passed.
     public func stream(videoID: String) async throws -> ResolvedStream {
-        try await resolveStream(videoID: videoID)
+        await withPlaylist(try await resolveStream(videoID: videoID))
     }
 }

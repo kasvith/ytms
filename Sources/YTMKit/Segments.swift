@@ -1,0 +1,66 @@
+import Foundation
+
+/// YouTube's audio files are fragmented MP4, and given one whole, AVFoundation reads all of it before
+/// it plays a note: seconds for a song, minutes for a two-hour mix. Each format says where its `sidx`
+/// index sits; read just that, and an HLS playlist of byte ranges into the same file lets
+/// AVFoundation stream it a segment at a time.
+extension YTMClient {
+    struct Segment: Equatable {
+        let offset: Int64
+        let size: Int64
+        let duration: Double
+    }
+
+    /// `stream` with `playlist` filled in, or unchanged where the index can't be read.
+    func withPlaylist(_ stream: ResolvedStream) async -> ResolvedStream {
+        guard !stream.isHLS, let initRange = stream.initRange, let indexRange = stream.indexRange else { return stream }
+        var request = URLRequest(url: stream.url, timeoutInterval: 10)
+        request.httpShouldHandleCookies = false
+        request.setValue("bytes=\(indexRange.lowerBound)-\(indexRange.upperBound)", forHTTPHeaderField: "Range")
+        guard let (data, response) = try? await session.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 206,
+              let segments = Self.segments(sidx: data, endingAt: indexRange.upperBound) else { return stream }
+        var stream = stream
+        stream.playlist = Self.playlist(url: stream.url, initRange: initRange, segments: segments)
+        return stream
+    }
+
+    /// The subsegments a `sidx` box lists, at their byte offsets in the file. `end` is the offset of
+    /// the box's last byte: offsets count from just past it.
+    static func segments(sidx: Data, endingAt end: Int64) -> [Segment]? {
+        let bytes = [UInt8](sidx)
+        func uint(_ at: Int, _ count: Int) -> UInt64? {
+            guard at + count <= bytes.count else { return nil }
+            return bytes[at..<at + count].reduce(0) { $0 << 8 | UInt64($1) }
+        }
+        guard bytes.count >= 32, bytes[4..<8].elementsEqual("sidx".utf8),
+              let timescale = uint(16, 4), timescale > 0 else { return nil }
+        let v1 = bytes[8] == 1   // version 1 has 64-bit earliest_presentation_time and first_offset
+        guard let firstOffset = v1 ? uint(28, 8) : uint(24, 4), let count = uint(v1 ? 38 : 30, 2) else { return nil }
+        var at = v1 ? 40 : 32
+        var offset = end + 1 + Int64(firstOffset)
+        var segments: [Segment] = []
+        for _ in 0..<count {
+            // reference_type 1 points at another sidx; YouTube's files don't nest them.
+            guard let reference = uint(at, 4), let duration = uint(at + 4, 4), reference >> 31 == 0 else { return nil }
+            let size = Int64(reference & 0x7fff_ffff)
+            segments.append(Segment(offset: offset, size: size, duration: Double(duration) / Double(timescale)))
+            offset += size
+            at += 12
+        }
+        return segments.isEmpty ? nil : segments
+    }
+
+    static func playlist(url: URL, initRange: ClosedRange<Int64>, segments: [Segment]) -> String {
+        let target = Int((segments.map(\.duration).max() ?? 1).rounded(.up))
+        var lines = ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-TARGETDURATION:\(target)",
+                     "#EXT-X-PLAYLIST-TYPE:VOD",
+                     "#EXT-X-MAP:URI=\"\(url.absoluteString)\",BYTERANGE=\"\(initRange.count)@\(initRange.lowerBound)\""]
+        for segment in segments {
+            lines += [String(format: "#EXTINF:%.3f,", segment.duration),
+                      "#EXT-X-BYTERANGE:\(segment.size)@\(segment.offset)", url.absoluteString]
+        }
+        lines.append("#EXT-X-ENDLIST")
+        return lines.joined(separator: "\n") + "\n"
+    }
+}
