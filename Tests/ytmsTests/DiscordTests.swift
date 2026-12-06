@@ -62,8 +62,8 @@ struct DiscordTests {
                            "small_image": "https://ytms.kasvith.me/icon.png", "small_text": "ytms"])
         let buttons = try #require(sent["buttons"] as? [[String: String]])
         #expect(buttons == [["label": "Listen on YouTube Music", "url": "https://music.youtube.com/watch?v=dQw4w9WgXcQ"]])
-        #expect(sent.keys.allSatisfy(["type", "status_display_type", "details", "state", "timestamps", "assets",
-                                      "buttons"].contains), "nothing but the song goes to Discord")
+        let allowed: Set = ["type", "status_display_type", "details", "state", "timestamps", "assets", "buttons"]
+        #expect(Set(sent.keys).isSubset(of: allowed), "nothing but the song goes to Discord")
     }
 
     @Test func withoutACoverTheIconIsTheLargeImage() {
