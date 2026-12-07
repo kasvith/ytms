@@ -122,7 +122,7 @@ export const features = ([
     id: 'resume',
     since: '0.0.3',
     title: 'Pick up where you left off',
-    body: 'ytms opens on the song and queue you were playing, paused at the same moment. Home starts with Recently played: the albums, playlists and artists you played from, newest first. And search suggests as you type.',
+    body: 'ytms opens on the song and queue you were playing, paused at the same moment. Home starts with Recently played: ' + (shipped('0.0.8') ? 'the songs, playlists and artists you played' : 'the albums, playlists and artists you played from') + ', newest first. And search suggests as you type.',
     points: ['Reopens paused, right where you stopped', 'Recently played on Home, kept for each account', 'Suggestions as you type (⌘F): your recent searches, then YouTube Music’s, then the top artists, albums and songs'],
   },
   {

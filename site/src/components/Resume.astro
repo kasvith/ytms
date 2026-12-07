@@ -4,11 +4,13 @@
 // search field (recent searches, then suggested searches, then top hits), sized to its content as macOS's
 // own menu is. 1em = 10 design px at 600 wide.
 import Icon from './Icon.astro';
-import { albums as A, nowPlaying as now } from '../data/site';
+import { albums as A, nowPlaying as now, shipped } from '../data/site';
 
+// From 0.0.8, a play from an album goes into Recently played as the song (its title over its artists).
 const played = [
-  { t: A.home.t, s: `Album · ${A.home.a}`, src: A.home.src },
-  { t: A.surrender.t, s: `Album · ${A.surrender.a}`, src: A.surrender.src },
+  ...(shipped('0.0.8')
+    ? [{ t: now.t, s: now.a, src: A.home.src }, { t: 'Next to Me', s: A.surrender.a, src: A.surrender.src }]
+    : [{ t: A.home.t, s: `Album · ${A.home.a}`, src: A.home.src }, { t: A.surrender.t, s: `Album · ${A.surrender.a}`, src: A.surrender.src }]),
   { t: 'Late night coding', s: 'Playlist', bg: 'linear-gradient(135deg,#0a84ff,#5e5ce6)' },
   { t: A.breathing.a, s: 'Artist', src: A.breathing.src, round: true },
 ];
