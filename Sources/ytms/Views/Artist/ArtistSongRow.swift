@@ -11,6 +11,7 @@ struct ArtistSongRow: View {
         HStack(spacing: 12) {
             ArtworkView(url: track.thumbnails.url(atLeast: 68))
                 .frame(width: 34, height: 34)
+                .playingBars(isCurrent, isPlaying: player.isPlaying)
                 .clipShape(.rect(cornerRadius: 5))
             Text(track.title)
                 .fontWeight(.medium)

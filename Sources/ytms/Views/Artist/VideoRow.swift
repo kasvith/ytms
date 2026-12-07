@@ -12,6 +12,7 @@ struct VideoRow: View {
         HStack(spacing: 10) {
             ArtworkView(url: URL(string: "https://i.ytimg.com/vi/\(track.videoID)/mqdefault.jpg"))
                 .frame(width: 112, height: 63)
+                .playingBars(isCurrent, isPlaying: player.isPlaying)
                 .overlay(alignment: .bottomTrailing) {
                     if let duration = track.duration {
                         Text(timeText(duration))

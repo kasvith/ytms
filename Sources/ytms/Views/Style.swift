@@ -47,6 +47,15 @@ struct EqualizerBars: View {
     }
 }
 
+extension View {
+    /// A song's cover while it's the one playing: dimmed, with the bars over it.
+    func playingBars(_ isCurrent: Bool, isPlaying: Bool) -> some View {
+        overlay {
+            if isCurrent { Color.black.opacity(0.5).overlay { EqualizerBars(isPlaying: isPlaying) } }
+        }
+    }
+}
+
 /// A table row's cells: fixed widths where given, the rest shared out by weight. Header and rows
 /// use the same columns, so they line up; unlike Grid it works inside a lazy stack.
 struct Columns: Layout {

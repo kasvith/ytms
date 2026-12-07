@@ -215,11 +215,7 @@ private struct SongTableRow: View {
                         HStack(spacing: 10) {
                             ArtworkView(url: track.thumbnails.url(atLeast: 64))
                                 .frame(width: 32, height: 32)
-                                .overlay {
-                                    if isCurrent {
-                                        Color.black.opacity(0.5).overlay { EqualizerBars(isPlaying: player.isPlaying) }
-                                    }
-                                }
+                                .playingBars(isCurrent, isPlaying: player.isPlaying)
                                 .clipShape(.rect(cornerRadius: 4))
                             title(isCurrent)
                         }

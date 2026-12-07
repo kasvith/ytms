@@ -17,11 +17,7 @@ struct HistoryRow: View {
             HStack(spacing: 12) {
                 ArtworkView(url: track.thumbnails.url(atLeast: 68))
                     .frame(width: 34, height: 34)
-                    .overlay {
-                        if isCurrent {
-                            Color.black.opacity(0.5).overlay { EqualizerBars(isPlaying: player.isPlaying) }
-                        }
-                    }
+                    .playingBars(isCurrent, isPlaying: player.isPlaying)
                     .clipShape(.rect(cornerRadius: 5))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(track.title)

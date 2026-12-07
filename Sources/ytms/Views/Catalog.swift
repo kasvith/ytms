@@ -227,11 +227,7 @@ struct TrackRow: View {
         HStack(spacing: 11) {
             ArtworkView(url: track.thumbnails.url(atLeast: 80))
                 .frame(width: 40, height: 40)
-                .overlay {
-                    if isCurrent {
-                        Color.black.opacity(0.5).overlay { EqualizerBars(isPlaying: player.isPlaying) }
-                    }
-                }
+                .playingBars(isCurrent, isPlaying: player.isPlaying)
                 .clipShape(.rect(cornerRadius: 5))
             VStack(alignment: .leading, spacing: 1) {
                 Text(track.title)
