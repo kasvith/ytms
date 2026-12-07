@@ -9,6 +9,7 @@ struct HomeView: View {
     @State private var continuation: String?
     @State private var error: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(Player.self) private var player
     /// Cards across, from the width: six in a 1280-pt window (988 pt of page).
     @State private var columns = 6
 
@@ -16,8 +17,15 @@ struct HomeView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 22) {
                 if !chips.isEmpty { chipRow }
+                // Kept on this Mac, so it's there at once; with nothing played yet, it isn't.
+                if !recent.isEmpty {
+                    ShelfView(shelf: Shelf(title: "Recently played", items: recent), eyebrow: greeting,
+                              columns: columns, cardsOnly: true)
+                    if shelves.isEmpty { feedStatus.frame(maxWidth: .infinity).padding(.top, 40) }
+                }
                 ForEach(shelves) { shelf in
-                    ShelfView(shelf: shelf, eyebrow: shelf.id == shelves.first?.id ? greeting : nil, columns: columns)
+                    let first = recent.isEmpty && shelf.id == shelves.first?.id
+                    ShelfView(shelf: shelf, eyebrow: first ? greeting : nil, columns: columns)
                         .transition(.rise(reduceMotion: reduceMotion))
                         .task { if shelf.id == shelves.last?.id { await loadMore() } }
                 }
@@ -27,15 +35,21 @@ struct HomeView: View {
             .onGeometryChange(for: Int.self) { max(3, Int(($0.size.width + 18) / 160)) } action: { columns = $0 }
         }
         .overlay {
-            if let error {
-                ContentUnavailableView("Couldn't load Home", systemImage: "wifi.exclamationmark",
-                                       description: Text(error))
-            } else if shelves.isEmpty {
-                ProgressView()
-            }
+            if recent.isEmpty, shelves.isEmpty { feedStatus }   // with Recently played up, it goes under it
         }
         .navigationTitle(chip?.title ?? "Home")
         .task(id: chip) { await load() }
+    }
+
+    private var recent: [ShelfItem] { chip == nil ? player.recent.items : [] }
+
+    /// Home's feed loading, or why it didn't.
+    @ViewBuilder private var feedStatus: some View {
+        if let error {
+            ContentUnavailableView("Couldn't load Home", systemImage: "wifi.exclamationmark", description: Text(error))
+        } else if shelves.isEmpty {
+            ProgressView()
+        }
     }
 
     private var chipRow: some View {

@@ -4,7 +4,7 @@ import YTMKit
 @main
 struct YTMSApp: App {
     @State private var player: Player
-    @State private var account = Account()
+    @State private var account: Account
     @State private var downloads: Downloads
     @State private var sleepTimer: SleepTimer
     @State private var discordPresence: DiscordPresence
@@ -16,8 +16,17 @@ struct YTMSApp: App {
     @AppStorage("accent") private var accent = AccentChoice.red
     @State private var hasLoaded = false
 
+    /// ytms's own data (what was playing, Recently played); nil if it won't open, and they aren't kept.
+    private let database = YTMSApp.openDatabase()
     /// The mini player was open at quit: it opens alone, in the main window's place. Read once, at launch.
     private static let opensMiniPlayer = UserDefaults.standard.bool(forKey: AppDelegate.miniPlayerOpenKey)
+
+    private static func openDatabase() -> AppDatabase? {
+        do { return try AppDatabase(at: AppDatabase.file) } catch {
+            devLog("database: \(error)")
+            return nil
+        }
+    }
 
     /// A downloaded song plays from its file, offline, and isn't reported to History.
     nonisolated private static func stream(_ videoID: String, downloads: Downloads) async throws -> ResolvedStream {
@@ -47,8 +56,18 @@ struct YTMSApp: App {
         _downloads = State(initialValue: downloads)
         let player = Player(resolve: { try await YTMSApp.stream($0, downloads: downloads) },
                             radio: YTMSApp.radio, report: YTMSApp.report)
-        SavedQueue.read().map(player.restore)
+        let account = Account()
+        if let database {
+            do {
+                if let saved = try database.savedQueue() { player.restore(saved) }
+            } catch {
+                devLog("database: couldn't read the saved queue: \(error)")
+            }
+            player.recent.load(from: database)
+            account.searches.load(from: database)
+        }
         _player = State(initialValue: player)
+        _account = State(initialValue: account)
         _sleepTimer = State(initialValue: SleepTimer(player: player))
         SongNotifications.watch(player)
         let discordPresence = DiscordPresence(player: player)
@@ -71,6 +90,7 @@ struct YTMSApp: App {
                 // item); preferredColorScheme would only reach this one.
                 .onChange(of: appearance, initial: true) { NSApp.appearance = appearance.nsAppearance }
                 .onAppear(perform: wireUp)
+                .onChange(of: account.recentlyPlayedScope, initial: true, scopeRecentlyPlayed)
                 .task { await load() }
                 .alert("Couldn't Download", isPresented: $downloads.showsProblem, presenting: downloads.problem) { _ in
                     Button("OK", role: .cancel) {}
@@ -89,6 +109,7 @@ struct YTMSApp: App {
                 .environment(account)
                 .tint(accent.tint)
                 .onAppear(perform: wireUp)
+                .onChange(of: account.recentlyPlayedScope, initial: true, scopeRecentlyPlayed)
                 .task { await load() }
         }
         .windowStyle(.hiddenTitleBar)
@@ -129,12 +150,20 @@ struct YTMSApp: App {
     private func wireUp() {
         SpaceToPlay.install(player)
         appDelegate.player = player
+        appDelegate.database = database
         appDelegate.account = account
         appDelegate.updates = updates
         appDelegate.openWindow = openWindow
         #if DEBUG
         DevHarness.start(player: player, account: account)
         #endif
+    }
+
+    /// Each account's own Recently played; signed in but not yet known, the last one's stays.
+    private func scopeRecentlyPlayed(_: String?, _ scope: String?) {
+        guard let scope else { return }
+        player.recent.scope(to: scope)
+        account.searches.scope(to: scope)
     }
 
     /// Downloads, the account and its playlists, once per launch, from whichever window opens first.

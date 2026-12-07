@@ -34,7 +34,20 @@ struct CollectionView: View {
             }
         }
         .navigationTitle(page?.title ?? "")
+        .environment(\.playOrigin, page.map(card))
         .task(id: browseID) { await load() }
+    }
+
+    /// Its card in Recently played: "Album • Marsh", "Playlist • its owner".
+    private func card(_ page: CollectionPage) -> ShelfItem {
+        let kind = page.subtitle.split(separator: " • ").first.map(String.init) ?? ""
+        let subtitle = ([kind] + page.artists.map(\.name)).filter { !$0.isEmpty }.joined(separator: " • ")
+        guard page.isAlbum else {
+            return .playlist(PlaylistCard(browseID: browseID, title: page.title, subtitle: subtitle,
+                                          thumbnails: page.thumbnails))
+        }
+        return .album(AlbumCard(browseID: browseID, title: page.title, subtitle: subtitle, artists: page.artists,
+                                thumbnails: page.thumbnails, isExplicit: false))
     }
 
     private func load() async {

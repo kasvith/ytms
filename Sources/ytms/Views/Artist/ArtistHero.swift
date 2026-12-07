@@ -6,6 +6,7 @@ import YTMKit
 struct ArtistHero: View {
     let artist: ArtistPage
     @Environment(Player.self) private var player
+    @Environment(\.playOrigin) private var origin
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 22) {
@@ -62,7 +63,7 @@ struct ArtistHero: View {
         guard let id = artist.radio else { return }
         Task {
             guard let tracks = try? await ytm.radio(playlistID: id), !tracks.isEmpty else { return }
-            player.play(tracks.map(QueueItem.init), from: "\(artist.name) Radio")
+            player.play(tracks.map(QueueItem.init), from: "\(artist.name) Radio", recording: origin)
         }
     }
 
@@ -75,6 +76,6 @@ struct ArtistHero: View {
         guard !tracks.isEmpty else { return }
         if shuffled { player.isShuffled = true }
         player.play(tracks.map(QueueItem.init), startingAt: shuffled ? Int.random(in: tracks.indices) : 0,
-                    from: artist.name)
+                    from: artist.name, recording: origin)
     }
 }

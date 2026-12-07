@@ -7,6 +7,7 @@ import UserNotifications
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var player: Player?
+    var database: AppDatabase?
     var account: Account?
     var updates: UpdateChecker?
     var openWindow: OpenWindowAction?
@@ -25,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// While ytms is hidden (⌘H) every window reads as closed: what `applicationWillHide` saw stands.
     func applicationWillTerminate(_ notification: Notification) {
         if !NSApp.isHidden { saveMiniPlayer() }
-        if let player { SavedQueue.write(player.saved) }
+        do { try database?.saveQueue(player?.saved) } catch { devLog("database: couldn't save the queue: \(error)") }
     }
 
     private func saveMiniPlayer() {

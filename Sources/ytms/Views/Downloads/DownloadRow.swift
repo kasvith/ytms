@@ -51,7 +51,7 @@ struct DownloadRow: View {
     }
 
     private func play() {
-        player.play(downloads.queueItems(item), from: item.title)
+        player.play(downloads.queueItems(item), from: item.title, recording: item.card)
     }
 
     private func remove() { downloads.remove(item) }

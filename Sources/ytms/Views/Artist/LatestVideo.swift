@@ -8,6 +8,7 @@ struct LatestVideo: View {
     let title: String?
     let source: String
     @Environment(Player.self) private var player
+    @Environment(\.playOrigin) private var origin
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -22,6 +23,6 @@ struct LatestVideo: View {
     }
 
     private func play() {
-        TrackActions.play([video], from: video, on: player, source: source)
+        TrackActions.play([video], from: video, on: player, source: source, origin: origin)
     }
 }

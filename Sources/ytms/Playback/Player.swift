@@ -29,6 +29,8 @@ final class Player {
     private(set) var lastError: String?
     /// What the queue was played from ("Liked Songs", a shelf's title), for "Playing from …".
     private(set) var source: String?
+    /// What was played from lately (Home's Recently played).
+    let recent = RecentlyPlayed()
     var settings = CrossfadeSettings.saved { didSet { settings.save() } }
     var sound = SoundSettings.saved { didSet { sound.save(); applySound() } }
     var repeatAll = false
@@ -99,8 +101,10 @@ final class Player {
 
     // MARK: - Commands
 
-    /// Replaces the queue and starts playing `items[index]`.
-    func play(_ items: [QueueItem], startingAt index: Int = 0, from source: String? = nil) {
+    /// Replaces the queue and starts playing `items[index]`; `recording` goes into Recently played.
+    func play(_ items: [QueueItem], startingAt index: Int = 0, from source: String? = nil,
+              recording played: ShelfItem? = nil) {
+        if let played { recent.add(played) }
         forgetTopUp()
         self.source = source
         queue = items
@@ -138,24 +142,6 @@ final class Player {
             // The original order, minus songs removed since; songs added since keep their place at the end.
             let now = Set(queue.map(\.id)), before = Set(unshuffled.map(\.id))
             editQueue { $0 = unshuffled.filter { now.contains($0.id) } + $0.filter { !before.contains($0.id) } }
-        }
-    }
-
-    /// Inserts songs right after the current one.
-    func playNext(_ items: [QueueItem]) {
-        queue.insert(contentsOf: items, at: index.map { $0 + 1 } ?? 0)
-        if index == nil { start(0) } else { prepareNext() }
-    }
-
-    /// Adds songs after the queued ones, ahead of any Autoplay added.
-    func addToQueue(_ items: [QueueItem]) {
-        let after = (index ?? -1) + 1
-        let at = queue[after...].firstIndex(where: \.isAutoplay) ?? queue.endIndex
-        queue.insert(contentsOf: items, at: at)
-        if index == nil {
-            start(0)
-        } else if ready.map({ at <= $0.index }) ?? true {
-            prepareNext()   // the ready song moved, or there wasn't one
         }
     }
 
@@ -561,5 +547,27 @@ extension Player {
         source = saved.source
         restored = true
         publishNowPlaying()
+    }
+}
+
+// MARK: - Adding to the queue
+
+extension Player {
+    /// Inserts songs right after the current one.
+    func playNext(_ items: [QueueItem]) {
+        queue.insert(contentsOf: items, at: index.map { $0 + 1 } ?? 0)
+        if index == nil { start(0) } else { prepareNext() }
+    }
+
+    /// Adds songs after the queued ones, ahead of any Autoplay added.
+    func addToQueue(_ items: [QueueItem]) {
+        let after = (index ?? -1) + 1
+        let at = queue[after...].firstIndex(where: \.isAutoplay) ?? queue.endIndex
+        queue.insert(contentsOf: items, at: at)
+        if index == nil {
+            start(0)
+        } else if ready.map({ at <= $0.index }) ?? true {
+            prepareNext()   // the ready song moved, or there wasn't one
+        }
     }
 }

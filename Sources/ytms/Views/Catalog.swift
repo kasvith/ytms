@@ -74,7 +74,7 @@ extension ShelfItem: Identifiable {
     var page: SidebarItem? {
         switch self {
         case .album(let a): .collection(a.browseID)
-        case .playlist(let p): .collection(p.browseID)
+        case .playlist(let p): p.browseID == "VLLM" ? .liked : .collection(p.browseID)
         case .artist(let a): .artist(a.browseID)
         case .button(let b): .browse(b.browseID, params: b.params)
         case .track: nil
@@ -101,6 +101,11 @@ struct PageLink<Label: View>: View {
     }
 }
 
+extension EnvironmentValues {
+    /// The album, playlist or artist a page plays from, for Recently played; nil where songs play on their own.
+    @Entry var playOrigin: ShelfItem?
+}
+
 /// Plays `tracks` from `start`, and puts the song menu on right-click.
 struct TrackActions: ViewModifier {
     let tracks: [Track]
@@ -111,12 +116,14 @@ struct TrackActions: ViewModifier {
     }
 
     /// Clicking the song that's playing pauses or resumes it, as its bars show; it doesn't start over.
-    static func play(_ tracks: [Track], from start: Track, on player: Player, source: String? = nil) {
+    /// It goes into Recently played as `origin`, or as itself when it plays on its own.
+    static func play(_ tracks: [Track], from start: Track, on player: Player, source: String? = nil,
+                     origin: ShelfItem? = nil) {
         if player.current?.videoID == start.videoID { return player.togglePlay() }
-        player.play(tracks.map(QueueItem.init), startingAt: tracks.firstIndex(of: start) ?? 0, from: source)
+        player.play(tracks.map(QueueItem.init), startingAt: tracks.firstIndex(of: start) ?? 0, from: source,
+                    recording: origin ?? .track(start))
     }
 }
-
 
 /// A square card (round for artists) with a title and subtitle under it. A video's 16:9 picture
 /// sits in the square over a blurred copy of itself, with its length in the corner.
@@ -243,12 +250,15 @@ struct ShelfView: View {
     /// A small line above the title (Home's greeting).
     var eyebrow: String?
     var columns = 6
+    /// Cards whatever it holds: not Quick picks' rows, nor mixes' wide cards (Recently played).
+    var cardsOnly = false
     @Environment(Player.self) private var player
+    @Environment(\.playOrigin) private var origin
     @State private var expanded = false
 
     var body: some View {
         let tracks = shelf.items.compactMap(\.track)
-        let songs = !tracks.isEmpty && tracks.count == shelf.items.count && !tracks.allSatisfy(\.isVideo)
+        let songs = !cardsOnly && !tracks.isEmpty && tracks.count == shelf.items.count && !tracks.allSatisfy(\.isVideo)
         VStack(alignment: .leading, spacing: songs ? 6 : 12) {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -262,7 +272,7 @@ struct ShelfView: View {
                 Spacer()
                 if songs {
                     Button("Play All", systemImage: "play.fill") {
-                        player.play(tracks.map(QueueItem.init), from: shelf.title)
+                        player.play(tracks.map(QueueItem.init), from: shelf.title, recording: origin)
                     }
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
@@ -288,7 +298,7 @@ struct ShelfView: View {
 
     /// Mixed for you: playlists named "… Mix".
     private var isMixes: Bool {
-        shelf.items.allSatisfy { item in
+        !cardsOnly && shelf.items.allSatisfy { item in
             if case .playlist(let p) = item { p.title.localizedCaseInsensitiveContains("mix") } else { false }
         }
     }
@@ -298,7 +308,9 @@ struct ShelfView: View {
             LazyHGrid(rows: Array(repeating: GridItem(.fixed(52), spacing: 0), count: min(3, tracks.count)),
                       spacing: 16) {
                 ForEach(tracks) { track in
-                    Button { TrackActions.play(tracks, from: track, on: player, source: shelf.title) } label: {
+                    Button {
+                        TrackActions.play(tracks, from: track, on: player, source: shelf.title, origin: origin)
+                    } label: {
                         TrackRow(track: track)
                     }
                     .buttonStyle(.plain)
@@ -327,7 +339,9 @@ struct ShelfView: View {
             ForEach(expanded ? shelf.items : Array(shelf.items.prefix(columns))) { item in
                 VStack {   // one view per item, whichever kind: keeps the lazy grid's fast path
                     if let track = item.track {
-                        Button { TrackActions.play(tracks, from: track, on: player, source: shelf.title) } label: {
+                        Button {
+                            TrackActions.play(tracks, from: track, on: player, source: shelf.title, origin: origin)
+                        } label: {
                             CardView(item: item)
                         }
                         .buttonStyle(.plain)

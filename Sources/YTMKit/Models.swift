@@ -1,20 +1,31 @@
 import Foundation
 
-public struct Thumbnail: Sendable, Hashable {
+public struct Thumbnail: Sendable, Hashable, Codable {
     public let url: URL
     public let width: Int
     public let height: Int
+
+    public init(url: URL, width: Int, height: Int) {
+        self.url = url
+        self.width = width
+        self.height = height
+    }
 }
 
 /// A name that opens a page: an artist, an album, a channel. `browseID` is what `browse`
 /// takes; nil where YouTube Music doesn't link the name.
-public struct BrowseLink: Sendable, Hashable {
+public struct BrowseLink: Sendable, Hashable, Codable {
     public let name: String
     public let browseID: String?
+
+    public init(name: String, browseID: String?) {
+        self.name = name
+        self.browseID = browseID
+    }
 }
 
 /// Anything that plays: a song, a music video, a podcast episode.
-public struct Track: Sendable, Hashable, Identifiable {
+public struct Track: Sendable, Hashable, Identifiable, Codable {
     public var id: String { videoID }
     public let videoID: String
     public let title: String
@@ -27,9 +38,21 @@ public struct Track: Sendable, Hashable, Identifiable {
     public let isExplicit: Bool
     /// A music video or an upload, with a 16:9 picture; songs ("Art Tracks") have square album art.
     public var isVideo = false
+
+    public init(videoID: String, title: String, artists: [BrowseLink], album: BrowseLink?, duration: TimeInterval?,
+                thumbnails: [Thumbnail], isExplicit: Bool, isVideo: Bool = false) {
+        self.videoID = videoID
+        self.title = title
+        self.artists = artists
+        self.album = album
+        self.duration = duration
+        self.thumbnails = thumbnails
+        self.isExplicit = isExplicit
+        self.isVideo = isVideo
+    }
 }
 
-public struct AlbumCard: Sendable, Hashable {
+public struct AlbumCard: Sendable, Hashable, Codable {
     public let browseID: String
     public let title: String
     /// As shown under the title ("Album • Queen • 1975", "Single • 2025").
@@ -37,10 +60,20 @@ public struct AlbumCard: Sendable, Hashable {
     public let artists: [BrowseLink]
     public let thumbnails: [Thumbnail]
     public let isExplicit: Bool
+
+    public init(browseID: String, title: String, subtitle: String, artists: [BrowseLink], thumbnails: [Thumbnail],
+                isExplicit: Bool) {
+        self.browseID = browseID
+        self.title = title
+        self.subtitle = subtitle
+        self.artists = artists
+        self.thumbnails = thumbnails
+        self.isExplicit = isExplicit
+    }
 }
 
 /// A playlist, a mix, or a podcast show (whose page lists its episodes).
-public struct PlaylistCard: Sendable, Hashable {
+public struct PlaylistCard: Sendable, Hashable, Codable {
     /// `VL…` for playlists, `MPSP…` for podcast shows.
     public let browseID: String
     public let title: String
@@ -49,18 +82,33 @@ public struct PlaylistCard: Sendable, Hashable {
     /// The account's own, so songs can be added to it: its card's menu offers Edit playlist. Only the
     /// library's Playlists page says; false everywhere else.
     public var isEditable = false
+
+    public init(browseID: String, title: String, subtitle: String, thumbnails: [Thumbnail], isEditable: Bool = false) {
+        self.browseID = browseID
+        self.title = title
+        self.subtitle = subtitle
+        self.thumbnails = thumbnails
+        self.isEditable = isEditable
+    }
 }
 
 /// An artist, or a user's channel ("Profile").
-public struct ArtistCard: Sendable, Hashable {
+public struct ArtistCard: Sendable, Hashable, Codable {
     public let browseID: String
     public let name: String
     public let subtitle: String
     public let thumbnails: [Thumbnail]
+
+    public init(browseID: String, name: String, subtitle: String, thumbnails: [Thumbnail]) {
+        self.browseID = browseID
+        self.name = name
+        self.subtitle = subtitle
+        self.thumbnails = thumbnails
+    }
 }
 
 /// A button that opens a browse page: Explore's New releases and Charts, a mood, a genre.
-public struct BrowseButton: Sendable, Hashable {
+public struct BrowseButton: Sendable, Hashable, Codable {
     public let title: String
     /// What `browse(_:params:)` takes.
     public let browseID: String
@@ -71,7 +119,7 @@ public struct BrowseButton: Sendable, Hashable {
     public let icon: String?
 }
 
-public enum ShelfItem: Sendable, Hashable {
+public enum ShelfItem: Sendable, Hashable, Codable {
     case track(Track)
     case album(AlbumCard)
     case playlist(PlaylistCard)
@@ -85,6 +133,11 @@ public struct Shelf: Sendable, Hashable, Identifiable {
     /// Nil for search's flat result list, which YouTube Music shows without a heading.
     public let title: String?
     public let items: [ShelfItem]
+
+    public init(title: String?, items: [ShelfItem]) {
+        self.title = title
+        self.items = items
+    }
 }
 
 /// One of Home's mood chips ("Energize", "Relax"): `home(chip:)` loads the feed for it.
@@ -163,6 +216,15 @@ public struct SearchResults: Sendable, Hashable {
     public let sections: [Shelf]
     /// Filtered searches only: pass to `search(continuation:)` for the next page.
     public let continuation: String?
+}
+
+/// What YouTube Music offers while a search is typed.
+public struct SearchSuggestions: Sendable, Hashable {
+    /// Searches that complete the typed text ("marshmello" for "marsh"); signed in, the
+    /// account's matching past searches too.
+    public let queries: [String]
+    /// What the typed text most likely means: artists, albums, songs, videos.
+    public let hits: [ShelfItem]
 }
 
 /// A stream AVFoundation can play directly.

@@ -8,6 +8,7 @@ struct ArtistTopSongs: View {
     let allSongs: String?
     let source: String
     @Environment(Player.self) private var player
+    @Environment(\.playOrigin) private var origin
     @Environment(\.page) private var page
 
     var body: some View {
@@ -36,6 +37,6 @@ struct ArtistTopSongs: View {
     }
 
     private func play(_ track: Track) {
-        TrackActions.play(tracks, from: track, on: player, source: source)
+        TrackActions.play(tracks, from: track, on: player, source: source, origin: origin)
     }
 }

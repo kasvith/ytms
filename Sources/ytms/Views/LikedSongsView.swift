@@ -20,6 +20,9 @@ struct LikedSongsView: View {
             .padding(.horizontal, 4)
             .padding(.bottom, 24)
         }
+        .environment(\.playOrigin, .playlist(PlaylistCard(browseID: "VLLM", title: "Liked Songs",
+                                                           subtitle: "Auto playlist",
+                                                           thumbnails: tracks.first?.thumbnails ?? [])))
         .overlay {
             if !account.isSignedIn {
                 ContentUnavailableView("Sign in to see your liked songs", systemImage: "hand.thumbsup",
@@ -65,6 +68,7 @@ struct CollectionHeader: View {
     @Environment(Player.self) private var player
     @Environment(Downloads.self) private var downloads
     @Environment(\.page) private var page
+    @Environment(\.playOrigin) private var origin
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 24) {
@@ -83,15 +87,9 @@ struct CollectionHeader: View {
                 }
                 Text(summary).foregroundStyle(.secondary)
                 HStack(spacing: 8) {
-                    Button("Play", systemImage: "play.fill") {
-                        player.play(tracks.map(QueueItem.init), from: source)
-                    }
+                    Button("Play", systemImage: "play.fill", action: playAll)
                     .buttonStyle(.borderedProminent)
-                    Button("Shuffle", systemImage: "shuffle") {
-                        player.isShuffled = true
-                        player.play(tracks.map(QueueItem.init), startingAt: tracks.indices.randomElement() ?? 0,
-                                    from: source)
-                    }
+                    Button("Shuffle", systemImage: "shuffle", action: shuffleAll)
                     .buttonStyle(.bordered)
                     .tint(.primary)   // a plain pill, as in the design; the accent is Play's
                     Menu {
@@ -123,6 +121,16 @@ struct CollectionHeader: View {
             }
             .lineLimit(1)
         }
+    }
+
+    private func playAll() {
+        player.play(tracks.map(QueueItem.init), from: source, recording: origin)
+    }
+
+    private func shuffleAll() {
+        player.isShuffled = true
+        player.play(tracks.map(QueueItem.init), startingAt: tracks.indices.randomElement() ?? 0, from: source,
+                    recording: origin)
     }
 
     private func openArtist() {
@@ -184,12 +192,13 @@ private struct SongTableRow: View {
     let tracks: [Track]
     let source: String
     @Environment(Player.self) private var player
+    @Environment(\.playOrigin) private var origin
     @State private var hovering = false
 
     var body: some View {
         let isCurrent = player.current?.videoID == track.videoID
         HStack(spacing: 12) {
-            Button { TrackActions.play(tracks, from: track, on: player, source: source) } label: {
+            Button { TrackActions.play(tracks, from: track, on: player, source: source, origin: origin) } label: {
                 Columns(widths: SongTable.columns(numbered: number != nil)) {
                     if let number {
                         ZStack(alignment: .trailing) {

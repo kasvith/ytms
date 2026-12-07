@@ -41,6 +41,10 @@ struct ArtistView: View {
             }
         }
         .navigationTitle(artist?.name ?? "")
+        .environment(\.playOrigin, artist.map {
+            .artist(ArtistCard(browseID: browseID, name: $0.name, subtitle: "Artist",
+                               thumbnails: $0.portrait.isEmpty ? $0.banner : $0.portrait))
+        })
         .task(id: browseID) { await load() }
     }
 

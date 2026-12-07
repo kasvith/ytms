@@ -1,3 +1,4 @@
+import CryptoKit
 import SwiftUI
 import YTMKit
 
@@ -36,6 +37,10 @@ final class Account {
     @ObservationIgnored private var session: YouTubeSession?
 
     @ObservationIgnored private var restored = false
+    /// The saved session has been tried; until then, signed out may only mean "not yet".
+    private(set) var hasRestored = false
+    /// The search field's Recent, this account's.
+    let searches = RecentSearches()
 
     /// Signs back in with the saved session. Off the main thread: a Keychain read can wait on
     /// macOS's "allow access" dialog (every rebuild while ad-hoc signed), and the UI mustn't.
@@ -43,6 +48,7 @@ final class Account {
         guard !restored else { return }
         restored = true
         if let saved = await Self.savedCookies() { await signIn(cookies: saved) }
+        hasRestored = true
     }
 
     @concurrent nonisolated private static func savedCookies() async -> String? { Keychain.string(for: key) }
@@ -135,6 +141,15 @@ final class Account {
     private func fail(_ what: String, _ error: any Error) {
         devLog("\(what) failed: \(error.localizedDescription)")
         problem = error.localizedDescription
+    }
+
+    /// Whose Recently played shows: a hash of the account's handle (or name), so the database doesn't hold
+    /// it; "" signed out; nil until that's known (at launch, or signed in but the account not loaded).
+    var recentlyPlayedScope: String? {
+        guard isSignedIn else { return hasRestored ? "" : nil }
+        guard let info else { return nil }
+        return SHA256.hash(data: Data((info.handle ?? info.name).utf8)).prefix(8)
+            .map { String(format: "%02x", $0) }.joined()
     }
 
     func signOut() async {
