@@ -37,6 +37,12 @@ extension ShelfItem: Identifiable {
 
     var track: Track? { if case .track(let t) = self { t } else { nil } }
 
+    /// What Recently played keeps for a play from here that starts with `start`: from an album, the
+    /// song, which is what you'd come back for; a playlist or an artist itself.
+    func played(starting start: Track) -> ShelfItem {
+        if case .album = self { .track(start) } else { self }
+    }
+
     var title: String {
         switch self {
         case .track(let t): t.title
@@ -116,12 +122,21 @@ struct TrackActions: ViewModifier {
     }
 
     /// Clicking the song that's playing pauses or resumes it, as its bars show; it doesn't start over.
-    /// It goes into Recently played as `origin`, or as itself when it plays on its own.
+    /// It goes into Recently played as `origin` (an album's as the song), or as itself on its own.
     static func play(_ tracks: [Track], from start: Track, on player: Player, source: String? = nil,
                      origin: ShelfItem? = nil) {
         if player.current?.videoID == start.videoID { return player.togglePlay() }
         player.play(tracks.map(QueueItem.init), startingAt: tracks.firstIndex(of: start) ?? 0, from: source,
-                    recording: origin ?? .track(start))
+                    recording: origin?.played(starting: start) ?? .track(start))
+    }
+
+    /// Plays `start` with songs like it after it, as YouTube Music's Home does: its radio, which
+    /// Autoplay keeps going. The song starts at once; its radio fills Up Next when it comes.
+    static func playRadio(from start: Track, on player: Player) {
+        if player.current?.videoID == start.videoID { return player.togglePlay() }
+        let seed = QueueItem(start)
+        player.play([seed], from: "\(start.title) Radio", recording: .track(start))
+        Task { await player.playRadio(from: seed) }
     }
 }
 
@@ -252,6 +267,8 @@ struct ShelfView: View {
     var columns = 6
     /// Cards whatever it holds: not Quick picks' rows, nor mixes' wide cards (Recently played).
     var cardsOnly = false
+    /// A song clicked here plays with its radio after it, not with the shelf's other songs (Home's).
+    var startsRadio = false
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
     @State private var expanded = false
@@ -296,6 +313,15 @@ struct ShelfView: View {
         }
     }
 
+    /// A song clicked here: with its radio on Home, else with the shelf's songs.
+    private func play(_ track: Track, in tracks: [Track]) {
+        if startsRadio {
+            TrackActions.playRadio(from: track, on: player)
+        } else {
+            TrackActions.play(tracks, from: track, on: player, source: shelf.title, origin: origin)
+        }
+    }
+
     /// Mixed for you: playlists named "… Mix".
     private var isMixes: Bool {
         !cardsOnly && shelf.items.allSatisfy { item in
@@ -309,7 +335,7 @@ struct ShelfView: View {
                       spacing: 16) {
                 ForEach(tracks) { track in
                     Button {
-                        TrackActions.play(tracks, from: track, on: player, source: shelf.title, origin: origin)
+                        play(track, in: tracks)
                     } label: {
                         TrackRow(track: track)
                     }
@@ -340,7 +366,7 @@ struct ShelfView: View {
                 VStack {   // one view per item, whichever kind: keeps the lazy grid's fast path
                     if let track = item.track {
                         Button {
-                            TrackActions.play(tracks, from: track, on: player, source: shelf.title, origin: origin)
+                            play(track, in: tracks)
                         } label: {
                             CardView(item: item)
                         }

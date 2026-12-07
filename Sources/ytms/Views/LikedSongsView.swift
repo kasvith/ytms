@@ -124,13 +124,15 @@ struct CollectionHeader: View {
     }
 
     private func playAll() {
-        player.play(tracks.map(QueueItem.init), from: source, recording: origin)
+        let played = tracks.first.flatMap { origin?.played(starting: $0) }
+        player.play(tracks.map(QueueItem.init), from: source, recording: played)
     }
 
     private func shuffleAll() {
+        guard let start = tracks.indices.randomElement() else { return }
         player.isShuffled = true
-        player.play(tracks.map(QueueItem.init), startingAt: tracks.indices.randomElement() ?? 0, from: source,
-                    recording: origin)
+        player.play(tracks.map(QueueItem.init), startingAt: start, from: source,
+                    recording: origin?.played(starting: tracks[start]))
     }
 
     private func openArtist() {

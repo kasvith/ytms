@@ -46,7 +46,8 @@ struct SavedQueueTests {
     }
 }
 
-/// What a click puts in Recently played: the page it played from, else the song; nothing for a pause.
+/// What a click puts in Recently played: the playlist or artist it played from, else the song (an
+/// album's too); nothing for a pause.
 @MainActor
 struct RecordingTests {
     @Test func recordsThePageElseTheSongAndNotAPause() {
@@ -62,7 +63,11 @@ struct RecordingTests {
         TrackActions.play(songs, from: songs[0], on: player)   // the playing song: a pause, not a play
         #expect(player.recent.items.count == 1)
         TrackActions.play(songs, from: songs[1], on: player, origin: album)
-        #expect(player.recent.items.map(\.id) == [album.id, ShelfItem.track(songs[0]).id])
+        #expect(player.recent.items.map(\.id) == [ShelfItem.track(songs[1]).id, ShelfItem.track(songs[0]).id],
+                "from an album, the song")
+        let playlist = ShelfItem.playlist(PlaylistCard(browseID: "VL1", title: "Mix", subtitle: "", thumbnails: []))
+        TrackActions.play(songs, from: songs[0], on: player, origin: playlist)
+        #expect(player.recent.items.first?.id == playlist.id, "from a playlist, the playlist")
     }
 }
 

@@ -20,12 +20,12 @@ struct HomeView: View {
                 // Kept on this Mac, so it's there at once; with nothing played yet, it isn't.
                 if !recent.isEmpty {
                     ShelfView(shelf: Shelf(title: "Recently played", items: recent), eyebrow: greeting,
-                              columns: columns, cardsOnly: true)
+                              columns: columns, cardsOnly: true, startsRadio: true)
                     if shelves.isEmpty { feedStatus.frame(maxWidth: .infinity).padding(.top, 40) }
                 }
                 ForEach(shelves) { shelf in
                     let first = recent.isEmpty && shelf.id == shelves.first?.id
-                    ShelfView(shelf: shelf, eyebrow: first ? greeting : nil, columns: columns)
+                    ShelfView(shelf: shelf, eyebrow: first ? greeting : nil, columns: columns, startsRadio: true)
                         .transition(.rise(reduceMotion: reduceMotion))
                         .task { if shelf.id == shelves.last?.id { await loadMore() } }
                 }
