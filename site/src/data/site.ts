@@ -1,120 +1,133 @@
-// Everything the pages and /llms.txt say about ytms. Keep it true to PLAN.md: nothing has shipped yet. The
-// milestones are for /llms.txt only: the landing page doesn't mention them.
+// Everything the pages, /llms.txt and /llms-full.txt say about ytms. Keep it true to the released app: claim
+// only what the latest release does (check Sources/ and CHANGELOG.md), and don't mention milestones or what's
+// planned.
 
-// Latest release, parsed from the git-cliff CHANGELOG.md on GitHub at build time. Until the first release
-// the file doesn't exist (404), and a failed fetch just hides the version and "What's new" rather than
-// breaking the build. The notes keep only what users notice, not Documentation, Refactor and the like.
-const userFacingGroups = new Set(['Features', 'Bug Fixes', 'Performance', 'Security']);
+// Every release, parsed from the git-cliff CHANGELOG.md on GitHub at build time (newest first), so a rebuild
+// after a release picks it up. A failed fetch just hides the version, "What's new" and the changelog's
+// entries rather than breaking the build. Only the groups users notice are kept, not Documentation,
+// Refactor and the like, and git-cliff's `*(scope)*` prefixes go.
+const userFacingGroups = ['Features', 'Bug Fixes', 'Performance', 'Security'];
+export interface Release {
+  version: string;
+  date: string;
+  groups: { name: string; items: string[] }[];
+  /** Every item, features first. */
+  notes: string[];
+}
 
-async function latestRelease() {
+export function parseChangelog(text: string): Release[] {
+  return text
+    .split(/^## /m)
+    .map((block) => {
+      const head = block.match(/^\[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})/);
+      if (!head) return undefined;
+      const groups = block
+        .split(/^### /m)
+        .slice(1)
+        .map((g) => ({ name: g.split('\n')[0].trim(), items: [...g.matchAll(/^- (.+)$/gm)].map((m) => m[1].replace(/^\*\(.+?\)\* /, '')) }))
+        .filter((g) => userFacingGroups.includes(g.name) && g.items.length)
+        .sort((a, b) => userFacingGroups.indexOf(a.name) - userFacingGroups.indexOf(b.name));
+      return { version: head[1], date: head[2], groups, notes: groups.flatMap((g) => g.items) };
+    })
+    .filter((r): r is Release => !!r);
+}
+
+async function fetchReleases(): Promise<Release[]> {
   try {
     const res = await fetch('https://raw.githubusercontent.com/kasvith/ytms/main/CHANGELOG.md');
-    if (!res.ok) return undefined;
-    const block = (await res.text()).split(/^## /m).find((b) => b.startsWith('['));
-    const head = block?.match(/^\[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})/);
-    if (!block || !head) return undefined;
-    const notes = block
-      .split(/^### /m)
-      .slice(1)
-      .filter((group) => userFacingGroups.has(group.split('\n')[0].trim()))
-      .flatMap((group) => [...group.matchAll(/^- (.+)$/gm)].map((m) => m[1].replace(/^\*\(.+?\)\* /, '')));
-    return { version: head[1], date: head[2], notes };
+    return res.ok ? parseChangelog(await res.text()) : [];
   } catch {
-    return undefined;
+    return [];
   }
 }
 
-export const release = await latestRelease();
+export const releases = await fetchReleases();
+export const release: Release | undefined = releases[0];
+/** The first release's date, for "published" in structured data. */
+export const firstReleased = releases.at(-1)?.date;
 
 export const site = {
   name: 'ytms',
   url: 'https://ytms.kasvith.me',
-  title: 'ytms: a native YouTube Music client for macOS',
+  title: 'ytms: a native YouTube Music app for Mac',
   description:
-    'ytms is a free, open-source YouTube Music client for macOS, written in pure Swift, with Liquid Glass, Smart crossfade, gapless albums and synced lyrics. In early development.',
+    'ytms is a free, open-source YouTube Music app for Mac, written in pure Swift, with crossfade, gapless albums, synced lyrics, offline downloads and Liquid Glass.',
   summary:
-    'ytms is a free, open-source, unofficial YouTube Music client for macOS, written in pure Swift with SwiftUI and no third-party dependencies. It is planned to have Liquid Glass (with a switch to turn it off), crossfade that can start where the music ends rather than where the file ends, gapless albums, synced lyrics, and full macOS integration: media keys, Control Center, AirPlay, the menu bar, a mini player, Shortcuts and Spotlight. It will need macOS 26 or later on an Apple silicon Mac. It is in early development and has not been released yet.',
-  keywords: ['YouTube Music', 'YouTube Music client', 'macOS', 'Mac app', 'music player', 'crossfade', 'gapless', 'synced lyrics', 'Liquid Glass', 'Swift', 'open source'],
+    'ytms is a free, open-source, unofficial YouTube Music app for macOS, written in pure Swift with SwiftUI and no third-party dependencies. It crossfades between songs (1 to 12 seconds, with three fade curves) and keeps albums gapless, shows synced lyrics over the album’s moving colours, downloads songs, albums and playlists to play offline, and fits into macOS: media keys, Control Center, AirPlay, a menu bar player, a mini player, a Dock menu and Discord status. It needs macOS 26 or later on an Apple silicon Mac.',
+  keywords: ['YouTube Music', 'YouTube Music app for Mac', 'YouTube Music desktop app', 'YouTube Music client', 'macOS', 'music player', 'crossfade', 'gapless', 'synced lyrics', 'offline downloads', 'Liquid Glass', 'Swift', 'open source'],
   repo: 'https://github.com/kasvith/ytms',
   releases: 'https://github.com/kasvith/ytms/releases',
+  download: 'https://github.com/kasvith/ytms/releases/latest',
   plan: 'https://github.com/kasvith/ytms/blob/main/PLAN.md',
-  changelog: 'https://github.com/kasvith/ytms/blob/main/CHANGELOG.md',
+  changelog: '/changelog/',
   // curl doesn't add the quarantine flag a browser download gets, so this skips the Gatekeeper block.
   install: 'curl -fsSL https://ytms.kasvith.me/install.sh | sh',
   author: { name: 'Kasun Vithanage', url: 'https://github.com/kasvith' },
   legal: 'Not affiliated with Google or YouTube. YouTube Music is a trademark of Google LLC.',
 };
 
-// PLAN.md's milestones. Each ends with a usable app; `now` is the one being built.
-export const milestones: { id: string; name: string; now?: boolean; body: string }[] = [
-  { id: 'M0', name: 'Spike', now: true, body: 'Prove the risky parts: home and search, playback, sign-in that stays signed in, Premium streams.' },
-  { id: 'M1', name: 'Core listening app', body: 'Sidebar, pages, the player, the queue, the two-player engine with crossfade and gapless, media keys and AirPlay.' },
-  { id: 'M2', name: 'Your account', body: 'Library, likes, playlist editing, brand channels, and play history that syncs back to YouTube Music.' },
-  { id: 'M3', name: 'Now Playing', body: 'Living artwork, word-by-word synced lyrics, music videos, the mini player and the menu bar extra.' },
-  { id: 'M4', name: 'Sound', body: 'EQ, loudness normalization, speed, sleep timer, skip silence and a visualizer.' },
-  { id: 'M5', name: 'Desktop polish', body: 'Downloads, uploads, Settings, global hotkeys, Shortcuts, Spotlight, widgets and the A/B/C player styles.' },
-  { id: 'M6', name: 'Integrations', body: 'Last.fm, ListenBrainz, Discord, song recognition, podcasts and Spotify playlist transfer.' },
-];
-
 // The big feature rows on the landing page, each with its own replica.
-export const features: { id: string; milestone: string; title: string; body: string; points?: string[] }[] = [
+export const features: { id: string; title: string; body: string; points?: string[] }[] = [
   {
     id: 'crossfade',
-    milestone: 'M1',
-    title: 'Crossfade that knows where the music ends',
-    body: 'YouTube Music doesn’t crossfade, so ytms does. Fixed fades over the last seconds of the file. Smart fades over the last seconds of the music: ytms finds where the sound really stops and trims the next song’s silence, so a long fade-out never leaves a gap.',
-    points: ['1 to 12 seconds, with Equal power, Linear or S-curve', 'Both songs’ loudness evened out first, so nothing jumps', 'Sample-accurate volume ramps, no timers'],
+    title: 'Crossfade between every song',
+    body: 'ytms fades each song into the next, over 1 to 12 seconds, and you pick how: Equal power keeps the sound steady through the fade, Linear hands over in a straight line, S-curve holds each song longer and swaps in the middle. Match loudness evens out every song first, so the next one never jumps out at you.',
+    points: ['1 to 12 seconds, with Equal power, Linear or S-curve', 'Every song at the same perceived loudness', 'On or off from the menu bar and the Dock'],
   },
   {
     id: 'gapless',
-    milestone: 'M1',
     title: 'Albums stay gapless',
-    body: 'Live records and concept albums play the way they were mastered: songs from the same album, in order, run straight into each other. Skip by hand and you get a quick 0.8-second fade instead of a hard cut. Up Next shows what happens between every pair of songs.',
+    body: 'Live records and concept albums play the way they were mastered: songs from the same album, in order, run straight into each other with no fade. Skip by hand and you get a quick 0.8-second fade instead of a hard cut.',
   },
   {
     id: 'lyrics',
-    milestone: 'M3',
     title: 'Synced lyrics on living artwork',
-    body: 'Now Playing fills the window with the album’s own colours, slowly moving behind word-by-word lyrics. Lyrics come from YouTube Music, LRCLib and others, with translation and romanization when the source has them. Or keep them in the side inspector while you browse.',
+    body: 'Now Playing fills the window with the album’s own colours, drifting slowly behind lyrics that follow the song line by line, from LRCLib or YouTube Music. Pick the source and the text size in Settings › Lyrics, and see related songs, playlists and artists a tab away.',
   },
   {
     id: 'macos',
-    milestone: 'M1–M5',
     title: 'At home everywhere in macOS',
     body: 'ytms plugs into the same parts of macOS that Apple’s own Music app uses, not look-alikes of them, so your media keys, AirPods, Control Center and AirPlay work the way you expect, and the player is never more than a click away.',
   },
 ];
 
-// Where ytms plugs into macOS (PLAN.md › Living in macOS).
+// Where ytms plugs into macOS.
 export const integrations: { title: string; body: string }[] = [
-  { title: 'Media keys and Control Center', body: 'Play, pause and skip from the keyboard, AirPods and the Lock Screen.' },
-  { title: 'AirPlay', body: 'Send music to speakers and TVs with the system picker.' },
+  { title: 'Media keys and Control Center', body: 'Play, pause and skip from the keyboard, AirPods and Control Center.' },
+  { title: 'AirPlay', body: 'Send music to speakers and TVs from the player.' },
   { title: 'Menu bar', body: 'What’s playing, Up Next, crossfade and a sleep timer.' },
-  { title: 'Mini player', body: 'A square or a strip that floats above your work. ⌥⌘M' },
-  { title: 'Shortcuts and Siri', body: 'Play a playlist, like the current song, start a radio.' },
-  { title: 'Spotlight', body: 'Find your library’s songs, albums and playlists.' },
-  { title: 'Dock menu and widgets', body: 'Pause, skip and like from the Dock; Now Playing on the desktop.' },
-  { title: 'Keyboard first', body: 'Space, ⌘→, ⌘L to jump to the current song, ⌘F to search.' },
+  { title: 'Mini player', body: 'With the cover, or as a compact strip, floating above your work.' },
+  { title: 'Dock menu', body: 'Play, skip, like, start a radio and switch crossfade from the Dock.' },
+  { title: 'Notifications', body: 'A notification when the song changes, if you want one.' },
+  { title: 'Discord', body: 'Show what you’re listening to on your Discord profile.' },
+  { title: 'Keyboard first', body: 'Space to play, ⌘→ and ⌘← to skip, ⌘F to search, ⇧⌘N for Now Playing.' },
 ];
 
 // The smaller cards under the feature rows.
-export const highlights: { title: string; body: string; icon: string; milestone?: string }[] = [
-  { icon: 'glass', milestone: 'M1', title: 'Liquid Glass, or not', body: 'The sidebar and toolbar get Liquid Glass from macOS, and ytms’s own floating controls use the same material. Prefer solid? One switch in Settings › Appearance turns it off, and Reduce Transparency does too.' },
-  { icon: 'layout', milestone: 'M5', title: 'Three player styles', body: 'A capsule in the toolbar, like Music (the default), a glass bar floating at the bottom, or a card in the sidebar, picked in Settings › Appearance.' },
-  { icon: 'wave', milestone: 'M0', title: 'Premium sounds like Premium', body: 'Sign in with your YouTube Music Premium account and songs stream as AAC at 256 kbps, through AVFoundation, with AirPlay and background audio built in.' },
-  { icon: 'box', title: 'Pure Swift, zero dependencies', body: 'SwiftUI and Apple’s own frameworks, nothing else: no Electron, no web view for the interface, no third-party packages, so it’s built to start fast and stay light.' },
+export const highlights: { title: string; body: string; icon: string }[] = [
+  { icon: 'glass', title: 'Liquid Glass, or not', body: 'The sidebar, toolbar, player and panels are Liquid Glass and pick up the artwork behind them. Prefer solid? One switch in Settings › Appearance turns it off, and Reduce Transparency does too.' },
+  { icon: 'layout', title: 'Three player styles', body: 'A capsule in the toolbar, like Music (the default), a glass bar floating at the bottom, or a card in the sidebar, picked in Settings › Appearance.' },
+  { icon: 'wave', title: 'Premium sounds like Premium', body: 'Signed in with YouTube Music Premium, songs stream as AAC at 256 kbps, through AVFoundation, with AirPlay and background audio built in. Without Premium, they play at 128 kbps.' },
+  { icon: 'playlist', title: 'Your whole library', body: 'Home, Explore, search, radio and Autoplay, plus your playlists, albums, artists, Liked songs and History. Make playlists and add to them; what you play goes into your YouTube Music history.' },
+  { icon: 'download', title: 'Offline downloads', body: 'Download songs, albums and playlists, then play them with no connection, from the Downloads page.' },
+  { icon: 'refresh', title: 'Updates itself', body: 'ytms checks GitHub for a new version and installs it in place, with its release notes. Running the install command again updates it too.' },
+  { icon: 'box', title: 'Pure Swift, zero dependencies', body: 'SwiftUI and Apple’s own frameworks, nothing else: no Electron, no web view for the interface, no third-party packages, so it starts fast and stays light.' },
   { icon: 'code', title: 'Open source, MIT', body: 'Every line is on GitHub under the MIT license. No account with us, no server in the middle, no tracking: ytms talks to YouTube Music directly.' },
-  { icon: 'mac', title: 'Follows your Mac', body: 'Light or dark, your accent colour (ytms red with Multicolor), Reduce Motion and Increase Contrast, all from System Settings, each overridable in the app.' },
+  { icon: 'mac', title: 'Follows your Mac', body: 'Light or dark, your accent colour (ytms red with Multicolor), Reduce Motion and Reduce Transparency, all from System Settings, and the theme can be set in the app.' },
 ];
 
 export const faqs: { q: string; a: string }[] = [
   {
-    q: 'Can I download ytms yet?',
-    a: `Not yet. ytms is in early development and has no release. The first one will appear on GitHub Releases, and then ${site.install} in Terminal installs it. Until then, you can follow along or build it from source on GitHub.`,
+    q: 'How do I install ytms?',
+    a: `Paste ${site.install} in Terminal. It installs ytms to Applications and opens it. Or download the .dmg from GitHub Releases, move ytms to Applications, then run xattr -c /Applications/ytms.app once, because ytms isn’t notarized.`,
+  },
+  {
+    q: 'How do I update ytms?',
+    a: 'ytms checks its GitHub releases for a new version and installs it in place, after showing what’s new; it restarts to finish. Running the install command again also updates it.',
   },
   {
     q: 'Is ytms made by Google or YouTube?',
-    a: `No. ytms is an independent, unofficial client. ${site.legal}`,
+    a: `No. ytms is an independent, unofficial app. ${site.legal}`,
   },
   {
     q: 'Is ytms free?',
@@ -122,23 +135,27 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: 'Do I need YouTube Music Premium?',
-    a: 'ytms is built around Premium: signed in with Premium, songs stream as AAC at 256 kbps. Without Premium, most songs are planned to play as AAC at 128 kbps, and age-restricted songs won’t play.',
+    a: 'ytms is built around Premium: signed in with Premium, songs stream as AAC at 256 kbps. Without Premium, they play as AAC at 128 kbps.',
   },
   {
-    q: 'Which Macs will it run on?',
-    a: 'macOS 26 or later, on a Mac with Apple silicon. There are no plans for Intel Macs, iPhone, iPad, Windows or Linux.',
+    q: 'Which Macs does it run on?',
+    a: 'macOS 26 or later, on a Mac with Apple silicon. There’s no version for Intel Macs, iPhone, iPad, Windows or Linux.',
   },
   {
-    q: 'What is Smart crossfade?',
-    a: 'Many songs end with seconds of silence, so a fade over the end of the file fades over nothing. Smart reads the end of each song, finds where the music actually stops, and fades there. It also trims the next song’s leading silence. Fixed simply fades over the last seconds of the file.',
+    q: 'How does crossfade work in ytms?',
+    a: 'Settings › Playback › Crossfade sets the length, 1 to 12 seconds, and the curve: Equal power, Linear or S-curve. Songs from the same album, in order, play gapless instead, and Next and Previous fade over 0.8 seconds rather than cutting. Over AirPlay, songs change with a clean cut.',
+  },
+  {
+    q: 'Can I listen offline?',
+    a: 'Yes. Download songs, albums and playlists, and they play from your Mac with no connection.',
   },
   {
     q: 'Can I turn off Liquid Glass?',
-    a: 'Yes. Settings › Appearance › Liquid Glass swaps every glass surface for a solid one. If Reduce Transparency is on in System Settings, ytms turns glass off for you.',
+    a: 'Yes. Settings › Appearance › Liquid Glass swaps the glass for solid surfaces. If Reduce Transparency is on in System Settings, ytms turns glass off for you.',
   },
   {
     q: 'Why isn’t ytms on the Mac App Store?',
-    a: 'An unofficial client wouldn’t pass App Review. ytms will be published on GitHub Releases and installed with a Terminal command. It won’t be notarized at first; curl doesn’t add the quarantine flag that a browser download gets, so the installed app opens without a Gatekeeper warning.',
+    a: 'An unofficial client wouldn’t pass App Review, so ytms is published on GitHub Releases and installed with a Terminal command. It isn’t notarized; curl doesn’t add the quarantine flag that a browser download gets, so the installed app opens without a Gatekeeper warning.',
   },
   {
     q: 'How does ytms handle my account?',

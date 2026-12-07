@@ -5,3 +5,4 @@ Disallow: /og/
 Sitemap: https://ytms.kasvith.me/sitemap.xml
 
 # Plain-text summary for LLMs: https://ytms.kasvith.me/llms.txt
+# Every page as plain text for LLMs: https://ytms.kasvith.me/llms-full.txt

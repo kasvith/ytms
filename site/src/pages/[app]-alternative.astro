@@ -1,0 +1,137 @@
+---
+// "ytms vs X" pages, one per entry in src/data/compare.ts: /pear-desktop-alternative/, /ytm-rs-alternative/, …
+import Site from '../layouts/Site.astro';
+import Icon from '../components/Icon.astro';
+import InstallCard from '../components/InstallCard.astro';
+import AppWindow from '../components/AppWindow.astro';
+import { site } from '../data/site';
+import { competitors, features, comparePath, type Competitor } from '../data/compare';
+import { guides, guidePath } from '../data/guides';
+
+export function getStaticPaths() {
+  return competitors.map((c) => ({ params: { app: c.slug }, props: { c } }));
+}
+
+const { c } = Astro.props as { c: Competitor };
+const url = `${site.url}${comparePath(c)}`;
+const others = competitors.filter((o) => o.slug !== c.slug);
+const related = guides.filter((g) => g.compare.includes(c.slug));
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebPage',
+      '@id': `${url}#webpage`,
+      url,
+      name: c.title,
+      description: c.description,
+      inLanguage: 'en',
+      isPartOf: { '@id': `${site.url}/#website` },
+      about: { '@id': `${site.url}/#app` },
+      breadcrumb: { '@id': `${url}#breadcrumb` },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      '@id': `${url}#breadcrumb`,
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'ytms', item: `${site.url}/` },
+        { '@type': 'ListItem', position: 2, name: `ytms vs ${c.name}`, item: url },
+      ],
+    },
+    {
+      '@type': 'FAQPage',
+      '@id': `${url}#faq`,
+      isPartOf: { '@id': `${url}#webpage` },
+      mainEntity: c.faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+    },
+  ],
+};
+
+const h2 = 'text-[clamp(2rem,4.5vw,3.25rem)] font-bold leading-[1.05] tracking-[-0.03em] text-balance';
+const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 font-semibold transition';
+---
+
+<Site title={c.title} description={c.description} jsonLd={jsonLd}>
+  <section class="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-14 pt-6 sm:pb-24 sm:pt-10 lg:grid-cols-[1fr_1.1fr] lg:gap-14 lg:pt-16">
+    <div>
+      <nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="/" class="hover:text-fg">ytms</a> <span aria-hidden="true">›</span> ytms vs {c.name}</nav>
+      <h1 class="mt-4 text-[clamp(2.4rem,5.4vw,4.2rem)] font-bold leading-[0.98] tracking-[-0.04em] text-balance">{c.h1}</h1>
+      <p class="mt-5 max-w-xl leading-relaxed text-muted text-pretty sm:mt-7 sm:text-lg">{c.lede}</p>
+      <InstallCard class="mt-7 sm:mt-9" />
+      <a href="/" class="mt-4 flex w-fit items-center gap-2 font-semibold text-muted transition hover:text-fg">See everything ytms does<Icon name="arrow" class="ic size-4" /></a>
+    </div>
+    <AppWindow id="compare-window" class="w-full" />
+  </section>
+
+  <section class="mx-auto max-w-4xl px-5 py-12 sm:py-20">
+    <h2 class={h2}>{c.name} and ytms, side by side</h2>
+    <div class="mt-8 overflow-x-auto sm:mt-12">
+      <table class="w-full min-w-[34rem] text-left text-[0.95rem] sm:text-base">
+        <thead>
+          <tr class="border-b border-line text-sm text-muted">
+            <th scope="col" class="py-3 pr-4 font-medium"><span class="sr-only">Feature</span></th>
+            <th scope="col" class="py-3 pr-4 font-medium">{c.name}</th>
+            <th scope="col" class="py-3 font-medium">ytms</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          {features.map((f) => (
+            <tr class="align-top">
+              <th scope="row" class="py-3.5 pr-4 font-semibold">{f.label}</th>
+              <td class="py-3.5 pr-4 text-muted">{c.values[f.id]}</td>
+              <td class="py-3.5">{f.ytms}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-4 text-sm text-muted">{c.name}’s column is from <a href={c.source} class="underline underline-offset-4 hover:text-fg">its own documentation</a>, checked December 2026.</p>
+  </section>
+
+  <section class="border-y border-line bg-surface/60 py-12 sm:py-20">
+    <div class="mx-auto grid max-w-6xl gap-8 px-5 lg:grid-cols-[1fr_1.3fr] lg:gap-12">
+      <h2 class={h2}>{c.keep.heading}</h2>
+      <div class="space-y-4 leading-relaxed text-muted sm:text-lg">
+        {c.keep.body.map((p) => <p>{p}</p>)}
+      </div>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-3xl px-5 py-12 sm:py-20">
+    <h2 class={h2}>Questions</h2>
+    <div class="mt-10 divide-y divide-line border-y border-line">
+      {c.faqs.map((f) => (
+        <details class="group py-5">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-6 rounded-md font-medium sm:text-lg [&::-webkit-details-marker]:hidden">
+            {f.q}
+            <Icon name="plus" class="ic size-5 shrink-0 text-muted transition group-open:rotate-45" />
+          </summary>
+          <p class="mt-3 leading-relaxed text-muted">{f.a}</p>
+        </details>
+      ))}
+    </div>
+    <p class="mt-8 text-muted">
+      Also compare ytms with {others.map((o, i) => (
+        <>
+          {i > 0 && (i === others.length - 1 ? ' or ' : ', ')}
+          <a href={comparePath(o)} class="text-fg underline underline-offset-4">{o.name}</a>
+        </>
+      ))}.
+    </p>
+    {related.length > 0 && (
+      <p class="mt-3 text-muted">
+        Guides: {related.map((g, i) => <>{i > 0 && ' · '}<a href={guidePath(g)} class="text-fg underline underline-offset-4">{g.h1}</a></>)}
+      </p>
+    )}
+  </section>
+
+  <section class="px-5 pb-20 pt-4 text-center sm:pb-28">
+    <img src="/favicon.svg" alt="" width="96" height="96" loading="lazy" class="mx-auto size-24" />
+    <h2 class:list={[h2, 'mx-auto mt-6 max-w-2xl']}>YouTube Music, at home on your Mac</h2>
+    <div class="mt-8 flex flex-wrap justify-center gap-3">
+      <a href="/#install" class:list={[btn, 'bg-cta text-on-cta hover:opacity-85 max-sm:w-full']}><Icon name="download" class="ic size-5" />Install ytms</a>
+      <a href={site.repo} class:list={[btn, 'ring-1 ring-line hover:bg-surface max-sm:w-full']}><Icon name="github" class="size-5" />View source on GitHub</a>
+    </div>
+  </section>
+</Site>

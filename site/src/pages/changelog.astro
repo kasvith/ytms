@@ -1,0 +1,97 @@
+---
+// Every release, from CHANGELOG.md (parsed in src/data/site.ts), newest first, as a timeline of release cards.
+import Site from '../layouts/Site.astro';
+import Icon from '../components/Icon.astro';
+import InstallCard from '../components/InstallCard.astro';
+import ReleaseNotes from '../components/ReleaseNotes.astro';
+import { site, releases, release, nowPlaying } from '../data/site';
+
+const url = `${site.url}${site.changelog}`;
+const feed = `${site.repo}/releases.atom`;
+const description = release
+  ? `What’s new in each version of ytms, the native YouTube Music app for Mac. The latest is ${release.version}, released ${release.date}.`
+  : 'What’s new in each version of ytms, the native YouTube Music app for Mac.';
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebPage',
+      '@id': `${url}#webpage`,
+      url,
+      name: 'ytms changelog',
+      description,
+      inLanguage: 'en',
+      dateModified: release?.date,
+      isPartOf: { '@id': `${site.url}/#website` },
+      about: { '@id': `${site.url}/#app` },
+      breadcrumb: { '@id': `${url}#breadcrumb` },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      '@id': `${url}#breadcrumb`,
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'ytms', item: `${site.url}/` },
+        { '@type': 'ListItem', position: 2, name: 'Changelog', item: url },
+      ],
+    },
+  ],
+};
+const chip = 'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 ring-line transition hover:bg-surface';
+---
+
+<Site title="Changelog: what’s new in ytms" description={description} jsonLd={jsonLd}>
+  <link slot="head" rel="alternate" type="application/atom+xml" title="ytms releases" href={feed} />
+  <div class="relative isolate">
+    <!-- The landing page's album wash, fainter. -->
+    <div class="pointer-events-none absolute inset-x-0 -top-14 -z-10 h-[640px] overflow-hidden" aria-hidden="true">
+      <img src={nowPlaying.album.src} alt="" class="absolute left-1/2 top-[-360px] h-[900px] w-[1400px] max-w-none -translate-x-1/2 object-cover opacity-40 blur-[140px] saturate-150" />
+      <div class="fade absolute inset-0"></div>
+    </div>
+
+    <header class="mx-auto max-w-4xl px-5 pb-10 pt-6 sm:pb-14 sm:pt-10">
+      <nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="/" class="hover:text-fg">ytms</a> <span aria-hidden="true">›</span> Changelog</nav>
+      <h1 class="mt-4 text-[clamp(2.6rem,7vw,4.6rem)] font-bold leading-[0.98] tracking-[-0.045em]">Changelog</h1>
+      <p class="mt-5 max-w-2xl text-lg leading-relaxed text-muted text-pretty">
+        What’s new in each version of ytms. The app checks for new versions and installs them itself, so you’re always on the latest.
+      </p>
+      <div class="mt-7 flex flex-wrap gap-3">
+        <a href="/#install" class="inline-flex items-center gap-1.5 rounded-full bg-cta px-4 py-1.5 text-sm font-semibold text-on-cta transition hover:opacity-85"><Icon name="download" class="ic size-4" />Install ytms</a>
+        <a href={feed} class={chip}><Icon name="wave" class="ic size-4" />Releases feed</a>
+        <a href={site.releases} class={chip}><Icon name="github" class="size-4" />GitHub Releases</a>
+      </div>
+    </header>
+  </div>
+
+  <div class="mx-auto max-w-4xl px-5 pb-16 sm:pb-24">
+    {releases.length === 0 ? (
+      <p class="text-muted">The changelog couldn’t be loaded. Read it <a href={`${site.repo}/blob/main/CHANGELOG.md`} class="text-fg underline underline-offset-4">on GitHub</a>.</p>
+    ) : (
+      <ol class="timeline relative space-y-10 sm:space-y-12 sm:pl-10">
+        {releases.map((r) => (
+          <li class="relative">
+            <span class="dot absolute top-11 hidden size-3.5 rounded-full sm:block" aria-hidden="true"></span>
+            <ReleaseNotes r={r} as="h2" />
+          </li>
+        ))}
+      </ol>
+    )}
+
+    <section aria-labelledby="install-label" class="mt-16 grid items-center gap-8 rounded-3xl border-t border-line pt-12 md:grid-cols-[1fr_minmax(0,32rem)]">
+      <div>
+        <h2 id="install-label" class="text-3xl font-bold tracking-tight">Get the latest</h2>
+        <p class="mt-3 leading-relaxed text-muted">One line in Terminal installs ytms, and running it again updates it.</p>
+      </div>
+      <InstallCard />
+    </section>
+  </div>
+</Site>
+
+<style>
+  .fade { background: linear-gradient(180deg, light-dark(rgb(245 246 250 / 0.5), rgb(10 12 21 / 0.2)), var(--bg) 90%); }
+  /* A rail down the left joining the releases, with a dot at each version. */
+  @media (min-width: 640px) {
+    .timeline::before { content: ""; position: absolute; left: calc(1.25rem - 1px); top: 3rem; bottom: 2rem; width: 2px; border-radius: 1px; background: linear-gradient(var(--tint), color-mix(in srgb, var(--fg) 10%, transparent) 30rem); }
+  }
+  .dot { left: calc(-2.5rem + 1.25rem - 0.4375rem); background: var(--tint); box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px color-mix(in srgb, var(--tint) 25%, transparent); }
+</style>

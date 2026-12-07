@@ -7,8 +7,9 @@ import NowPlaying from '../components/NowPlaying.astro';
 import MenuBar from '../components/MenuBar.astro';
 import InstallCard from '../components/InstallCard.astro';
 import MiniPlayer from '../components/MiniPlayer.astro';
+import ReleaseNotes from '../components/ReleaseNotes.astro';
 import Icon from '../components/Icon.astro';
-import { site, release, features, integrations, highlights, faqs, nowPlaying } from '../data/site';
+import { site, release, firstReleased, features, integrations, highlights, faqs, nowPlaying } from '../data/site';
 
 const id = (name: string) => `${site.url}/#${name}`;
 const ogImage = { '@type': 'ImageObject', url: `${site.url}/og.png`, width: 1200, height: 630 };
@@ -41,9 +42,11 @@ const jsonLd = {
       operatingSystem: 'macOS',
       softwareRequirements: 'macOS 26 or later, Apple silicon',
       softwareVersion: release?.version,
+      datePublished: firstReleased,
       dateModified: release?.date,
-      downloadUrl: release ? site.releases : undefined,
-      releaseNotes: release ? site.changelog : undefined,
+      downloadUrl: site.download,
+      installUrl: `${site.url}/#install`,
+      releaseNotes: `${site.url}${site.changelog}`,
       license: 'https://opensource.org/licenses/MIT',
       isAccessibleForFree: true,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
@@ -79,12 +82,14 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
   </div>
 
   <section class="mx-auto flex max-w-6xl flex-col items-center px-5 pb-12 pt-10 text-center sm:pb-14 sm:pt-14">
-    <p class="rise pill inline-flex items-center gap-2 rounded-full py-1 pl-3 pr-3.5 text-sm font-medium" style="animation-delay:0ms">
-      <span class="size-2 rounded-full bg-[var(--wip-dot)] shadow-[0_0_0_3px_rgb(255_179_64/0.22)]"></span>In early development · not released yet
-    </p>
+    {release && (
+      <a href={site.changelog} class="rise pill inline-flex items-center gap-2 rounded-full py-1 pl-3 pr-3.5 text-sm font-medium" style="animation-delay:0ms">
+        <span class="size-2 rounded-full bg-tint shadow-[0_0_0_3px_color-mix(in_srgb,var(--tint)_22%,transparent)]"></span>ytms {release.version} is out<span class="text-muted">· What’s new →</span>
+      </a>
+    )}
     <h1 class="rise mt-6 max-w-4xl text-[clamp(2.6rem,7vw,5.4rem)] font-bold leading-[0.98] tracking-[-0.04em] text-balance" style="animation-delay:80ms">A real Mac app for YouTube Music.</h1>
     <p class="rise mt-6 max-w-2xl text-lg leading-relaxed text-muted text-pretty sm:text-xl" style="animation-delay:160ms">
-      ytms is a free, open-source YouTube Music client for macOS, written in pure Swift: Liquid Glass, a crossfade that knows where songs really end, gapless albums and synced lyrics.
+      ytms is a free, open-source YouTube Music app for macOS, written in pure Swift: Liquid Glass, crossfade, gapless albums, synced lyrics and offline downloads.
     </p>
     <InstallCard class="rise mt-9" style="animation-delay:240ms" />
     <p class="rise mt-4 text-sm text-muted" style="animation-delay:320ms">Free and open source (MIT). Needs macOS 26 or later on Apple silicon.</p>
@@ -116,7 +121,7 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
       <span data-for="bar">Or it floats over the page as a glass bar.</span>
       <span data-for="sidebar">Or it docks in the sidebar as a card. You pick one in Settings.</span>
     </p>
-    <p class="mt-2 px-3 text-center text-sm text-muted">An HTML mock-up of the design, not a screenshot: ytms is still being built. Album art is shown for illustration.</p>
+    <p class="mt-2 px-3 text-center text-sm text-muted">An HTML mock-up of the app’s design, not a screenshot. Album art is shown for illustration.</p>
     </div>
   </section>
   </div>
@@ -125,7 +130,7 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
   <section id="features" class="scroll-mt-20 border-t border-line">
     <div class="mx-auto max-w-6xl px-5 py-16 sm:py-24">
       <h2 class:list={[h2, 'max-w-3xl']}>Everything a music app on the Mac should be</h2>
-      <p class="mt-5 max-w-2xl text-lg leading-relaxed text-muted text-pretty">Nothing below has shipped yet: it’s what ytms is being built to do.</p>
+      <p class="mt-5 max-w-2xl text-lg leading-relaxed text-muted text-pretty">All of it is in ytms today, free.</p>
 
       <div class="mt-12 flex flex-col gap-16 sm:mt-16 sm:gap-24">
         {features.map((f, i) => (
@@ -175,26 +180,19 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
 
   <section id="install" class="scroll-mt-20 border-t border-line">
     <div class="mx-auto max-w-6xl px-5 py-16 sm:py-24">
-      <h2 class={h2}>{release ? 'Install ytms' : 'Install, soon'}</h2>
+      <h2 class={h2}>Install ytms</h2>
       <div class="mt-8 grid items-start gap-8 sm:mt-12 md:grid-cols-[minmax(0,36rem)_1fr] md:gap-12">
         <InstallCard />
         <div>
           <h3 class="text-lg font-semibold">Or build it from source</h3>
-          <p class="mt-2 leading-relaxed text-muted">{release ? 'You need Xcode and macOS 26.' : 'For developers: it doesn’t do much yet. You need Xcode and macOS 26.'}</p>
+          <p class="mt-2 leading-relaxed text-muted">You need Xcode and macOS 26.</p>
           <pre class="mt-4 overflow-x-auto rounded-xl bg-[#1d1d1f] p-4 font-mono text-[13px] leading-relaxed text-white ring-1 ring-white/10"><code>git clone {site.repo}
 cd ytms
 ./scripts/package.sh --open</code></pre>
         </div>
       </div>
 
-      {release && release.notes.length > 0 && (
-        <div class="mt-12 rounded-2xl bg-surface p-6 ring-1 ring-line sm:mt-16 sm:rounded-3xl sm:p-8">
-          <h3 class="text-2xl font-bold tracking-tight">What’s new in {release.version}</h3>
-          <p class="mt-1 text-sm text-muted">Released <time datetime={release.date}>{new Date(release.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</time></p>
-          <ul class="mt-4 list-disc space-y-1 pl-5">{release.notes.map((n) => <li>{n}</li>)}</ul>
-          <a href={site.changelog} class="mt-4 inline-block text-sm font-semibold underline underline-offset-4">Read the full changelog</a>
-        </div>
-      )}
+      {release && <div class="mt-12 sm:mt-16"><ReleaseNotes r={release} limit={10} /></div>}
     </div>
   </section>
 
@@ -215,11 +213,11 @@ cd ytms
 
   <section class="px-5 pb-20 pt-4 text-center sm:pb-28">
     <img src="/favicon.svg" alt="" width="96" height="96" loading="lazy" class="mx-auto size-24" />
-    <h2 class:list={[h2, 'mx-auto mt-6 max-w-2xl']}>Follow ytms as it’s built</h2>
-    <p class="mx-auto mt-4 max-w-xl text-lg text-muted">Star or watch the repository to hear about the first release.</p>
+    <h2 class:list={[h2, 'mx-auto mt-6 max-w-2xl']}>YouTube Music, at home on your Mac</h2>
+    <p class="mx-auto mt-4 max-w-xl text-lg text-muted">One line in Terminal installs it, and it keeps itself up to date.</p>
     <div class="mt-8 flex flex-wrap justify-center gap-3">
-      <a href={site.repo} class:list={[btn, 'bg-cta text-on-cta hover:opacity-85 max-sm:w-full']}><Icon name="github" class="size-5" />Star on GitHub</a>
-      <a href={site.plan} class:list={[btn, 'ring-1 ring-line hover:bg-surface max-sm:w-full']}>Read the plan</a>
+      <a href="#install" class:list={[btn, 'bg-cta text-on-cta hover:opacity-85 max-sm:w-full']}><Icon name="download" class="ic size-5" />Install ytms</a>
+      <a href={site.repo} class:list={[btn, 'ring-1 ring-line hover:bg-surface max-sm:w-full']}><Icon name="github" class="size-5" />Star on GitHub</a>
     </div>
   </section>
 </Site>

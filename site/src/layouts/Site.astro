@@ -2,7 +2,9 @@
 // Base plus the site header and footer, shared by every indexable page.
 import Base from './Base.astro';
 import Icon from '../components/Icon.astro';
-import { site, release } from '../data/site';
+import { site } from '../data/site';
+import { guides, guidePath } from '../data/guides';
+import { competitors, comparePath } from '../data/compare';
 
 interface Props {
   title?: string;
@@ -14,6 +16,7 @@ const link = 'rounded-md hover:text-fg';
 ---
 
 <Base title={title} description={description} jsonLd={jsonLd}>
+  <slot name="head" slot="head" />
   <a href="#main" class="sr-only z-50 rounded-lg bg-cta px-3 py-2 text-on-cta focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
 
   <header class="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur-xl backdrop-saturate-150">
@@ -26,10 +29,11 @@ const link = 'rounded-md hover:text-fg';
         <a href="/#features" class={link}>Features</a>
         <a href="/#crossfade" class={link}>Crossfade</a>
         <a href="/#faq" class={link}>FAQ</a>
+        <a href={site.changelog} class={link}>Changelog</a>
       </nav>
       <div class="ml-auto flex items-center gap-4">
         <a href={site.repo} class:list={[link, 'flex items-center gap-1.5 text-sm text-muted']} aria-label="ytms on GitHub"><Icon name="github" class="size-5" /><span class="max-sm:hidden">GitHub</span></a>
-        <a href="/#install" class="inline-flex min-h-8 items-center rounded-full bg-cta px-4 text-sm font-semibold text-on-cta transition hover:opacity-85">{release ? 'Install' : 'Coming soon'}</a>
+        <a href="/#install" class="inline-flex min-h-8 items-center rounded-full bg-cta px-4 text-sm font-semibold text-on-cta transition hover:opacity-85">Install</a>
       </div>
     </div>
   </header>
@@ -43,9 +47,13 @@ const link = 'rounded-md hover:text-fg';
       <p>ytms is made by <a href={site.author.url} class="rounded-sm text-fg underline underline-offset-4">{site.author.name}</a> and released under the MIT license.</p>
       <nav aria-label="Footer" class="flex flex-wrap gap-6 sm:ml-auto">
         <a href={site.repo} class={link}>GitHub</a>
-        <a href={site.plan} class={link}>Plan</a>
+        <a href={site.changelog} class={link}>Changelog</a>
         <a href={site.releases} class={link}>Releases</a>
         <a href="/llms.txt" class={link}>llms.txt</a>
+      </nav>
+      <nav aria-label="Guides and comparisons" class="flex w-full flex-wrap gap-x-6 gap-y-2">
+        {guides.map((g) => <a href={guidePath(g)} class={link}>{g.h1}</a>)}
+        {competitors.map((c) => <a href={comparePath(c)} class={link}>ytms vs {c.name}</a>)}
       </nav>
       <p class="w-full">{site.legal} Album artwork shown in the mock-ups belongs to its artists and labels.</p>
     </div>
