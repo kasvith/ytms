@@ -200,13 +200,15 @@ final class DevHarness {
             "browseID": ["type": "string"], "params": ["type": "string"], "continuation": ["type": "string"],
         ]),
         tool("ui", "Show a page, open or close Up Next and Now Playing, as clicking them would; or put the main window "
-             + "in or out of full screen.", [
+             + "in or out of full screen; or open Settings on a pane.", [
             "page": ["type": "string",
                      "description": "home, explore, liked, albums, artists, history, downloads, search, or an album (MPREb_…), playlist (VL…) or artist (UC…) id"],
             "upNext": ["type": "boolean"], "nowPlaying": ["type": "boolean"],
             "tab": ["type": "string", "enum": ["upNext", "lyrics", "related"], "description": "Now Playing's panel"],
             "menuBar": ["type": "boolean", "description": "Click the menu bar item: opens or closes its panel"],
             "fullScreen": ["type": "boolean", "description": "The main window in full screen, or not"],
+            "settings": ["type": "string", "enum": ["general", "appearance", "playback", "sound", "lyrics", "downloads", "account"],
+                         "description": "Open Settings on this pane"],
         ]),
     ]
 
@@ -262,6 +264,15 @@ final class DevHarness {
                let main = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }),
                main.styleMask.contains(.fullScreen) != full {
                 main.toggleFullScreen(nil)
+            }
+            if let pane = arguments["settings"] as? String {
+                UserDefaults.standard.set(pane, forKey: "settingsTab")
+                NSApp.activate()
+                // Settings… in the app menu, as ⌘, would.
+                if let menu = NSApp.mainMenu?.items.first?.submenu,
+                   let i = menu.items.firstIndex(where: { $0.keyEquivalent == "," }) {
+                    menu.performActionForItem(at: i)
+                }
             }
             NotificationCenter.default.post(name: .devUI, object: nil, userInfo: arguments)
             return "ok"
