@@ -23,11 +23,19 @@ view for the interface and no third-party dependencies. Not affiliated with Goog
   Music) and related songs.
 - **Your library**: Home, Explore, search, radio and Autoplay; playlists, albums, artists, Liked songs
   and History. Make and edit playlists; what you play goes into your YouTube Music history.
+- **Picks up where you left off**: ytms reopens on the song and queue you were playing, paused at the
+  same moment, and Home starts with **Recently played**, kept for each account.
+- **Search as you type** (**⌘F**): your recent searches, YouTube Music's suggestions and the top
+  artists, albums and songs, right under the search field.
 - **Offline downloads** of songs, albums and playlists.
 - **Liquid Glass**, with a switch to turn it off, and three player styles: toolbar, floating bar or
   sidebar card.
-- **At home in macOS**: media keys and Control Center, AirPlay, a menu bar player, a mini player
-  (**⌥⌘M**), a Dock menu, notifications, a sleep timer and Discord status.
+- **A mini player you can keep** (**⌥⌘M**): the album cover, the cover with Up Next or the lyrics,
+  or a strip, above your other windows and on every Space.
+- **Full screen** with no band across the top, and a Now Playing whose controls fade when the pointer
+  rests.
+- **At home in macOS**: media keys and Control Center, AirPlay, a menu bar player, a Dock menu,
+  notifications, a sleep timer and Discord status.
 - **Premium** streams as AAC at 256 kbps (128 kbps without Premium). Sign in with Google; the session
   stays in your Keychain.
 - **Updates itself** from GitHub Releases.
@@ -68,6 +76,7 @@ xattr -c /Applications/ytms.app
 | **⌘[** / **⌘]** | Back / forward |
 | **⇧⌘N** | Now Playing |
 | **⌥⌘M** | Mini player |
+| **⌃⌘F** | Full screen |
 | **⌘0** | Bring back the main window |
 
 ## Build from source
