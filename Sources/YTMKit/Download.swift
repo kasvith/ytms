@@ -1,17 +1,5 @@
 import Foundation
 
-/// The audio a download keeps (Settings › Downloads › Format). Either way it's YouTube's own AAC
-/// file, not re-encoded.
-public enum AudioQuality: String, Sendable, CaseIterable {
-    /// Premium's 256 kbps (itag 141) where the account gets it, else 128 kbps.
-    case best
-    /// 128 kbps (itag 140), whatever the account.
-    case standard
-
-    /// The itags to look for, best first.
-    var itags: [Int] { self == .best ? [141, 140] : [140] }
-}
-
 public enum DownloadError: Error, Sendable, Hashable, LocalizedError {
     /// Live, or only offered as HLS on this network (googlevideo's 1 MiB cut-off): no file to keep.
     case streamOnly
@@ -41,9 +29,9 @@ extension YTMClient {
     /// `progress` with the share done after each chunk. A chunk that fails is tried once more from
     /// a freshly resolved URL, as is one whose URL is about to expire.
     @concurrent
-    public nonisolated func downloadAudio(videoID: String, quality: AudioQuality, to file: URL,
+    public nonisolated func downloadAudio(videoID: String, to file: URL,
                                           progress: @Sendable (Double) -> Void) async throws -> ResolvedStream {
-        var stream = try await downloadableFile(videoID, quality: quality)
+        var stream = try await downloadableFile(videoID)
         let length = stream.contentLength ?? 0
         guard FileManager.default.createFile(atPath: file.path(percentEncoded: false), contents: nil) else {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSURLErrorKey: file])
@@ -52,14 +40,14 @@ extension YTMClient {
         defer { try? handle.close() }
         for range in Self.chunks(length: length) {
             if let expiry = stream.expiresAt, expiry < .now.addingTimeInterval(60) {
-                stream = try await downloadableFile(videoID, quality: quality, length: length)
+                stream = try await downloadableFile(videoID, length: length)
             }
             let data: Data
             do {
                 data = try await chunk(range, of: stream.url)
             } catch {
                 try Task.checkCancellation()
-                stream = try await downloadableFile(videoID, quality: quality, length: length)
+                stream = try await downloadableFile(videoID, length: length)
                 data = try await chunk(range, of: stream.url)
             }
             try handle.write(contentsOf: data)
@@ -69,9 +57,8 @@ extension YTMClient {
     }
 
     /// The file to download, resolved; `length`, when given, is the one already part-fetched.
-    private func downloadableFile(_ videoID: String, quality: AudioQuality,
-                                  length: Int64? = nil) async throws -> ResolvedStream {
-        let stream = try await resolveStream(videoID: videoID, quality: quality)
+    private func downloadableFile(_ videoID: String, length: Int64? = nil) async throws -> ResolvedStream {
+        let stream = try await resolveStream(videoID: videoID)
         guard !stream.isHLS, let size = stream.contentLength, size > 0 else { throw DownloadError.streamOnly }
         if let length, size != length { throw DownloadError.interrupted }
         return stream

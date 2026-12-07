@@ -9,7 +9,6 @@ struct SongDownload: Sendable {
     /// The folder's artist: an album's songs go under the album's, so they stay together.
     let albumArtist: String
     let folder: URL
-    let quality: AudioQuality
     let lyrics: Bool
 
     /// The song, downloaded: its file, size and loudness filled in.
@@ -22,7 +21,7 @@ struct SongDownload: Sendable {
         async let cover = Self.cover(song.artworkURL)
         async let words = Self.lyrics(song.videoID, client: client, if: lyrics)
         let fetched = work.appending(path: "fetched.mp4")
-        let stream = try await client.downloadAudio(videoID: song.videoID, quality: quality, to: fetched,
+        let stream = try await client.downloadAudio(videoID: song.videoID, to: fetched,
                                                     progress: progress)
         let exported = work.appending(path: "song.m4a")
         let duration = stream.duration ?? song.duration

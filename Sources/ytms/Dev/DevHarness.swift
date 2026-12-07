@@ -13,7 +13,7 @@ import YTMKit
 }
 
 extension ResolvedStream {
-    /// "itag 141 · 256 kbps · playlist of 712 segments", for the log.
+    /// "itag 140 · 128 kbps · playlist of 712 segments", for the log.
     var summary: String {
         let itag = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
             .first { $0.name == "itag" }?.value

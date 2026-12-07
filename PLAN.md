@@ -13,7 +13,7 @@ endpoints and workarounds still work as of Nov 2026. We use it to learn the prot
 | | Choice | Why |
 |---|---|---|
 | Platform | **macOS only**, 26+, Apple silicon (decided) | Liquid Glass and current SwiftUI APIs. No iOS target. |
-| Account | **Premium** (decided) | The Premium stream path (step 3 below) is on M0's critical path. It also gives AAC 256. |
+| Account | **Premium** (decided) | The signed-in stream path (step 3 below) plays what the anonymous clients refuse. |
 | Listen together | **Not planned** (decided) | |
 | Language | Swift 6, strict concurrency | Toolchain installed: Swift 6.4, Xcode 27.2 |
 | UI | SwiftUI (AppKit only where SwiftUI can't do it: window chrome, panels) | |
@@ -98,12 +98,16 @@ Try in order:
 2. **IOS_PRODUCER** (id 92) for Made for Kids songs, which visionOS refuses.
 3. **Signed-in Premium:** a `WEB_REMIX` `/player` call with `signatureTimestamp`, then solve the `n`
    and `sig` challenges. Fetch `iframe_api`, read the player id, then fetch `base.js`. Preprocess it
-   once per player version with EJS in JavaScriptCore and cache it on disk. Take itag 141 (AAC 256).
+   once per player version with EJS in JavaScriptCore and cache it on disk. Take itag 140. Only for
+   what 1–2 refuse (Premium-only, age-restricted, region-blocked): it has no PO token, which a real
+   browser always sends, so the account streams as little as it can. No itag 141 (Premium's AAC 256):
+   it would put every song on this path. Steps 1–2 send an anonymous visitor ID, never the account's,
+   and History's stats URLs come from a signed-in `/player` asked as the song starts (as ytm-rs).
 4. RSS podcast episodes: the feed's own file (`isExternallyHostedPodcast`).
 5. **Not supported:** age-restricted songs without Premium. ytm-rs falls back to yt-dlp and Node,
    which is not pure Swift. We show a clear message instead.
 
-Opus (251/774) isn't needed. AAC 141 is Premium's 256 kbps, and 140 is about as good as Opus 251.
+Opus (251/774) isn't needed: 140 is about as good as Opus 251.
 Track YouTube changes through yt-dlp's `yt_dlp/extractor/youtube/_base.py` client list.
 
 ### Playback engine

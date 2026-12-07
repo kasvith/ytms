@@ -13,7 +13,7 @@ struct DownloadsBanner: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Plays without a connection").fontWeight(.semibold)
-                Text("Downloads stay on this Mac, in the quality you set in Settings › Downloads.")
+                Text("Downloads stay on this Mac, in the folder set in Settings › Downloads.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

@@ -1,29 +1,41 @@
 import Foundation
 
-/// Stream resolution. Signed in: music.youtube.com's own player first, for Premium's itag 141
-/// (its `n`/`sig` challenges solved by `ChallengeSolver`). Then, as anonymously: the visionOS
-/// client's plain itag 140 file, its HLS manifest where googlevideo cuts files off at 1 MiB,
-/// and iOS Producer for "Made for Kids" songs.
+/// Stream resolution, as ytm-rs does it: anonymously, as the visionOS client (its plain itag 140
+/// file, or its HLS manifest where googlevideo cuts files off at 1 MiB), then iOS Producer for
+/// "Made for Kids" songs. The account's own music.youtube.com player (its `n`/`sig` challenges
+/// solved by `ChallengeSolver`) only for what those refuse (Premium-only, age-restricted, a region
+/// block): it streams with no PO token, which a browser always has, so it's asked as little as can be.
 extension YTMClient {
     /// googlevideo refuses visionOS file bytes past this offset on networks in a PO-token
     /// experiment (Nov 2026); HLS segments still play there.
     static let cutOffOffset: Int64 = 1 << 20
 
-    func resolveStream(videoID: String, quality: AudioQuality = .best) async throws -> ResolvedStream {
-        // Not Premium (known, or found out by the first cut-off file): straight to the app clients.
-        if auth != nil, isPremium != false, cutOff[ClientProfile.webRemix.name] != true {
-            do {
-                let stream = try await webStream(videoID: videoID, quality: quality)
-                if await !isCutOff(stream, client: .webRemix, at: (stream.contentLength ?? 0) - 1024) {
-                    return stream
-                }
-            } catch YTMError.signedOut {
-                throw YTMError.signedOut
-            } catch {
-                // Anything else: the app clients may still play it.
-            }
+    func resolveStream(videoID: String) async throws -> ResolvedStream {
+        do {
+            return try await anonymousStream(videoID)
+        } catch {
+            if let stream = try await accountStream(videoID) { return stream }
+            throw error
         }
-        let visitorData = await webConfig().visitorData
+    }
+
+    /// The account's web player's stream, or nil where it has none to give: not Premium (known,
+    /// or found out by a cut-off file), refused, or failed.
+    private func accountStream(_ videoID: String) async throws -> ResolvedStream? {
+        guard auth != nil, isPremium != false, cutOff[ClientProfile.webRemix.name] != true else { return nil }
+        do {
+            let stream = try await webStream(videoID: videoID)
+            return await isCutOff(stream, client: .webRemix, at: (stream.contentLength ?? 0) - 1024) ? nil : stream
+        } catch YTMError.signedOut {
+            throw YTMError.signedOut
+        } catch {
+            return nil
+        }
+    }
+
+    /// visionOS, then iOS Producer for what visionOS calls unplayable, with no account's visitor ID.
+    private func anonymousStream(_ videoID: String) async throws -> ResolvedStream {
+        let visitorData = await anonymousVisitorData()
         do {
             return try await stream(from: player(videoID, as: .visionOS, visitorData: visitorData), client: .visionOS)
         } catch YTMError.unplayable(let reason) {
@@ -64,16 +76,16 @@ extension YTMClient {
         return response
     }
 
-    /// Premium's path: `/player` as music.youtube.com's web client, signed, with the player
-    /// version's STS; itag 141 (AAC 256 kbps, Premium only), else 140 (or just 140, as `quality`
-    /// says), with its challenges solved. Anonymous or without Premium, googlevideo refuses these
-    /// files past ~1 MiB (no PO token), which `isCutOff` at the file's end catches.
-    func webStream(videoID: String, quality: AudioQuality = .best) async throws -> ResolvedStream {
+    /// The account's path: `/player` as music.youtube.com's web client, signed, with the player
+    /// version's STS; itag 140, with its challenges solved. Anonymous or without Premium,
+    /// googlevideo refuses these files past ~1 MiB (no PO token), which `isCutOff` at the file's
+    /// end catches.
+    func webStream(videoID: String) async throws -> ResolvedStream {
         let player = try await webPlayer(videoID)
         // Live: its itag 140 is the live edge, not a file, and googlevideo refuses (403) this client's
         // HLS without the web player's token. The app clients' HLS plays: on to them.
         if Self.isLive(player) { throw YTMError.noAudioStream }
-        guard let format = Self.audioFormat(player, quality: quality),
+        guard let format = Self.audioFormat(player, itag: 140),
               let link = ChallengedURL(format: format) else { throw YTMError.noAudioStream }
         let answers = try await solver.solve(n: link.n.map { [$0] } ?? [], sig: link.sig.map { [$0] } ?? [])
         guard let url = link.solved(answers) else { throw ChallengeSolver.failure("unanswered challenge") }
@@ -136,11 +148,6 @@ extension YTMClient {
     static func fileStream(_ player: JSON) -> ResolvedStream? {
         guard let f = audioFormat(player, itag: 140), let url = URL(string: f["url"].string ?? "") else { return nil }
         return fileStream(f, url: url, player: player)
-    }
-
-    /// The best of `quality`'s itags the player lists.
-    static func audioFormat(_ player: JSON, quality: AudioQuality) -> JSON? {
-        quality.itags.lazy.compactMap { audioFormat(player, itag: $0) }.first
     }
 
     /// An itag's format. A dubbed video lists each itag once per language: the original

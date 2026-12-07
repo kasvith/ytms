@@ -139,27 +139,18 @@ struct LiveAuth {
         #expect(!(await client.webConfig().visitorData.isEmpty))
     }
 
-    /// Premium: the web path's itag 141, playable to its end. Otherwise the app clients' file.
-    @Test func premiumStream() async throws {
+    /// Signed in, a song still streams anonymously (an app client, not the account's web player),
+    /// with no account visitor ID, and with the account's History URLs.
+    @Test func signedInStreamsAnonymously() async throws {
         let client = YTMClient(timeZone: .gmt, auth: session)
-        let premium = try await client.account().isPremium
         let stream = try await client.stream(videoID: liveSong)
         let query = URLComponents(url: stream.url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        let itag = query.first { $0.name == "itag" }?.value
         let c = query.first { $0.name == "c" }?.value
-        print("signed-in stream: premium=\(premium.map(String.init) ?? "unknown") itag=\(itag ?? "-") c=\(c ?? "-") "
-            + "cutOff=\(await client.cutOff)")
-        if premium == true {
-            #expect(itag == "141" && c == "WEB_REMIX")
-            let length = try #require(stream.contentLength)
-            var request = URLRequest(url: stream.url)
-            request.setValue("bytes=\(length - 1024)-\(length - 1)", forHTTPHeaderField: "Range")
-            let (_, response) = try await URLSession.shared.data(for: request)
-            #expect(try #require(response as? HTTPURLResponse).statusCode == 206)
-            let (playable, duration) = try await AVURLAsset(url: stream.url).load(.isPlayable, .duration)
-            print("AVURLAsset itag 141: isPlayable=\(playable) duration=\(duration.seconds)")
-            #expect(playable)
-        }
+        print("signed-in stream: c=\(c ?? "-") cutOff=\(await client.cutOff)")
+        #expect(c != "WEB_REMIX")
+        let anonymous = await client.anonymousVisitorData(), own = await client.webConfig().visitorData
+        #expect(!anonymous.isEmpty && anonymous != own)
+        #expect(stream.tracking != nil)
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["YTMS_LIVE_ROTATE"] == "1"))

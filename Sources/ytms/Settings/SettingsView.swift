@@ -32,7 +32,6 @@ struct SettingsView: View {
 
 private struct DownloadsPane: View {
     @AppStorage("downloadFolder") private var folder = Downloads.defaultFolder.path(percentEncoded: false)
-    @AppStorage("downloadQuality") private var quality = AudioQuality.best
     @AppStorage("downloadLyrics") private var savesLyrics = true
     @AppStorage("keepPlaylistsDownloaded") private var keepsPlaylists = true
 
@@ -48,9 +47,8 @@ private struct DownloadsPane: View {
                         Button("Choose…", action: chooseFolder)
                     }
                 }
-                Picker(selection: $quality) {
-                    Text("AAC (.m4a) · best available").tag(AudioQuality.best)
-                    Text("AAC (.m4a) · 128 kbps").tag(AudioQuality.standard)
+                LabeledContent {
+                    Text("AAC (.m4a) · 128 kbps")
                 } label: {
                     Text("Format")
                     Text("YouTube's own audio, not re-encoded.")

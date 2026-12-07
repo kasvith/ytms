@@ -235,6 +235,19 @@ extension YTMClient {
         return fresh
     }
 
+    /// A visitor ID of no account's, for the app clients' `/player`: signed in, `webConfig`'s is the
+    /// account's own, and would tie those anonymous requests to it.
+    /// ponytail: concurrent first callers each read the page; share one fetch if that ever matters.
+    func anonymousVisitorData() async -> String {
+        guard auth != nil else { return await webConfig().visitorData }
+        if let anonymousWeb, Date().timeIntervalSince(anonymousWeb.fetchedAt) < Self.webConfigTTL {
+            return anonymousWeb.visitorData
+        }
+        let fresh = await Self.scrapeWebConfig(session).0
+        anonymousWeb = fresh
+        return fresh.visitorData
+    }
+
     /// Read `ytcfg` from music.youtube.com's HTML. On failure: the hard-coded version and no
     /// visitor ID, dated so it's tried again after `webConfigRetry`.
     static func scrapeWebConfig(_ session: URLSession, cookie: String? = nil) async -> (WebConfig, HTTPURLResponse?) {

@@ -111,8 +111,7 @@ final class Downloads {
                 progress[id] = nil
                 continue
             }
-            let job = SongDownload(song: song, albumArtist: albumArtist(of: song), folder: folder,
-                                   quality: quality, lyrics: savesLyrics)
+            let job = SongDownload(song: song, albumArtist: albumArtist(of: song), folder: folder, lyrics: savesLyrics)
             let began = Date.now
             running[id] = Task {
                 do {
@@ -258,10 +257,6 @@ final class Downloads {
     private var folder: URL {
         UserDefaults.standard.string(forKey: "downloadFolder").map { URL(filePath: $0, directoryHint: .isDirectory) }
             ?? Self.defaultFolder
-    }
-
-    private var quality: AudioQuality {
-        UserDefaults.standard.string(forKey: "downloadQuality").flatMap(AudioQuality.init) ?? .best
     }
 
     private var savesLyrics: Bool { UserDefaults.standard.object(forKey: "downloadLyrics") as? Bool ?? true }

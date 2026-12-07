@@ -16,6 +16,8 @@ public actor YTMClient {
     var auth: (any InnerTubeAuth)?
     var web: WebConfig?
     var webTask: Task<WebConfig, Never>?
+    /// Signed in: a visitor ID of no account's, for the anonymous app clients (`anonymousVisitorData`).
+    var anonymousWeb: WebConfig?
     /// Per client name: whether googlevideo cuts its file URLs off at 1 MiB here.
     var cutOff: [String: Bool] = [:]
     /// The signed-in account's Premium status, once `account()` has learned it.
@@ -41,6 +43,7 @@ public actor YTMClient {
         self.auth = auth
         web = nil
         webTask = nil
+        anonymousWeb = nil   // one visitor ID across two accounts would tie them together
         isPremium = nil
         cutOff[ClientProfile.webRemix.name] = nil
     }
@@ -136,6 +139,17 @@ public actor YTMClient {
 
     /// A URL AVPlayer can play for `videoID`. Resolve again once `expiresAt` has passed.
     public func stream(videoID: String) async throws -> ResolvedStream {
-        await withPlaylist(try await resolveStream(videoID: videoID))
+        async let tracking = playbackTracking(videoID)
+        var stream = try await resolveStream(videoID: videoID)
+        if stream.tracking == nil { stream.tracking = await tracking }
+        return await withPlaylist(stream)
+    }
+
+    /// Signed in, the History URLs for a song streamed anonymously: from the account's web player,
+    /// asked as the song starts, as the site does. Asked only when the play is reported, YouTube
+    /// drops the report: it says more was played than the time since the ask.
+    func playbackTracking(_ videoID: String) async -> PlaybackTracking? {
+        guard auth != nil else { return nil }
+        return (try? await webPlayer(videoID)).flatMap(Self.tracking)
     }
 }

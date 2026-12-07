@@ -17,8 +17,7 @@ struct DownloadLiveTests {
         let folder = FileManager.default.temporaryDirectory.appending(path: "ytms-live-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
 
-        let job = SongDownload(song: DownloadedSong(track), albumArtist: "Queen", folder: folder,
-                               quality: .standard, lyrics: true)
+        let job = SongDownload(song: DownloadedSong(track), albumArtist: "Queen", folder: folder, lyrics: true)
         let began = Date.now
         let song = try await job.run(client: client) { _ in }
         let seconds = Date.now.timeIntervalSince(began)
