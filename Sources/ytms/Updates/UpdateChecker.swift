@@ -24,7 +24,8 @@ final class UpdateChecker {
     /// Why the last check failed, for Settings and Check for Updates…; nil once one gets through.
     private(set) var checkError: String?
 
-    /// This build's `CFBundleShortVersionString`. Nil under `swift run` (no bundle): the checker is off.
+    /// This build's `CFBundleShortVersionString`. Nil, so the checker is off, under `swift run` (no bundle)
+    /// and in ytms Dev, a debug build (package.sh): an update would replace it with the released app.
     let currentVersion: String?
 
     private static let lastCheckedKey = "updateLastChecked"
@@ -40,7 +41,8 @@ final class UpdateChecker {
 
     /// The parameters are for tests; the app uses GitHub, real notifications, and really restarts.
     init(
-        currentVersion: String? = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+        currentVersion: String? = Bundle.main.bundleIdentifier == UpdateInstaller.bundleID
+            ? Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String : nil,
         defaults: UserDefaults = .standard,
         fetch: @escaping @Sendable () async throws -> AppRelease? = AppRelease.fetchLatest,
         notify: @escaping @MainActor (AppRelease, String) async -> Void = UpdateNotifications.post,
@@ -65,7 +67,9 @@ final class UpdateChecker {
     /// minute, so Every 5 Minutes keeps to five and a changed setting or a long sleep is picked up
     /// without a timer per setting.
     func start() {
-        guard currentVersion != nil else { return devLog("update: no bundle version (swift run), not checking") }
+        guard currentVersion != nil else {
+            return devLog("update: not the released app (swift run or ytms Dev), not checking")
+        }
         schedule?.cancel()
         schedule = Task { [weak self] in
             try? await Task.sleep(for: .seconds(10))

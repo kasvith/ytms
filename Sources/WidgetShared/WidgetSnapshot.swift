@@ -77,11 +77,14 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
 extension WidgetSnapshot {
     /// `~/Library/Application Support/ytms/Widgets`, in ytms's own folder: the widget extension's
     /// entitlements let its sandbox read just this one (Packaging/Widgets.entitlements). The real home,
-    /// not the sandbox's container, which is what `NSHomeDirectory()` gives the extension.
+    /// not the sandbox's container, which is what `NSHomeDirectory()` gives the extension. A debug build,
+    /// ytms Dev, has `Widgets Dev`, so its widgets never show what an installed ytms plays (package.sh).
     public static let folder: URL = {
         let home = getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
+        let isDev = Bundle.main.bundleIdentifier?.hasPrefix("com.kasvith.ytms.dev") == true
+        let name = isDev ? "Widgets Dev" : "Widgets"
         return URL(filePath: home, directoryHint: .isDirectory)
-            .appending(path: "Library/Application Support/ytms/Widgets", directoryHint: .isDirectory)
+            .appending(path: "Library/Application Support/ytms/\(name)", directoryHint: .isDirectory)
     }()
 
     public static let fileName = "snapshot.json"

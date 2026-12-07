@@ -2,7 +2,8 @@
 #
 # Builds a release ytms.app bundle (Dock identity, bundle id com.kasvith.ytms) into dist/.
 # Usage: scripts/package.sh [--debug] [--open]
-#   --debug  a debug build instead, with the dev harness MCP server on 127.0.0.1:47811 (see .mcp.json)
+#   --debug  a debug build instead, "ytms Dev" (com.kasvith.ytms.dev), with the dev harness MCP server
+#            on 127.0.0.1:47811 (see .mcp.json)
 #
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -108,6 +109,20 @@ if [ -n "${VERSION:-}" ]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" "$WIDGETS/Contents/Info.plist"
 fi
 
+# A debug build is an app of its own, "ytms Dev". Under the released id it would be the installed ytms
+# to macOS: the two would share, and fight over, the widgets, the notifications and the settings. Its
+# widgets read Widgets Dev (WidgetSnapshot.folder), and its update checker is off (UpdateChecker).
+ENTITLEMENTS=Packaging/Widgets.entitlements
+if [ "$CONFIG" = debug ]; then
+    echo "▸ Naming it ytms Dev (com.kasvith.ytms.dev)…"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.kasvith.ytms.dev" -c "Set :CFBundleName ytms Dev" \
+        -c "Set :CFBundleDisplayName ytms Dev" "$APP/Contents/Info.plist"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.kasvith.ytms.dev.widgets" \
+        -c "Set :CFBundleDisplayName ytms Dev" "$WIDGETS/Contents/Info.plist"
+    ENTITLEMENTS="$(mktemp)"
+    sed 's|ytms/Widgets/|ytms/Widgets Dev/|' Packaging/Widgets.entitlements > "$ENTITLEMENTS"
+fi
+
 # The Keychain ties the saved session to the signing team: an Apple Development certificate (free
 # with an Apple ID, made in Xcode › Settings › Accounts) keeps it the same app from build to build,
 # so it stops asking after every rebuild. Without a team, it's tied to the exact build. Failing that,
@@ -121,7 +136,7 @@ else
     IDENTITY=-
 fi
 # Inside out: the widget extension (sandboxed, as macOS requires of one) first, then the app that seals it.
-codesign --force --sign "$IDENTITY" --entitlements Packaging/Widgets.entitlements "$WIDGETS"
+codesign --force --sign "$IDENTITY" --entitlements "$ENTITLEMENTS" "$WIDGETS"
 codesign --force --sign "$IDENTITY" "$APP"
 
 echo "▸ Verifying signature…"
