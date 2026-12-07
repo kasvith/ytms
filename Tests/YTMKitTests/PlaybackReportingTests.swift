@@ -19,7 +19,7 @@ struct PlaybackReporting {
         let url = try #require(YTMClient.ping(base, cpn: "n0nce", played: 31.5, watched: true))
         let items = Dictionary(uniqueKeysWithValues: (URLComponents(url: url, resolvingAgainstBaseURL: false)?
             .queryItems ?? []).map { ($0.name, $0.value ?? "") })
-        #expect(items == ["docid": "abc", "len": "200", "ver": "2", "cpn": "n0nce",
+        #expect(items == ["docid": "abc", "len": "200", "ver": "2", "c": "WEB_REMIX", "cpn": "n0nce",
                           "cmt": "31.500", "st": "0", "et": "31.500"], "its own cmt replaced, not doubled")
     }
 }
