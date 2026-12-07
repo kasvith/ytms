@@ -91,12 +91,9 @@ struct NowPlayingLCD: View {
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: showsScrubber)
         .help(player.lastError ?? "")
-        .onAppear(perform: WindowPress.watch)
     }
 
-    /// Not at the end of a press that dragged the window by the song: that's no click.
     private func open() {
-        guard !WindowPress.movedWindow else { return }
         showsNowPlaying?.wrappedValue = true
     }
 
