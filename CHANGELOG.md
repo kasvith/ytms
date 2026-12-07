@@ -2,6 +2,16 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.9] - 2026-12-07
+
+### Features
+
+- A wider Settings window
+
+### Bug Fixes
+
+- The window stays under the pointer when dragged from one display to another
+
 ## [0.0.8] - 2026-12-07
 
 ### Features
