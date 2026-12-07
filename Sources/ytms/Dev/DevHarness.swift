@@ -5,8 +5,10 @@ import YTMKit
 /// A line for the dev harness's log; a no-op in release builds.
 @MainActor func devLog(_ line: @autoclosure () -> String) {
     #if DEBUG
-    DevHarness.log.append("\(Date.now.formatted(.dateTime.hour().minute().second())) \(line())")
+    let entry = "\(Date.now.formatted(.dateTime.hour().minute().second())) \(line())"
+    DevHarness.log.append(entry)
     if DevHarness.log.count > 300 { DevHarness.log.removeFirst(DevHarness.log.count - 300) }
+    DevHarness.logFile?.write(Data((entry + "\n").utf8))
     #endif
 }
 
@@ -31,6 +33,13 @@ import Network
 final class DevHarness {
     static let port: NWEndpoint.Port = 47811
     static var log: [String] = []
+    /// The log on disk too, unbuffered, so the lines just before a crash are still there:
+    /// ~/Library/Logs/ytms-dev.log, started afresh each launch.
+    static let logFile: FileHandle? = {
+        let url = URL.libraryDirectory.appending(path: "Logs/ytms-dev.log")
+        FileManager.default.createFile(atPath: url.path, contents: nil)
+        return try? FileHandle(forWritingTo: url)
+    }()
     private static var running: DevHarness?
 
     private let player: Player

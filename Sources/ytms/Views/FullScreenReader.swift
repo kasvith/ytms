@@ -36,6 +36,24 @@ struct FullScreenReader: NSViewRepresentable {
                 }
                 observers.append(observer)
             }
+            #if DEBUG
+            // For the layout-loop crash: each size the window is given, as it's given.
+            observers.append(NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification,
+                                                                    object: window, queue: nil) { [weak window] _ in
+                MainActor.assumeIsolated {
+                    guard let window else { return }
+                    let size = window.frame.size, insets = window.contentView?.safeAreaInsets
+                    devLog("window: \(Int(size.width))×\(Int(size.height)), safe area top \(insets?.top ?? -1)"
+                           + (window.styleMask.contains(.fullScreen) ? ", full screen" : ""))
+                }
+            })
+            for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+                observers.append(NotificationCenter.default.addObserver(forName: name, object: window,
+                                                                        queue: .main) { _ in
+                    MainActor.assumeIsolated { devLog("window: \(name.rawValue)") }
+                })
+            }
+            #endif
         }
     }
 }
