@@ -2,6 +2,13 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.5] - 2026-12-07
+
+### Features
+
+- Smart crossfade ends the fade where the music does, so a silent outro never leaves dead air, and Settings › Playback draws the fade
+- Desktop widgets show what's playing in three sizes, with play/pause, previous, next, like and Up Next
+
 ## [0.0.4] - 2026-12-07
 
 ### Features
