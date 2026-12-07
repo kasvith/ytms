@@ -2,6 +2,16 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.4] - 2026-12-07
+
+### Features
+
+- Ytms checks for updates every 5 minutes, so a fix reaches you soon after it's out
+
+### Bug Fixes
+
+- Leaving full screen with the menu bar down no longer hangs or crashes ytms
+
 ## [0.0.3] - 2026-12-07
 
 ### Features
