@@ -1,3 +1,4 @@
+import { anonymousStreams } from './site';
 // The how-to guides (src/pages/guides/[guide].astro), and the same text for /llms-full.txt. Each one answers
 // a question people search for, straight answer first, then the honest options, then ytms. Every claim about
 // Google's or anyone else's app is checked against their own docs (support.google.com/youtubemusic,
@@ -86,7 +87,7 @@ export const guides: Guide[] = [
         ['Offline downloads', 'No', 'No', 'Songs, albums and playlists'],
         ['Crossfade', 'No', 'No', '1 to 12 seconds, three curves'],
         ['Menu bar player', 'No', 'No', 'Yes, with Up Next and a sleep timer'],
-        ['Price', 'Free with ads, or Premium', 'Free with ads, or Premium', 'Free and open source; Premium streams at 256 kbps'],
+        ['Price', 'Free with ads, or Premium', 'Free with ads, or Premium', anonymousStreams ? 'Free and open source' : 'Free and open source; Premium streams at 256 kbps'],
       ],
     },
     ytms: {
@@ -160,7 +161,7 @@ export const guides: Guide[] = [
       { q: 'Does YouTube Music have crossfade on Android or iPhone?', a: 'Google’s YouTube Music help doesn’t describe a crossfade setting on any platform. Reports in December 2026 of an unreleased crossfade setting in the Android app haven’t been confirmed by Google.' },
       { q: 'Does ytms crossfade between songs on the same album?', a: 'Not by default: songs from the same album, played in order, run straight into each other with no fade. Turn off Albums in order play gapless in Settings › Playback to crossfade them too.' },
       { q: 'Does crossfade work over AirPlay?', a: 'Over AirPlay, ytms changes songs with a clean cut instead of a fade.' },
-      { q: 'Do I need YouTube Music Premium for crossfade in ytms?', a: 'No. Crossfade works with any account. Premium streams at 256 kbps instead of 128.' },
+      { q: 'Do I need YouTube Music Premium for crossfade in ytms?', a: anonymousStreams ? 'No. Crossfade works with any account.' : 'No. Crossfade works with any account. Premium streams at 256 kbps instead of 128.' },
     ],
     compare: ['youtube-music-web', 'pear-desktop'],
   },

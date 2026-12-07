@@ -56,6 +56,10 @@ async function fetchReleases(): Promise<Release[]> {
 
 export const releases = await fetchReleases();
 export const release: Release | undefined = releases[0];
+// Every song streams anonymously as AAC at 128 kbps from the release that ships it (an app change, not released
+// yet); until then the site keeps the 256 kbps Premium copy. Set the version once the app session names it.
+const anonymousStreamsSince: string | undefined = undefined;
+export const anonymousStreams = anonymousStreamsSince !== undefined && shipped(anonymousStreamsSince);
 // Whether the latest release has version v. A feature or card tagged `since` stays off the site (and llms.txt)
 // until the changelog has that version, so it goes live with the release's rebuild, not before.
 export function shipped(v?: string): boolean {
@@ -155,7 +159,9 @@ export const integrations: { title: string; body: string }[] = [
 export const highlights = ([
   { icon: 'glass', title: 'Liquid Glass, or not', body: 'The sidebar, toolbar, player and panels are Liquid Glass and pick up the artwork behind them. Prefer solid? One switch in Settings › Appearance turns it off, and Reduce Transparency does too.', short: 'The sidebar, toolbar and player are Liquid Glass and pick up the artwork behind them. Prefer solid? One switch in Settings › Appearance, or Reduce Transparency.' },
   { icon: 'layout', title: 'Three player styles', body: 'A capsule in the toolbar, like Music (the default), a glass bar floating at the bottom, or a card in the sidebar, picked in Settings › Appearance.', short: 'A capsule in the toolbar like Music’s, a floating bar, or a card in the sidebar.' },
-  { icon: 'wave', title: 'Premium sounds like Premium', body: 'Signed in with YouTube Music Premium, songs stream as AAC at 256 kbps, through AVFoundation, with AirPlay and background audio built in. Without Premium, they play at 128 kbps.', short: '256 kbps with Premium, 128 without.' },
+  anonymousStreams
+    ? { icon: 'wave', title: 'Your account stays out of it', body: 'Songs stream anonymously as AAC at 128 kbps, through AVFoundation, with AirPlay and background audio built in. ytms uses your sign-in only for songs that need it, like Premium-only ones, and to keep your history.', short: 'Songs stream anonymously, as AAC. Your sign-in is used only where it’s needed.' }
+    : { icon: 'wave', title: 'Premium sounds like Premium', body: 'Signed in with YouTube Music Premium, songs stream as AAC at 256 kbps, through AVFoundation, with AirPlay and background audio built in. Without Premium, they play at 128 kbps.', short: '256 kbps with Premium, 128 without.' },
   { icon: 'mac', title: 'Follows your Mac', body: 'Light or dark, your accent colour (ytms red with Multicolor), Reduce Motion and Reduce Transparency, all from System Settings, and the theme can be set in the app.', short: 'Light or dark, your accent colour, Reduce Motion and Reduce Transparency, straight from System Settings.' },
   { icon: 'playlist', title: 'Your whole library', body: 'Home, Explore, search, radio and Autoplay, plus your playlists, albums, artists, Liked songs and History. Make playlists and add to them; what you play goes into your YouTube Music history.', short: 'Home, Explore, radio and Autoplay, your playlists, albums, artists, Liked songs and History. What you play goes into your YouTube Music history.' },
   { icon: 'download', title: 'Offline downloads', body: 'Download songs, albums and playlists, then play them with no connection, from the Downloads page.', short: 'Songs, albums and playlists, to play with no connection.' },
@@ -184,7 +190,9 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: 'Do I need YouTube Music Premium?',
-    a: 'ytms is built around Premium: signed in with Premium, songs stream as AAC at 256 kbps. Without Premium, they play as AAC at 128 kbps.',
+    a: anonymousStreams
+      ? 'No. ytms streams every song anonymously, as AAC at 128 kbps, so Premium doesn’t change the sound. It still unlocks the songs that are only for Premium members.'
+      : 'ytms is built around Premium: signed in with Premium, songs stream as AAC at 256 kbps. Without Premium, they play as AAC at 128 kbps.',
   },
   {
     q: 'Which Macs does it run on?',
