@@ -70,9 +70,14 @@ struct NowPlayingLCD: View {
         }
         .modifier(PlayerSurface(cornerRadius: 14))
         .help(player.lastError ?? "")
+        .onAppear(perform: WindowPress.watch)
     }
 
-    private func open() { showsNowPlaying?.wrappedValue = true }
+    /// Not at the end of a press that dragged the window by the song: that's no click.
+    private func open() {
+        guard !WindowPress.movedWindow else { return }
+        showsNowPlaying?.wrappedValue = true
+    }
 
     private var title: String {
         guard let current = player.current else { return MainWindow.title }
