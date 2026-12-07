@@ -2,6 +2,16 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.7] - 2026-12-07
+
+### Features
+
+- Scrub the song from the toolbar, with the times either side
+
+### Bug Fixes
+
+- Dragging the window by the song display no longer opens Now Playing
+
 ## [0.0.6] - 2026-12-07
 
 ### Features
