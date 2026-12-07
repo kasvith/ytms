@@ -19,7 +19,7 @@ struct SettingsView: View {
             Tab("Downloads", systemImage: "arrow.down.to.line", value: .downloads) { DownloadsPane() }
             Tab("Account", systemImage: "person.crop.circle", value: .account) { AccountPane() }
         }
-        .frame(width: 540)
+        .frame(width: 600)
         // The window's first focus, and again on each pane: with keyboard navigation on, the first
         // control (Appearance's Toolbar tile) took it, and its ring read as a second selection.
         // Tab still moves through the controls, ring and all.
