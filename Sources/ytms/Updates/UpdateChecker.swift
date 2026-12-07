@@ -25,7 +25,7 @@ final class UpdateChecker {
     private(set) var checkError: String?
 
     /// This build's `CFBundleShortVersionString`. Nil, so the checker is off, under `swift run` (no bundle)
-    /// and in ytms Dev, a debug build (package.sh): an update would replace it with the released app.
+    /// and in ytms-dev, a debug build (package.sh): an update would replace it with the released app.
     let currentVersion: String?
 
     private static let lastCheckedKey = "updateLastChecked"
@@ -68,7 +68,7 @@ final class UpdateChecker {
     /// without a timer per setting.
     func start() {
         guard currentVersion != nil else {
-            return devLog("update: not the released app (swift run or ytms Dev), not checking")
+            return devLog("update: not the released app (swift run or ytms-dev), not checking")
         }
         schedule?.cancel()
         schedule = Task { [weak self] in

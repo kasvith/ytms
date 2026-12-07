@@ -75,7 +75,7 @@ struct NowPlayingLCD: View {
     private func open() { showsNowPlaying?.wrappedValue = true }
 
     private var title: String {
-        guard let current = player.current else { return "ytms" }
+        guard let current = player.current else { return MainWindow.title }
         if let fade = player.fade, player.queue.indices.contains(fade.to), player.index != fade.to {
             return "\(current.title)  →  \(player.queue[fade.to].title)"
         }

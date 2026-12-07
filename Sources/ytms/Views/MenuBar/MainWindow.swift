@@ -6,6 +6,9 @@ import SwiftUI
 /// are never on screen together.
 @MainActor
 enum MainWindow {
+    /// The app's name, which the Window menu and an empty player show: ytms, or ytms-dev in a debug build.
+    static let title = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "ytms"
+
     static func show(_ openWindow: OpenWindowAction) {
         if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
             if window.isMiniaturized { window.deminiaturize(nil) }

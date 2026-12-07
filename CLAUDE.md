@@ -18,7 +18,7 @@ swift build                 # compile; the source of truth
 swift test                  # Swift Testing; YTMKit tests run offline against recorded fixtures
 swift run ytms              # launch the app unbundled (no Dock identity; fine for dev)
 ./scripts/package.sh        # build release + assemble and ad-hoc sign dist/ytms.app (--open to launch)
-./scripts/package.sh --debug --open   # debug app "ytms Dev" (com.kasvith.ytms.dev) with the dev harness
+./scripts/package.sh --debug --open   # debug app dist/ytms-dev.app (com.kasvith.ytms.dev), dev harness
 ./scripts/lint.sh          # CI's lint: the SwiftLint .swiftlint.yml pins, non-strict (only errors fail)
 ```
 

@@ -28,7 +28,7 @@ struct PlayerCommands: Commands {
             .disabled(nowPlaying == nil)
         }
         CommandGroup(before: .windowList) {
-            Button("ytms") { MainWindow.show(openWindow) }
+            Button(MainWindow.title) { MainWindow.show(openWindow) }
                 .keyboardShortcut("0")
             Button("Switch to Mini Player") { MiniPlayer.show(openWindow) }
                 .keyboardShortcut("m", modifiers: [.command, .option])

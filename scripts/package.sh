@@ -2,15 +2,13 @@
 #
 # Builds a release ytms.app bundle (Dock identity, bundle id com.kasvith.ytms) into dist/.
 # Usage: scripts/package.sh [--debug] [--open]
-#   --debug  a debug build instead, "ytms Dev" (com.kasvith.ytms.dev), with the dev harness MCP server
-#            on 127.0.0.1:47811 (see .mcp.json)
+#   --debug  a debug build instead, dist/ytms-dev.app (com.kasvith.ytms.dev), with the dev harness MCP
+#            server on 127.0.0.1:47811 (see .mcp.json)
 #
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP_NAME="ytms"
 DIST="dist"
-APP="$DIST/$APP_NAME.app"
 
 CONFIG=release
 OPEN=false
@@ -21,6 +19,10 @@ for arg in "$@"; do
         *) echo "unknown option $arg" >&2; exit 1 ;;
     esac
 done
+# A debug build is ytms-dev, an app of its own (below): its bundle, executable and name.
+APP_NAME="ytms"
+[ "$CONFIG" = debug ] && APP_NAME="ytms-dev"
+APP="$DIST/$APP_NAME.app"
 
 echo "▸ Building ${CONFIG}…"
 swift build -c "$CONFIG"
@@ -30,7 +32,7 @@ echo "▸ Assembling $APP_NAME.app…"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-cp "$RELEASE_DIR/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
+cp "$RELEASE_DIR/ytms" "$APP/Contents/MacOS/$APP_NAME"
 cp "Packaging/Info.plist"   "$APP/Contents/Info.plist"
 # The icon: "Two into one", from its 1024 px master (the art keeps the macOS grid's transparent margin).
 # ponytail: one look only; dark, clear and tinted need an Icon Composer .icon compiled by actool.
@@ -109,16 +111,16 @@ if [ -n "${VERSION:-}" ]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" "$WIDGETS/Contents/Info.plist"
 fi
 
-# A debug build is an app of its own, "ytms Dev". Under the released id it would be the installed ytms
+# A debug build is an app of its own, ytms-dev. Under the released id it would be the installed ytms
 # to macOS: the two would share, and fight over, the widgets, the notifications and the settings. Its
 # widgets read Widgets Dev (WidgetSnapshot.folder), and its update checker is off (UpdateChecker).
 ENTITLEMENTS=Packaging/Widgets.entitlements
 if [ "$CONFIG" = debug ]; then
-    echo "▸ Naming it ytms Dev (com.kasvith.ytms.dev)…"
-    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.kasvith.ytms.dev" -c "Set :CFBundleName ytms Dev" \
-        -c "Set :CFBundleDisplayName ytms Dev" "$APP/Contents/Info.plist"
+    echo "▸ Naming it ytms-dev (com.kasvith.ytms.dev)…"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.kasvith.ytms.dev" -c "Set :CFBundleExecutable ytms-dev" \
+        -c "Set :CFBundleName ytms-dev" -c "Set :CFBundleDisplayName ytms-dev" "$APP/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.kasvith.ytms.dev.widgets" \
-        -c "Set :CFBundleDisplayName ytms Dev" "$WIDGETS/Contents/Info.plist"
+        -c "Set :CFBundleDisplayName ytms-dev" "$WIDGETS/Contents/Info.plist"
     ENTITLEMENTS="$(mktemp)"
     sed 's|ytms/Widgets/|ytms/Widgets Dev/|' Packaging/Widgets.entitlements > "$ENTITLEMENTS"
 fi
