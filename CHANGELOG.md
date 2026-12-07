@@ -2,6 +2,16 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.6] - 2026-12-07
+
+### Features
+
+- Songs stream anonymously, keeping your account out of it
+
+### Bug Fixes
+
+- Songs you play reach your YouTube Music History
+
 ## [0.0.5] - 2026-12-07
 
 ### Features
