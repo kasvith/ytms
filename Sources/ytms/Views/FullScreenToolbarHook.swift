@@ -9,6 +9,12 @@ import SwiftUI
 final class FullScreenReveal {
     fileprivate(set) var isShown = false
     fileprivate(set) var offset: CGFloat = 0
+
+    /// Only ever on the views that move (`.animation(_:value:)`), never `withAnimation`: an animated
+    /// transaction reaches the window's own size, and leaving full screen under one sent the window's
+    /// width up by the full-screen difference on every layout pass, until AppKit gave up (a hang, or
+    /// a crash).
+    static let slide = Animation.easeInOut(duration: 0.25)
 }
 
 extension View {
@@ -20,9 +26,12 @@ extension View {
 
 private struct FollowsMenuBar: ViewModifier {
     let reveal: FullScreenReveal?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.offset(y: reveal?.offset ?? 0)
+        content
+            .offset(y: reveal?.offset ?? 0)
+            .animation(reduceMotion ? nil : FullScreenReveal.slide, value: reveal?.offset)
     }
 }
 
@@ -60,7 +69,10 @@ struct FullScreenToolbarHook: NSViewRepresentable {
             guard let window else { return }
             guard NSStringFromClass(type(of: window)).contains("FullScreen") else {
                 mainWindow = window
-                set(shown: false, offset: 0)
+                // Back from full screen, mid AppKit's own resize: in place at once, no animation.
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { set(shown: false, offset: 0) }
                 return
             }
             observer = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: window,
@@ -102,10 +114,7 @@ struct FullScreenToolbarHook: NSViewRepresentable {
         /// Only what changed: each set redraws what reads it.
         private func set(shown: Bool, offset: CGFloat) {
             if reveal.isShown != shown { reveal.isShown = shown }
-            if reveal.offset != offset {
-                let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { reveal.offset = offset }
-            }
+            if reveal.offset != offset { reveal.offset = offset }
         }
 
         private static func clearBand(of window: NSWindow) {
@@ -129,6 +138,7 @@ struct MenuBarBackdrop: View {
     /// The bar's height, with the space above it.
     let barHeight: CGFloat
     private let fade: CGFloat = 22
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Rectangle()
@@ -142,6 +152,7 @@ struct MenuBarBackdrop: View {
             .frame(height: barHeight + reveal.offset + fade)
             .offset(y: fade)
             .opacity(min(1, reveal.offset / 12))
+            .animation(reduceMotion ? nil : FullScreenReveal.slide, value: reveal.offset)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
