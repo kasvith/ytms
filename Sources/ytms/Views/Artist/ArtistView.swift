@@ -14,7 +14,7 @@ struct ArtistView: View {
         ScrollView {
             if let artist {
                 LazyVStack(alignment: .leading, spacing: 28) {
-                    ArtistHero(artist: artist)
+                    ArtistHero(artist: artist, browseID: browseID)
                     HStack(alignment: .top, spacing: 28) {
                         if let top = artist.topSongs {
                             ArtistTopSongs(tracks: top, allSongs: artist.songsPlaylist, source: artist.name)

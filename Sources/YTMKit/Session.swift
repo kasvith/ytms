@@ -195,6 +195,13 @@ extension YTMClient {
         _ = try await call("like/\(rating.rawValue)", ["target": ["videoId": .string(videoID)]])
     }
 
+    /// Subscribes the signed-in account to a channel (`ArtistPage.channelID`), or unsubscribes it.
+    public func subscribe(_ channelID: String, _ subscribed: Bool) async throws {
+        guard auth != nil else { throw YTMError.signedOut }
+        _ = try await call(subscribed ? "subscription/subscribe" : "subscription/unsubscribe",
+                           ["channelIds": [.string(channelID)]])
+    }
+
     /// Premium, read from youtube.com's top bar logo as yt-dlp does; nil when the check fails.
     func premiumStatus() async -> Bool? {
         guard let browse = try? await call("browse", ["browseId": "FEwhat_to_watch"], as: .web) else { return nil }

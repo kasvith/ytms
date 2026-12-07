@@ -113,7 +113,13 @@ enum Pages {
             (text(list["title"]), list["contents"])
         }
         let items = contents.array.compactMap { item($0, labelled: labelled) }
-        return items.isEmpty ? nil : Shelf(title: title, items: items)
+        let header = carousel["header"]["musicCarouselShelfBasicHeaderRenderer"]
+        let more = [header["moreContentButton"]["buttonRenderer"]["navigationEndpoint"],
+                    header["title"]["runs"][0]["navigationEndpoint"],
+                    list["bottomEndpoint"], list["title"]["runs"][0]["navigationEndpoint"]]
+            .lazy.map { $0["browseEndpoint"] }.first { $0["browseId"].string != nil }
+        let seeAll = more.map { SeeAll(browseID: $0["browseId"].string ?? "", params: $0["params"].string) }
+        return items.isEmpty ? nil : Shelf(title: title, items: items, seeAll: seeAll)
     }
 
     static func item(_ v: JSON, labelled: Bool) -> ShelfItem? {

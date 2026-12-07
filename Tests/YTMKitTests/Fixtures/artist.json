@@ -1735,6 +1735,57 @@
            ],
            "itemSize": "COLLECTION_STYLE_ITEM_SIZE_MEDIUM"
           }
+         },
+         {
+          "musicDescriptionShelfRenderer": {
+           "header": {
+            "runs": [
+             {
+              "text": "About"
+             }
+            ]
+           },
+           "subheader": {
+            "runs": [
+             {
+              "text": "11,628,404,989 views"
+             }
+            ]
+           },
+           "description": {
+            "runs": [
+             {
+              "text": "Queen are a British rock band formed in London in 1970 by Freddie Mercury, Brian May, and Roger Taylor, and later joined by John Deacon. Their earliest works were influenced by progressive rock, hard rock and heavy metal, but the band gradually ventured into more conventional and radio-friendly works by incorporating further styles, such as arena rock and pop rock.\nBefore forming Queen, May and Taylor had played together in the band Smile. Mercury was a fan of Smile and encouraged them to experiment with more elaborate stage and recording techniques. He joined in 1970 and suggested the name \"Queen\". Deacon was recruited in February 1971, before the band released their self-titled debut album in 1973. Queen first charted in the UK with their second album, Queen II, in 1974. Sheer Heart Attack later that year and A Night at the Opera in 1975 brought them international success. The latter featured \"Bohemian Rhapsody\", which topped the UK singles chart for nine weeks and helped popularise the music video format. The band's 1977 album News of the World contained \"We Will Rock You\" and \"We Are the Champions\", which have become anthems at sporting events.\n\nFrom Wikipedia ("
+             },
+             {
+              "text": "https://en.wikipedia.org/wiki/Queen_(...",
+              "navigationEndpoint": {
+               "clickTrackingParams": "CA8QiPgDGAoiEwiU6sCdx8GYAxUmLrcAHQHqH8rKAQT-b7eD",
+               "urlEndpoint": {
+                "url": "https://en.wikipedia.org/wiki/Queen_(band)",
+                "target": "TARGET_NEW_WINDOW"
+               }
+              }
+             },
+             {
+              "text": ") under Creative Commons Attribution CC-BY-SA 3.0 ("
+             },
+             {
+              "text": "http://creativecommons.org/licenses/b...",
+              "navigationEndpoint": {
+               "clickTrackingParams": "CA8QiPgDGAoiEwiU6sCdx8GYAxUmLrcAHQHqH8rKAQT-b7eD",
+               "urlEndpoint": {
+                "url": "http://creativecommons.org/licenses/by-sa/3.0/legalcode",
+                "target": "TARGET_NEW_WINDOW"
+               }
+              }
+             },
+             {
+              "text": ")"
+             }
+            ]
+           }
+          }
          }
         ]
        }
@@ -1805,6 +1856,60 @@
       }
      }
     }
+   },
+   "subscriptionButton": {
+    "subscribeButtonRenderer": {
+     "subscriberCountText": {
+      "runs": [
+       {
+        "text": "19.2M"
+       }
+      ]
+     },
+     "subscribed": false,
+     "type": "FREE",
+     "channelId": "UCiMhD4jzUqG-IgPzUmmytRQ",
+     "shortSubscriberCountText": {
+      "runs": [
+       {
+        "text": "19.2M"
+       }
+      ]
+     }
+    }
+   },
+   "description": {
+    "runs": [
+     {
+      "text": "Queen are a British rock band formed in London in 1970 by Freddie Mercury, Brian May, and Roger Taylor, and later joined by John Deacon. Their earliest works were influenced by progressive rock, hard rock and heavy metal, but the band gradually ventured into more conventional and radio-friendly works by incorporating further styles, such as arena rock and pop rock.\nBefore forming Queen, May and Taylor had played together in the band Smile. Mercury was a fan of Smile and encouraged them to experiment with more elaborate stage and recording techniques. He joined in 1970 and suggested the name \"Queen\". Deacon was recruited in February 1971, before the band released their self-titled debut album in 1973. Queen first charted in the UK with their second album, Queen II, in 1974. Sheer Heart Attack later that year and A Night at the Opera in 1975 brought them international success. The latter featured \"Bohemian Rhapsody\", which topped the UK singles chart for nine weeks and helped popularise the music video format. The band's 1977 album News of the World contained \"We Will Rock You\" and \"We Are the Champions\", which have become anthems at sporting events.\n\nFrom Wikipedia ("
+     },
+     {
+      "text": "https://en.wikipedia.org/wiki/Queen_(...",
+      "navigationEndpoint": {
+       "clickTrackingParams": "CAEQ-NwCIhMIlOrAncfBmAMVJi63AB0B6h_KygEE_m-3gw==",
+       "urlEndpoint": {
+        "url": "https://en.wikipedia.org/wiki/Queen_(band)",
+        "target": "TARGET_NEW_WINDOW"
+       }
+      }
+     },
+     {
+      "text": ") under Creative Commons Attribution CC-BY-SA 3.0 ("
+     },
+     {
+      "text": "http://creativecommons.org/licenses/b...",
+      "navigationEndpoint": {
+       "clickTrackingParams": "CAEQ-NwCIhMIlOrAncfBmAMVJi63AB0B6h_KygEE_m-3gw==",
+       "urlEndpoint": {
+        "url": "http://creativecommons.org/licenses/by-sa/3.0/legalcode",
+        "target": "TARGET_NEW_WINDOW"
+       }
+      }
+     },
+     {
+      "text": ")"
+     }
+    ]
    }
   }
  },

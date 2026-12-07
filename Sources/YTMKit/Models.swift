@@ -133,11 +133,21 @@ public struct Shelf: Sendable, Hashable, Identifiable {
     /// Nil for search's flat result list, which YouTube Music shows without a heading.
     public let title: String?
     public let items: [ShelfItem]
+    /// Where its See all leads, when YouTube Music gives it one: an artist's Videos, every one of them
+    /// as a playlist (`VL…`), or a page to `browse(_:params:)`.
+    public let seeAll: SeeAll?
 
-    public init(title: String?, items: [ShelfItem]) {
+    public init(title: String?, items: [ShelfItem], seeAll: SeeAll? = nil) {
         self.title = title
         self.items = items
+        self.seeAll = seeAll
     }
+}
+
+/// The page a shelf's See all opens.
+public struct SeeAll: Sendable, Hashable {
+    public let browseID: String
+    public let params: String?
 }
 
 /// One of Home's mood chips ("Energize", "Relax"): `home(chip:)` loads the feed for it.
@@ -190,6 +200,16 @@ public struct ArtistPage: Sendable, Hashable {
     public let songsPlaylist: String?
     /// Their mix (`RDEM…`), for `radio(playlistID:)`: the page's Radio button.
     public let radio: String?
+    /// "1.39M monthly audience", as YouTube Music puts it.
+    public let audience: String?
+    /// The channel `subscribe(_:_:)` takes (not always the page's own `UC…`), its subscribers ("113K"),
+    /// and whether the account subscribes to it.
+    public let channelID: String?
+    public let subscribers: String?
+    public let isSubscribed: Bool
+    /// About them, when YouTube Music has something to say; and their total views ("11,628,404,989 views").
+    public let bio: String?
+    public let views: String?
 }
 
 public enum SearchFilter: String, Sendable, Hashable, CaseIterable {

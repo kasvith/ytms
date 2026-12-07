@@ -46,10 +46,17 @@ extension Pages {
         let square = thumbnailList(v["microformat"]["microformatDataRenderer"]["thumbnail"]["thumbnails"])
         let songs = contents.array.lazy
             .compactMap { $0["musicShelfRenderer"]["bottomEndpoint"]["browseEndpoint"]["browseId"].string }.first
+        let subscribe = h["subscriptionButton"]["subscribeButtonRenderer"]
+        let about = contents.array.lazy.map { $0["musicDescriptionShelfRenderer"] }.first { !$0.isNull }
         return ArtistPage(name: name, banner: thumbnails(h["thumbnail"]),
                           portrait: square.isEmpty ? thumbnails(h["foregroundThumbnail"]) : square,
                           shelves: shelves(contents), songsPlaylist: songs,
-                          radio: h["startRadioButton"]["buttonRenderer"]["navigationEndpoint"]["watchEndpoint"]["playlistId"].string)
+                          radio: h["startRadioButton"]["buttonRenderer"]["navigationEndpoint"]["watchEndpoint"]["playlistId"].string,
+                          audience: text(h["monthlyListenerCount"]), channelID: subscribe["channelId"].string,
+                          subscribers: text(subscribe["subscriberCountText"]),
+                          isSubscribed: subscribe["subscribed"].bool ?? false,
+                          bio: text(h["description"]) ?? about.flatMap { text($0["description"]) },
+                          views: about.flatMap { text($0["subheader"]) })
     }
 
     /// A radio's songs: `next`'s queue panel (an item may come wrapped with its other version),

@@ -167,6 +167,15 @@ final class Changes: @unchecked Sendable {
         #expect(song.title == "Bohemian Rhapsody")
         #expect(song.album?.name == "A Night At The Opera")
         #expect(page.shelves.map(\.title).contains("Fans might also like"))
+        #expect(page.audience == "137M monthly audience")
+        #expect(page.channelID == "UCiMhD4jzUqG-IgPzUmmytRQ", "the channel to subscribe to, not the page's own id")
+        #expect(page.subscribers == "19.2M")
+        #expect(page.isSubscribed == false)
+        #expect(page.bio?.hasPrefix("Queen are a British rock band") == true)
+        #expect(page.views == "11,628,404,989 views")
+        let videos = try #require(page.shelves.first { $0.title == "Videos" })
+        #expect(videos.seeAll?.browseID == "VLOLAK5uy_nFWSox8t-k2hfaje-z548hiENz58GJYmk", "every video, as a playlist")
+        #expect(page.shelves.first { $0.title == "Fans might also like" }?.seeAll == nil)
         #expect(Pages.artist(try fixture("album")) == nil)
     }
 
