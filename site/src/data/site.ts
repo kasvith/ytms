@@ -56,10 +56,9 @@ async function fetchReleases(): Promise<Release[]> {
 
 export const releases = await fetchReleases();
 export const release: Release | undefined = releases[0];
-// Every song streams anonymously as AAC at 128 kbps from the release that ships it (an app change, not released
-// yet); until then the site keeps the 256 kbps Premium copy. Set the version once the app session names it.
-const anonymousStreamsSince: string | undefined = undefined;
-export const anonymousStreams = anonymousStreamsSince !== undefined && shipped(anonymousStreamsSince);
+// From 0.0.6 every song streams anonymously as AAC at 128 kbps (before, Premium streamed 256 kbps), and plays reach
+// YouTube Music History (before, the reports never landed).
+export const anonymousStreams = shipped('0.0.6');
 // Whether the latest release has version v. A feature or card tagged `since` stays off the site (and llms.txt)
 // until the changelog has that version, so it goes live with the release's rebuild, not before.
 export function shipped(v?: string): boolean {
@@ -163,7 +162,7 @@ export const highlights = ([
     ? { icon: 'wave', title: 'Your account stays out of it', body: 'Songs stream anonymously as AAC at 128 kbps, through AVFoundation, with AirPlay and background audio built in. ytms uses your sign-in only for songs that need it, like Premium-only ones, and to keep your history.', short: 'Songs stream anonymously, as AAC. Your sign-in is used only where it’s needed.' }
     : { icon: 'wave', title: 'Premium sounds like Premium', body: 'Signed in with YouTube Music Premium, songs stream as AAC at 256 kbps, through AVFoundation, with AirPlay and background audio built in. Without Premium, they play at 128 kbps.', short: '256 kbps with Premium, 128 without.' },
   { icon: 'mac', title: 'Follows your Mac', body: 'Light or dark, your accent colour (ytms red with Multicolor), Reduce Motion and Reduce Transparency, all from System Settings, and the theme can be set in the app.', short: 'Light or dark, your accent colour, Reduce Motion and Reduce Transparency, straight from System Settings.' },
-  { icon: 'playlist', title: 'Your whole library', body: 'Home, Explore, search, radio and Autoplay, plus your playlists, albums, artists, Liked songs and History. Make playlists and add to them; what you play goes into your YouTube Music history.', short: 'Home, Explore, radio and Autoplay, your playlists, albums, artists, Liked songs and History. What you play goes into your YouTube Music history.' },
+  { icon: 'playlist', title: 'Your whole library', body: 'Home, Explore, search, radio and Autoplay, plus your playlists, albums, artists, Liked songs and History. Make playlists and add to them' + (shipped('0.0.6') ? '; what you play goes into your YouTube Music history.' : '.'), short: 'Home, Explore, radio and Autoplay, your playlists, albums, artists, Liked songs and History.' + (shipped('0.0.6') ? ' What you play goes into your YouTube Music history.' : '') },
   { icon: 'download', title: 'Offline downloads', body: 'Download songs, albums and playlists, then play them with no connection, from the Downloads page.', short: 'Songs, albums and playlists, to play with no connection.' },
   { icon: 'expand', since: '0.0.3', title: 'Full screen, nothing in the way', body: 'No band across the top: the glass toolbar stays over the page, and the menu bar slides down when you point at the top. In Now Playing, rest the pointer and the controls fade away.', short: 'No band on top; the menu bar slides down when you point at it.' },
   { icon: 'refresh', title: 'Updates itself', body: 'ytms checks GitHub for a new version and installs it in place, with its release notes. Running the install command again updates it too.', short: 'New versions install in place, with their release notes.' },

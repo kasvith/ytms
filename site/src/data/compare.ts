@@ -1,4 +1,4 @@
-import { anonymousStreams } from './site';
+import { anonymousStreams, shipped } from './site';
 // The "X alternative" pages (src/pages/[app]-alternative.astro). One shared axis with ytms's column, and one
 // column plus hand-written framing per competitor, so every page says something true and specific. Check every
 // claim against the competitor's own docs (Google's help, the project's README) and keep the sources below
@@ -56,7 +56,7 @@ export const competitors: Competitor[] = [
     },
     faqs: [
       { q: 'Is there an official YouTube Music app for Mac?', a: 'No. Google offers YouTube Music on computers as a website, which Chrome can install as a web app. ytms is an unofficial native app.' },
-      { q: 'Do my playlists and likes carry over?', a: 'Yes. ytms signs in to your own YouTube Music account, so your library, likes, playlists and history are the same, and what you play in ytms goes into your YouTube Music history.' },
+      { q: 'Do my playlists and likes carry over?', a: 'Yes. ytms signs in to your own YouTube Music account, so your library, likes, playlists and history are the same' + (shipped('0.0.6') ? ', and what you play in ytms goes into your YouTube Music history.' : '.') },
       { q: 'Does ytms need YouTube Music Premium?', a: anonymousStreams ? 'No. Every song streams as AAC at 128 kbps, with or without Premium; Premium unlocks the songs that are only for Premium members.' : 'No, but it’s built around it: with Premium, songs stream as AAC at 256 kbps; without, at 128 kbps.' },
     ],
     values: {
