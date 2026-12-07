@@ -21,10 +21,38 @@ struct PlaybackPane: View {
                     .frame(width: 240)
                 }
                 .disabled(!player.settings.enabled)
-                Picker("Curve", selection: $player.settings.curve) {
-                    Text("Equal power").tag(FadeCurve.equalPower)
-                    Text("Linear").tag(FadeCurve.linear)
-                    Text("S-curve").tag(FadeCurve.sCurve)
+                Picker(selection: $player.settings.start) {
+                    ForEach(FadeStart.allCases, id: \.self) { Text($0.title).tag($0) }
+                } label: {
+                    Text("Start the fade")
+                    Text("Smart times it to the end of the music, so silent outros never leave dead air.")
+                }
+                .disabled(!player.settings.enabled)
+                CrossfadePreview(settings: player.settings, outgoing: player.current, incoming: player.upNext)
+                // By hand, not LabeledContent: its label with this caption is too wide, and the tiles drop below it.
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Curve")
+                        Text(player.settings.curve.summary)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: 10) {
+                        ForEach(FadeCurve.allCases, id: \.self) { option in
+                            CurveTile(curve: option, isSelected: player.settings.curve == option) {
+                                player.settings.curve = option
+                            }
+                        }
+                    }
+                    // To VoiceOver, one choice of three, as the pop-up it replaced was.
+                    .accessibilityRepresentation {
+                        Picker("Curve", selection: $player.settings.curve) {
+                            ForEach(FadeCurve.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.radioGroup)
+                    }
                 }
                 .disabled(!player.settings.enabled)
             }

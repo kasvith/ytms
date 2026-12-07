@@ -24,6 +24,19 @@ struct SegmentsTests {
         #expect(playlist.hasSuffix("#EXT-X-ENDLIST\n"))
     }
 
+    /// Smart crossfade decodes a song's last 30 s (and the next one's first 10): the fewest whole
+    /// segments that cover them.
+    @Test func picksTheSegmentsAtEitherEnd() throws {
+        let segments = [10.0, 10, 10, 8].enumerated().map { YTMClient.Segment(offset: Int64($0) * 100, size: 100, duration: $1) }
+        let tail = try #require(YTMClient.pick(segments, seconds: 15, atEnd: true))
+        #expect(tail.0 == Array(segments[2...]) && tail.startsAt == 20)
+        let head = try #require(YTMClient.pick(segments, seconds: 10, atEnd: false))
+        #expect(head.0 == [segments[0]] && head.startsAt == 0)
+        let all = try #require(YTMClient.pick(segments, seconds: 99, atEnd: true))
+        #expect(all.0 == segments && all.startsAt == 0)
+        #expect(YTMClient.pick([], seconds: 30, atEnd: true) == nil)
+    }
+
     @Test func refusesWhatIsNotAnIndex() {
         #expect(YTMClient.segments(sidx: Data(repeating: 0, count: 64), endingAt: 63) == nil)
         #expect(YTMClient.segments(sidx: Self.sidx.prefix(40), endingAt: 39) == nil)   // cut short

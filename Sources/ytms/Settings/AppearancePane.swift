@@ -16,6 +16,12 @@ struct AppearancePane: View {
                             StyleTile(style: option, isSelected: style == option) { style = option }
                         }
                     }
+                    .accessibilityRepresentation {
+                        Picker("Style", selection: $style) {
+                            ForEach(PlayerStyle.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.radioGroup)
+                    }
                 }
                 Picker("Appearance", selection: $appearance) {
                     Text("Automatic").tag(AppearanceMode.automatic)

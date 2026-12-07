@@ -5,13 +5,34 @@ enum FadeCurve: String, CaseIterable, Codable, Sendable {
     case equalPower, linear, sCurve
 }
 
+/// When the fade starts: `length` before the end of the file, or (Smart) before the end of the music,
+/// so a silent outro never leaves dead air.
+enum FadeStart: String, CaseIterable, Codable, Sendable {
+    case smart, fixed
+}
+
 /// Settings › Playback › Crossfade.
 struct CrossfadeSettings: Codable, Sendable, Equatable {
     var enabled = true
     var length: Double = 6
+    var start: FadeStart = .smart
     var curve: FadeCurve = .equalPower
     var gaplessAlbums = true
     var quickFadeOnSkip = true
+}
+
+extension CrossfadeSettings {
+    /// Settings saved before a setting existed keep the rest, and get its default.
+    init(from decoder: any Decoder) throws {
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        let standard = CrossfadeSettings()
+        enabled = try saved.decodeIfPresent(Bool.self, forKey: .enabled) ?? standard.enabled
+        length = try saved.decodeIfPresent(Double.self, forKey: .length) ?? standard.length
+        start = try saved.decodeIfPresent(FadeStart.self, forKey: .start) ?? standard.start
+        curve = try saved.decodeIfPresent(FadeCurve.self, forKey: .curve) ?? standard.curve
+        gaplessAlbums = try saved.decodeIfPresent(Bool.self, forKey: .gaplessAlbums) ?? standard.gaplessAlbums
+        quickFadeOnSkip = try saved.decodeIfPresent(Bool.self, forKey: .quickFadeOnSkip) ?? standard.quickFadeOnSkip
+    }
 }
 
 /// The crossfade rules, kept pure so they're testable without AVFoundation.

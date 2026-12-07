@@ -5,7 +5,7 @@ import Foundation
 /// index sits; read just that, and an HLS playlist of byte ranges into the same file lets
 /// AVFoundation stream it a segment at a time.
 extension YTMClient {
-    struct Segment: Equatable {
+    struct Segment: Hashable, Sendable {
         let offset: Int64
         let size: Int64
         let duration: Double
@@ -13,16 +13,47 @@ extension YTMClient {
 
     /// `stream` with `playlist` filled in, or unchanged where the index can't be read.
     func withPlaylist(_ stream: ResolvedStream) async -> ResolvedStream {
-        guard !stream.isHLS, let initRange = stream.initRange, let indexRange = stream.indexRange else { return stream }
-        var request = URLRequest(url: stream.url, timeoutInterval: 10)
-        request.httpShouldHandleCookies = false
-        request.setValue("bytes=\(indexRange.lowerBound)-\(indexRange.upperBound)", forHTTPHeaderField: "Range")
-        guard let (data, response) = try? await session.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 206,
+        guard !stream.isHLS, let initRange = stream.initRange, let indexRange = stream.indexRange,
+              let data = await bytes(of: stream.url, indexRange, timeout: 10),
               let segments = Self.segments(sidx: data, endingAt: indexRange.upperBound) else { return stream }
         var stream = stream
+        stream.segments = segments
         stream.playlist = Self.playlist(url: stream.url, initRange: initRange, segments: segments)
         return stream
+    }
+
+    /// The first or last `seconds` of a file stream, for decoding: its header and the segments that
+    /// cover them, a small MP4 of their own. Nil where the stream has no index or the bytes won't come.
+    public func clip(of stream: ResolvedStream, seconds: Double, atEnd: Bool) async -> AudioClip? {
+        guard let initRange = stream.initRange, let all = stream.segments,
+              let (picked, startsAt) = Self.pick(all, seconds: seconds, atEnd: atEnd),
+              let first = picked.first, let last = picked.last,
+              let header = await bytes(of: stream.url, initRange, timeout: 15),
+              let body = await bytes(of: stream.url, first.offset...(last.offset + last.size - 1), timeout: 15)
+        else { return nil }
+        return AudioClip(data: header + body, startsAt: startsAt)
+    }
+
+    /// The fewest segments from one end that cover `seconds`, and where the first of them starts.
+    static func pick(_ segments: [Segment], seconds: Double, atEnd: Bool) -> ([Segment], startsAt: Double)? {
+        var picked: [Segment] = [], covered = 0.0
+        for segment in atEnd ? segments.reversed() : segments {
+            guard covered < seconds else { break }
+            picked.append(segment)
+            covered += segment.duration
+        }
+        guard !picked.isEmpty else { return nil }
+        let total = segments.reduce(0) { $0 + $1.duration }
+        return atEnd ? (picked.reversed(), total - covered) : (picked, 0)
+    }
+
+    private func bytes(of url: URL, _ range: ClosedRange<Int64>, timeout: TimeInterval) async -> Data? {
+        var request = URLRequest(url: url, timeoutInterval: timeout)
+        request.httpShouldHandleCookies = false
+        request.setValue("bytes=\(range.lowerBound)-\(range.upperBound)", forHTTPHeaderField: "Range")
+        guard let (data, response) = try? await session.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 206 else { return nil }
+        return data
     }
 
     /// The subsegments a `sidx` box lists, at their byte offsets in the file. `end` is the offset of

@@ -1,39 +1,23 @@
 import SwiftUI
 
-/// A small picture of the window with the player where this style puts it, like the tiles in
-/// System Settings › Appearance.
+/// A small picture of the window with the player where this style puts it.
 struct StyleTile: View {
     let style: PlayerStyle
     let isSelected: Bool
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 5) {
-                ZStack(alignment: .topLeading) {
-                    LinearGradient(colors: [.orange, .pink, .indigo],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
-                    Rectangle().fill(.white.opacity(0.38)).frame(width: 17)
-                    Rectangle().fill(.white.opacity(0.18)).frame(height: 10).padding(.leading, 17)
-                    RoundedRectangle(cornerRadius: 2).fill(.white).shadow(radius: 1, y: 1)
-                        .frame(width: marker.width, height: marker.height)
-                        .offset(x: marker.minX, y: marker.minY)
-                }
-                .frame(width: 66, height: 44)
-                .clipShape(.rect(cornerRadius: 7))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 7)
-                        .strokeBorder(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator),
-                                      lineWidth: isSelected ? 2.5 : 1)
-                }
-                Text(style.title)
-                    .font(.caption)
-                    .foregroundStyle(isSelected ? .primary : .secondary)
+        SettingsTile(title: style.title, isSelected: isSelected, action: action) {
+            ZStack(alignment: .topLeading) {
+                LinearGradient(colors: [.orange, .pink, .indigo],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                Rectangle().fill(.white.opacity(0.38)).frame(width: 17)
+                Rectangle().fill(.white.opacity(0.18)).frame(height: 10).padding(.leading, 17)
+                RoundedRectangle(cornerRadius: 2).fill(.white).shadow(radius: 1, y: 1)
+                    .frame(width: marker.width, height: marker.height)
+                    .offset(x: marker.minX, y: marker.minY)
             }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(style.title)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var marker: CGRect {

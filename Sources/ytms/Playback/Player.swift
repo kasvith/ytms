@@ -7,6 +7,8 @@ import YTMKit
 @MainActor @Observable
 final class Player {
     typealias Resolver = @Sendable (String) async throws -> ResolvedStream
+    /// Smart crossfade: seconds into a stream where its music ends (`atEnd`) or starts, if it can tell.
+    typealias MusicEdge = @Sendable (ResolvedStream, _ atEnd: Bool) async -> Double?
     /// Songs like a video id, it first (its radio).
     typealias Radio = @Sendable (String) async throws -> [QueueItem]
     /// Tells YouTube a song played (its stats URLs, the seconds heard), for the account's History.
@@ -49,6 +51,7 @@ final class Player {
     var upNext: QueueItem? { nextIndex().map { queue[$0] } }
 
     @ObservationIgnored private let resolve: Resolver
+    @ObservationIgnored private let musicEdge: MusicEdge?
     @ObservationIgnored private let radio: Radio?
     @ObservationIgnored private let report: Report?
     /// Each deck's song's stats URLs, until its play is reported.
@@ -63,6 +66,9 @@ final class Player {
     @ObservationIgnored private var gains: [Float] = [1, 0]
     /// Each deck's song's `loudnessDb`, for Match loudness: a loud song is turned down on its own deck.
     @ObservationIgnored private var loudness: [Double?] = [nil, nil]
+    /// Smart crossfade: where each deck's song really ends, once it's known, and the looks that find out.
+    @ObservationIgnored private var musicEnds: [Double?] = [nil, nil]
+    @ObservationIgnored private var edgeTasks: [[Task<Void, Never>]] = [[], []]
     /// Each deck's playlist loader, which its asset only holds weakly.
     @ObservationIgnored private var loaders: [PlaylistLoader?] = [nil, nil]
     /// Watches each deck's item for a stream that won't load (a 403, say).
@@ -79,8 +85,9 @@ final class Player {
     /// Restored from the last launch and not loaded yet: Play loads it, from where it was.
     @ObservationIgnored private var restored = false
 
-    init(resolve: @escaping Resolver, radio: Radio? = nil, report: Report? = nil) {
+    init(resolve: @escaping Resolver, radio: Radio? = nil, report: Report? = nil, musicEdge: MusicEdge? = nil) {
         self.resolve = resolve
+        self.musicEdge = musicEdge
         self.radio = radio
         self.report = report
         for (n, deck) in decks.enumerated() {
@@ -245,7 +252,9 @@ final class Player {
             duration = total
             publishNowPlaying()
         }
-        let left = (duration - position) / Double(sound.speed)   // seconds, at this speed
+        // Smart: the fade ends where the music does, not after a silent outro.
+        let musicEnd = fadeSettings.start == .smart ? min(duration, musicEnds[n] ?? duration) : duration
+        let left = (musicEnd - position) / Double(sound.speed)   // seconds, at this speed
         guard fade == nil, isPlaying, let ready, let i = index, duration > 0,
               let length = Crossfade.length(reason: .natural, settings: fadeSettings,
                                             sameAlbum: sameAlbum(i, ready.index)),
@@ -281,6 +290,7 @@ final class Player {
             self.setGains(deck: deck, to: 0)
             self.ready = (n, deck)
             devLog("next ready: \(self.queue[n].title) (\(stream.summary))")
+            self.skipLeadingSilence(stream, on: deck, index: n)
         }
     }
 
@@ -309,6 +319,7 @@ final class Player {
             Task { @MainActor in self?.itemFailed(id, on: deck) }
         }
         decks[deck].replaceCurrentItem(with: item)
+        findMusicEnd(stream, on: deck)
     }
 
     /// A stream that won't load. The playing song stops and says why, rather than sitting at 0:00;
@@ -569,5 +580,42 @@ extension Player {
         } else if ready.map({ at <= $0.index }) ?? true {
             prepareNext()   // the ready song moved, or there wasn't one
         }
+    }
+}
+
+// MARK: - Smart crossfade
+
+extension Player {
+    /// Learns where this deck's song really ends, so the fade can end with its music.
+    private func findMusicEnd(_ stream: ResolvedStream, on deck: Int) {
+        musicEnds[deck] = nil
+        edgeTasks[deck].forEach { $0.cancel() }   // the song they were about has gone
+        edgeTasks[deck] = []
+        guard settings.start == .smart, let musicEdge, let item = decks[deck].currentItem else { return }
+        let id = ObjectIdentifier(item)
+        edgeTasks[deck].append(Task { [weak self] in
+            guard let end = await musicEdge(stream, true), let self, self.holds(id, on: deck) else { return }
+            self.musicEnds[deck] = end
+            devLog(String(format: "smart: the music ends at %.1fs of %.1fs", end, stream.duration ?? 0))
+        })
+    }
+
+    /// The next song starts where its music does, unless it carries straight on from this one (an album
+    /// played gapless).
+    private func skipLeadingSilence(_ stream: ResolvedStream, on deck: Int, index n: Int) {
+        guard settings.start == .smart, let musicEdge, let i = index, let item = decks[deck].currentItem,
+              !(settings.gaplessAlbums && sameAlbum(i, n)) else { return }
+        let id = ObjectIdentifier(item)
+        edgeTasks[deck].append(Task { [weak self] in
+            guard let start = await musicEdge(stream, false), start > 0.25, let self, self.holds(id, on: deck),
+                  self.ready?.deck == deck, self.decks[deck].rate == 0 else { return }
+            await self.decks[deck].seek(to: CMTime(seconds: start, preferredTimescale: 600),
+                                        toleranceBefore: .zero, toleranceAfter: .zero)
+            devLog(String(format: "smart: the next song's music starts at %.1fs", start))
+        })
+    }
+
+    private func holds(_ item: ObjectIdentifier, on deck: Int) -> Bool {
+        decks[deck].currentItem.map(ObjectIdentifier.init) == item
     }
 }

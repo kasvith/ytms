@@ -4,7 +4,7 @@ import SwiftUI
 enum PlayerStyle: String, CaseIterable, Identifiable {
     case toolbar, bar, sidebar
     var id: Self { self }
-    var title: String {
+    var title: LocalizedStringResource {
         switch self {
         case .toolbar: "Toolbar"
         case .bar: "Floating bar"

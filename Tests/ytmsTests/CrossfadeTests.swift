@@ -42,3 +42,25 @@ struct CrossfadeTests {
         #expect(settings.enabled && settings.length == 8)
     }
 }
+
+struct SmartCrossfadeTests {
+    /// Half a second of silence, a second of tone, then a quiet fade-out tail under −50 dBFS: the
+    /// music is the tone.
+    @Test func findsWhereTheMusicIs() throws {
+        let rate = 1000.0
+        let silence = [Float](repeating: 0, count: 500)
+        let tone = (0..<1000).map { Float(0.5 * sin(Double($0) * 0.3)) }
+        let tail = [Float](repeating: 0.001, count: 700)   // −60 dBFS
+        let stereo = (silence + tone + tail).flatMap { [$0, $0] }
+        let span = try #require(MusicEdges.loudSpan(stereo, channels: 2, rate: rate))
+        #expect(abs(span.lowerBound - 0.5) < 0.051 && abs(span.upperBound - 1.5) < 0.051)
+        #expect(MusicEdges.loudSpan(silence + tail, channels: 1, rate: rate) == nil)
+    }
+
+    /// Settings saved before Start the fade existed keep everything else, and start Smart.
+    @Test func olderSettingsStillLoad() throws {
+        let old = #"{"enabled":true,"length":3,"curve":"linear","gaplessAlbums":false,"quickFadeOnSkip":true}"#
+        let settings = try JSONDecoder().decode(CrossfadeSettings.self, from: Data(old.utf8))
+        #expect(settings.length == 3 && settings.curve == .linear && !settings.gaplessAlbums && settings.start == .smart)
+    }
+}

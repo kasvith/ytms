@@ -228,6 +228,13 @@ public struct SearchSuggestions: Sendable, Hashable {
 }
 
 /// A stream AVFoundation can play directly.
+/// A stretch of a song's audio as an MP4 of its own, for decoding (Smart crossfade).
+public struct AudioClip: Sendable {
+    public let data: Data
+    /// Seconds into the song where the clip starts.
+    public let startsAt: TimeInterval
+}
+
 public struct ResolvedStream: Sendable, Hashable {
     public let url: URL
     /// An HLS master playlist rather than an AAC file (itag 140).
@@ -256,6 +263,8 @@ public struct ResolvedStream: Sendable, Hashable {
     /// The file's `ftyp`+`moov` and its `sidx`, as the format lists them.
     var initRange: ClosedRange<Int64>?
     var indexRange: ClosedRange<Int64>?
+    /// The file's segments, from its index: where `clip(of:seconds:atEnd:)` finds a song's ends.
+    var segments: [YTMClient.Segment]?
 
     /// A downloaded file on this Mac: it plays as it is, offline, and nothing reports the play.
     public static func local(_ file: URL, duration: TimeInterval?, loudnessDb: Double?) -> ResolvedStream {

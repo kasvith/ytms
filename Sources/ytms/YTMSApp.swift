@@ -55,7 +55,7 @@ struct YTMSApp: App {
         let downloads = Downloads()
         _downloads = State(initialValue: downloads)
         let player = Player(resolve: { try await YTMSApp.stream($0, downloads: downloads) },
-                            radio: YTMSApp.radio, report: YTMSApp.report)
+                            radio: YTMSApp.radio, report: YTMSApp.report, musicEdge: MusicEdges.find)
         let account = Account()
         if let database {
             do {
