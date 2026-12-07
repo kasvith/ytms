@@ -188,7 +188,8 @@ export const guides: Guide[] = [
       {
         heading: 'A mini player that floats above your work',
         body: [
-          'Choose Window › Mini Player, or press ⌥⌘M, for a small player that stays above other windows: with the album cover, or as a compact strip without it (Window › Show Mini Player Artwork).',
+          'Choose Window › Switch to Mini Player, press ⌥⌘M, or click the mini player button beside Up Next. It takes the main window’s place and stays above other windows and on every Space; Open ytms brings the window back.',
+          'Its ⋯ button, or a right-click, picks its shape: the album cover alone, the cover with Up Next or the lyrics under it, or a strip for a corner of the screen. The same menu turns Keep on Top and Show on All Spaces off. If it’s open when you quit, ytms opens as the mini player next time.',
         ],
       },
       {

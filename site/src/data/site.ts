@@ -96,7 +96,7 @@ export const integrations: { title: string; body: string }[] = [
   { title: 'Media keys and Control Center', body: 'Play, pause and skip from the keyboard, AirPods and Control Center.' },
   { title: 'AirPlay', body: 'Send music to speakers and TVs from the player.' },
   { title: 'Menu bar', body: 'What’s playing, Up Next, crossfade and a sleep timer.' },
-  { title: 'Mini player', body: 'With the cover, or as a compact strip, floating above your work.' },
+  { title: 'Mini player', body: 'The cover, the cover with Up Next or lyrics, or a strip, on top and on every Space.' },
   { title: 'Dock menu', body: 'Play, skip, like, start a radio and switch crossfade from the Dock.' },
   { title: 'Notifications', body: 'A notification when the song changes, if you want one.' },
   { title: 'Discord', body: 'Show what you’re listening to on your Discord profile.' },
