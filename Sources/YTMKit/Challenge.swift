@@ -180,8 +180,15 @@ actor ChallengeSolver {
         return context
     }
 
+    /// YTMKit's resources: in the app's Contents/Resources, where package.sh puts them, else wherever
+    /// SwiftPM's `Bundle.module` finds them (`swift run`, tests). Not `Bundle.module` alone: Swift 6.2's
+    /// looks only beside the app and in the build folder of the Mac that built it, so a release built
+    /// on CI crashed on every other Mac.
+    static let resources = Bundle.main.resourceURL
+        .flatMap { Bundle(url: $0.appendingPathComponent("ytms_YTMKit.bundle")) } ?? .module
+
     static func resource(_ name: String) -> String? {
-        guard let url = Bundle.module.url(forResource: name, withExtension: "js", subdirectory: "ejs") else {
+        guard let url = resources.url(forResource: name, withExtension: "js", subdirectory: "ejs") else {
             return nil
         }
         return try? String(contentsOf: url, encoding: .utf8)

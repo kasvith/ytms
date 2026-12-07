@@ -50,8 +50,11 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 # app-bundle resource area.
 for bundle in "$RELEASE_DIR"/*.bundle; do
     [ -e "$bundle" ] || continue
+    [[ "$bundle" == *Tests.bundle ]] && continue   # test fixtures, there when tests were built alongside
     cp -R "$bundle" "$APP/Contents/Resources/"
 done
+# The app looks for them there (ChallengeSolver.resources); without them it can't play.
+[ -d "$APP/Contents/Resources/ytms_YTMKit.bundle" ] || { echo "YTMKit's resources are missing" >&2; exit 1; }
 
 # The release workflow passes the tag; local builds default to the latest tag so a dev build
 # doesn't look outdated to the update checker. No reachable tag (a shallow CI checkout) → unstamped.
