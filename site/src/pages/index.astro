@@ -7,6 +7,7 @@ import NowPlaying from '../components/NowPlaying.astro';
 import MenuBar from '../components/MenuBar.astro';
 import Resume from '../components/Resume.astro';
 import MiniShapes from '../components/MiniShapes.astro';
+import Native from '../components/Native.astro';
 import InstallCard from '../components/InstallCard.astro';
 import MiniPlayer from '../components/MiniPlayer.astro';
 import ReleaseNotes from '../components/ReleaseNotes.astro';
@@ -171,15 +172,8 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
   <section class="border-y border-line bg-surface/60">
     <div class="mx-auto max-w-6xl px-5 py-16 sm:py-24">
       <h2 class:list={[h2, 'max-w-3xl']}>Native all the way down</h2>
-      <ul class="mt-10 grid gap-4 sm:mt-14 sm:grid-cols-2 lg:grid-cols-3">
-        {highlights.map((h) => (
-          <li class="flex flex-col rounded-2xl bg-surface p-6 ring-1 ring-line">
-            <span class="grid size-10 place-items-center rounded-xl bg-tint/12 text-tint"><Icon name={h.icon as 'glass'} class="ic size-5" /></span>
-            <h3 class="mt-4 text-lg font-semibold tracking-tight">{h.title}</h3>
-            <p class="mt-2 flex-1 leading-relaxed text-muted">{h.body}</p>
-          </li>
-        ))}
-      </ul>
+      <p class="mt-5 max-w-2xl text-lg leading-relaxed text-muted text-pretty">SwiftUI and Apple’s own frameworks from top to bottom, so it looks, sounds and behaves like the rest of your Mac.</p>
+      <Native />
     </div>
   </section>
 

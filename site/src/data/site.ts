@@ -137,19 +137,20 @@ export const integrations: { title: string; body: string }[] = [
   { title: 'Keyboard first', body: 'Space to play, ⌘→ and ⌘← to skip, ⌘F to search, ⇧⌘N for Now Playing.' },
 ];
 
-// The smaller cards under the feature rows; `since` as for features.
+// The "Native all the way down" tiles, in the bento's order (Native.astro); `since` as for features.
+// `short` is the tile's line; llms.txt has the full `body`.
 export const highlights = ([
-  { icon: 'glass', title: 'Liquid Glass, or not', body: 'The sidebar, toolbar, player and panels are Liquid Glass and pick up the artwork behind them. Prefer solid? One switch in Settings › Appearance turns it off, and Reduce Transparency does too.' },
-  { icon: 'layout', title: 'Three player styles', body: 'A capsule in the toolbar, like Music (the default), a glass bar floating at the bottom, or a card in the sidebar, picked in Settings › Appearance.' },
-  { icon: 'wave', title: 'Premium sounds like Premium', body: 'Signed in with YouTube Music Premium, songs stream as AAC at 256 kbps, through AVFoundation, with AirPlay and background audio built in. Without Premium, they play at 128 kbps.' },
-  { icon: 'playlist', title: 'Your whole library', body: 'Home, Explore, search, radio and Autoplay, plus your playlists, albums, artists, Liked songs and History. Make playlists and add to them; what you play goes into your YouTube Music history.' },
-  { icon: 'download', title: 'Offline downloads', body: 'Download songs, albums and playlists, then play them with no connection, from the Downloads page.' },
-  { icon: 'expand', since: '0.0.3', title: 'Full screen, nothing in the way', body: 'No band across the top: the glass toolbar stays over the page, and the menu bar slides down when you point at the top. In Now Playing, rest the pointer and the controls fade away.' },
-  { icon: 'refresh', title: 'Updates itself', body: 'ytms checks GitHub for a new version and installs it in place, with its release notes. Running the install command again updates it too.' },
-  { icon: 'box', title: 'Pure Swift, zero dependencies', body: 'SwiftUI and Apple’s own frameworks, nothing else: no Electron, no web view for the interface, no third-party packages, so it starts fast and stays light.' },
-  { icon: 'code', title: 'Open source, MIT', body: 'Every line is on GitHub under the MIT license. No account with us, no server in the middle, no tracking: ytms talks to YouTube Music directly.' },
-  { icon: 'mac', title: 'Follows your Mac', body: 'Light or dark, your accent colour (ytms red with Multicolor), Reduce Motion and Reduce Transparency, all from System Settings, and the theme can be set in the app.' },
-] as { title: string; body: string; icon: string; since?: string }[]).filter((h) => shipped(h.since));
+  { icon: 'glass', title: 'Liquid Glass, or not', body: 'The sidebar, toolbar, player and panels are Liquid Glass and pick up the artwork behind them. Prefer solid? One switch in Settings › Appearance turns it off, and Reduce Transparency does too.', short: 'The sidebar, toolbar and player are Liquid Glass and pick up the artwork behind them. Prefer solid? One switch in Settings › Appearance, or Reduce Transparency.' },
+  { icon: 'layout', title: 'Three player styles', body: 'A capsule in the toolbar, like Music (the default), a glass bar floating at the bottom, or a card in the sidebar, picked in Settings › Appearance.', short: 'A capsule in the toolbar like Music’s, a floating bar, or a card in the sidebar.' },
+  { icon: 'wave', title: 'Premium sounds like Premium', body: 'Signed in with YouTube Music Premium, songs stream as AAC at 256 kbps, through AVFoundation, with AirPlay and background audio built in. Without Premium, they play at 128 kbps.', short: '256 kbps with Premium, 128 without.' },
+  { icon: 'mac', title: 'Follows your Mac', body: 'Light or dark, your accent colour (ytms red with Multicolor), Reduce Motion and Reduce Transparency, all from System Settings, and the theme can be set in the app.', short: 'Light or dark, your accent colour, Reduce Motion and Reduce Transparency, straight from System Settings.' },
+  { icon: 'playlist', title: 'Your whole library', body: 'Home, Explore, search, radio and Autoplay, plus your playlists, albums, artists, Liked songs and History. Make playlists and add to them; what you play goes into your YouTube Music history.', short: 'Home, Explore, radio and Autoplay, your playlists, albums, artists, Liked songs and History. What you play goes into your YouTube Music history.' },
+  { icon: 'download', title: 'Offline downloads', body: 'Download songs, albums and playlists, then play them with no connection, from the Downloads page.', short: 'Songs, albums and playlists, to play with no connection.' },
+  { icon: 'expand', since: '0.0.3', title: 'Full screen, nothing in the way', body: 'No band across the top: the glass toolbar stays over the page, and the menu bar slides down when you point at the top. In Now Playing, rest the pointer and the controls fade away.', short: 'No band on top; the menu bar slides down when you point at it.' },
+  { icon: 'refresh', title: 'Updates itself', body: 'ytms checks GitHub for a new version and installs it in place, with its release notes. Running the install command again updates it too.', short: 'New versions install in place, with their release notes.' },
+  { icon: 'box', title: 'Pure Swift, zero dependencies', body: 'SwiftUI and Apple’s own frameworks, nothing else: no Electron, no web view for the interface, no third-party packages, so it starts fast and stays light.', short: 'No Electron, no web view, no packages.' },
+  { icon: 'code', title: 'Open source, MIT', body: 'Every line is on GitHub under the MIT license. No account with us, no server in the middle, no tracking: ytms talks to YouTube Music directly.', short: 'Every line is on GitHub. ytms talks to YouTube Music directly.' },
+] as { title: string; body: string; short?: string; icon: string; since?: string }[]).filter((h) => shipped(h.since));
 
 export const faqs: { q: string; a: string }[] = [
   {
