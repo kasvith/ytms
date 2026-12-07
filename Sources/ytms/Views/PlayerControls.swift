@@ -26,15 +26,22 @@ struct TransportButtons: View {
     }
 }
 
-/// The song now playing, as in Music: cover, title and artist, a like button, and a thin
-/// progress line along the bottom you can click to seek. Clicking the song opens Now Playing.
+/// The song now playing, as in Music: cover, title and artist, a like button, and a thin progress line
+/// along the bottom. Under the pointer the artist line turns into the scrubber, with the times either
+/// side (SongScrubber); with VoiceOver or Switch Control on, it stays. Clicking the song opens Now Playing.
 struct NowPlayingLCD: View {
     /// Where the cover flies to and from Now Playing's.
     let cover: Namespace.ID
     @Environment(Player.self) private var player
     @Environment(\.showsNowPlaying) private var showsNowPlaying
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+    @State private var hovering = false
+    @State private var scrubbing = false
 
     var body: some View {
+        let showsScrubber = player.current != nil && player.duration > 0
+            && (hovering || scrubbing || voiceOver || switchControl)
         HStack(spacing: 8) {
             Button(action: open) {
                 FlyingCover(cover: cover, cornerRadius: 9)   // concentric with the surface: 14 − the 5 pt inset
@@ -49,13 +56,22 @@ struct NowPlayingLCD: View {
                     Text(subtitle)
                         .font(.system(size: 11.5))
                         .foregroundStyle(player.fade == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
+                        .opacity(showsScrubber ? 0 : 1)
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("\(title), \(subtitle)")
             .accessibilityHint("Opens Now Playing")
+            .overlay(alignment: .bottom) {   // over the artist line, and outside the button, so it takes the clicks
+                if showsScrubber {
+                    SongScrubber(isDragging: $scrubbing)
+                        .frame(height: 14)
+                        .transition(.opacity)
+                }
+            }
             LikeButton(videoID: player.current?.videoID)
                 .buttonStyle(.borderless)
                 .frame(width: 28, height: 28)
@@ -67,8 +83,13 @@ struct NowPlayingLCD: View {
             SeekBar(thickness: 2, height: 9)
                 .padding(.leading, 47)
                 .padding(.trailing, 41)
+                .allowsHitTesting(false)   // the scrubber is the handle; this only shows the way
+                .accessibilityHidden(true)
+                .opacity(showsScrubber ? 0 : 1)
         }
         .modifier(PlayerSurface(cornerRadius: 14))
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: showsScrubber)
         .help(player.lastError ?? "")
         .onAppear(perform: WindowPress.watch)
     }
@@ -189,7 +210,7 @@ struct LikeButton: View {
     }
 }
 
-/// The playback position as a thin line; click or drag along it to seek.
+/// The playback position as a thin line; click or drag along it to seek, where you let go.
 struct SeekBar: View {
     var thickness: CGFloat = 4
     /// The strip you can click or drag in; the line is centred in it.
@@ -205,23 +226,30 @@ struct SeekBar: View {
             }
             .frame(height: thickness)
             .frame(maxHeight: .infinity)
-            .contentShape(.rect)
-            .gesture(DragGesture(minimumDistance: 0).onEnded { value in
-                guard player.duration > 0, geo.size.width > 0 else { return }
-                player.seek(to: player.duration * min(1, max(0, value.location.x / geo.size.width)))
-            })
         }
+        .overlay { ScrubberMouse(onEnd: seek) }   // a drag on it never moves the window instead
         .frame(height: height ?? thickness + 8)
-        .accessibilityElement()
-        .accessibilityLabel("Playback position")
-        .accessibilityValue("\(timeText(player.position)) of \(timeText(player.duration))")
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: player.seek(to: min(player.duration, player.position + 10))
-            case .decrement: player.seek(to: max(0, player.position - 10))
-            @unknown default: break
+        .playbackPositionAccessibility(player)
+    }
+
+    private func seek(to fraction: Double) {
+        if player.duration > 0 { player.seek(to: player.duration * fraction) }
+    }
+}
+
+extension View {
+    /// One "Playback position" element for VoiceOver, adjustable 10 s at a time.
+    func playbackPositionAccessibility(_ player: Player) -> some View {
+        accessibilityElement()
+            .accessibilityLabel("Playback position")
+            .accessibilityValue("\(timeText(player.position)) of \(timeText(player.duration))")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: player.seek(to: min(player.duration, player.position + 10))
+                case .decrement: player.seek(to: max(0, player.position - 10))
+                @unknown default: break
+                }
             }
-        }
     }
 }
 
