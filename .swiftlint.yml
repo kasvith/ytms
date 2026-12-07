@@ -1,5 +1,7 @@
 # SwiftLint configuration for ytms. Lenient on purpose — surfaces real smells without failing CI
 # on stylistic warnings (the lint job runs non-strict, so only error-severity violations fail).
+# Run it with ./scripts/lint.sh, as CI does: it insists on this version, which CI installs.
+swiftlint_version: 0.65.1
 
 excluded:
   - .build

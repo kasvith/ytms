@@ -19,7 +19,7 @@ swift test                  # Swift Testing; YTMKit tests run offline against re
 swift run ytms              # launch the app unbundled (no Dock identity; fine for dev)
 ./scripts/package.sh        # build release + assemble and ad-hoc sign dist/ytms.app (--open to launch)
 ./scripts/package.sh --debug --open   # debug app with the dev harness (below)
-swiftlint lint              # CI runs this non-strict: only error-severity violations fail
+./scripts/lint.sh          # CI's lint: the SwiftLint .swiftlint.yml pins, non-strict (only errors fail)
 ```
 
 - **Layout:** `Sources/YTMKit` (protocol, no UI), `Sources/ytms` (the app), `Tests/YTMKitTests`;
