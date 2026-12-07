@@ -1,47 +1,35 @@
 ---
-// The Up Next inspector from the design prototype, over the playing album's colours: what happens between
-// each pair of songs (gapless where two follow each other on an album, a crossfade otherwise) and the
-// crossfade switch at the bottom. Home and Run Away are tracks 2 and 3 of Marsh's Home.
+// The Up Next inspector, as the app draws it, over the playing album's colours: the queue, then the Autoplay
+// switch. Home and Run Away are tracks 2 and 3 of Marsh's Home, so they play gapless.
 import Icon from './Icon.astro';
 import { albums as A, nowPlaying } from '../data/site';
 
-const gapless = { gap: 'gapless · same album', c: 'var(--green)' };
-const fade = { gap: '⤫ crossfade 6 s', c: 'var(--ac)' };
-const queue: ({ t: string; s: string; art: string } | { gap: string; c: string })[] = [
+const queue = [
   { t: nowPlaying.t, s: `Now playing · ${nowPlaying.a}`, art: A.home.art },
-  gapless,
   { t: 'Run Away', s: 'Marsh & ALLKNIGHT', art: A.home.art },
-  fade,
   { t: 'Next to Me', s: 'RÜFÜS DU SOL', art: A.surrender.art },
-  fade,
   { t: 'As It Was', s: 'Harry Styles', art: A.house.art },
-  fade,
   { t: 'Florence', s: 'Marsh', art: A.lailonie.art },
 ];
 ---
 
 <div class="scene relative grid w-full place-items-center overflow-hidden rounded-2xl px-5 py-8 sm:rounded-3xl sm:p-10">
   <div class="absolute inset-[-20%] blur-3xl saturate-150" style={`background:${A.home.art}`} aria-hidden="true"></div>
-  <div class="mac upnext g" role="img" aria-label="The Up Next inspector, playing from My Supermix: Home by Marsh runs gapless into Run Away, the next song on its album, then each song after crossfades over 6 seconds, with the Crossfade switch on.">
+  <div class="mac upnext g" role="img" aria-label="The Up Next inspector, playing from My Supermix: Home by Marsh, then Run Away, the next song on its album, Next to Me, As It Was and Florence, with Autoplay on.">
     <div class="top">
       <div><div class="t15 w7">Up Next</div><div class="t12 dim">Playing from My Supermix</div></div>
       <span class="x"><Icon name="close" /></span>
     </div>
     <div class="list">
-      {queue.map((q) =>
-        'gap' in q ? (
-          <div class="gap t11 w5" style={`color:${q.c}`}><i></i>{q.gap}</div>
-        ) : (
-          <div class="song">
-            <span class="art" style={`background:${q.art}`}></span>
-            <span class="lines"><span class="t13 w5 ell">{q.t}</span><span class="t12 dim ell">{q.s}</span></span>
-          </div>
-        ),
-      )}
+      {queue.map((q) => (
+        <div class="song">
+          <span class="art" style={`background:${q.art}`}></span>
+          <span class="lines"><span class="t13 w5 ell">{q.t}</span><span class="t12 dim ell">{q.s}</span></span>
+        </div>
+      ))}
     </div>
     <div class="foot">
-      <Icon name="crossfade" class="ic accent" />
-      <span class="t13 grow">Crossfade <span class="dim">6 s · Equal power</span></span>
+      <span class="lines grow"><span class="t13 w5">Autoplay</span><span class="t11 dim">Similar music when the queue ends</span></span>
       <span class="sw"><i></i></span>
     </div>
   </div>
@@ -55,11 +43,8 @@ const queue: ({ t: string; s: string; art: string } | { gap: string; c: string }
   .song { display: flex; align-items: center; gap: 1em; height: 4.4em; padding: 0 0.6em; }
   .art { flex: none; width: 3.2em; height: 3.2em; border-radius: 0.6em; }
   .lines { display: flex; flex-direction: column; min-width: 0; }
-  .gap { display: flex; align-items: center; gap: 0.8em; height: 1.6em; padding-left: 4.8em; }
-  .gap i { width: 1.4em; height: 1px; background: currentColor; }
   .foot { display: flex; align-items: center; gap: 1em; margin-top: 0.6em; padding: 1em 0.6em 0.2em; border-top: 1px solid var(--w-line); }
   .grow { flex: 1; }
-  .accent { color: var(--ac); }
   .sw { position: relative; flex: none; width: 3.8em; height: 2.2em; border-radius: 1.1em; background: var(--ac); }
   .sw i { position: absolute; top: 0.2em; right: 0.2em; width: 1.8em; height: 1.8em; border-radius: 50%; background: #fff; box-shadow: 0 0.1em 0.3em rgb(0 0 0 / 0.3); }
 </style>

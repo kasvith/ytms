@@ -25,8 +25,8 @@ import { albums as A, nowPlaying as now } from '../data/site';
       </div>
       <hr />
       <div class="t11 w6 dim label">Up Next</div>
-      <div class="row small"><span class="art-xs" style={`background:${A.home.art}`}></span><span class="t12 ell grow">Run Away</span><span class="t11 green">gapless</span></div>
-      <div class="row small"><span class="art-xs" style={`background:${A.surrender.art}`}></span><span class="t12 ell grow">Next to Me</span><span class="t11 accent">⤫ 6 s</span></div>
+      <div class="row small"><span class="art-xs" style={`background:${A.home.art}`}></span><span class="t12 ell grow">Run Away</span></div>
+      <div class="row small"><span class="art-xs" style={`background:${A.surrender.art}`}></span><span class="t12 ell grow">Next to Me</span></div>
       <hr />
       <div class="row small"><Icon name="crossfade" class="ic accent" /><span class="t13 grow">Crossfade</span><span class="sw"><i></i></span></div>
       <div class="row small"><Icon name="moon" class="ic dim" /><span class="t13 grow">Sleep timer</span><span class="t12 dim">Off</span></div>
@@ -71,7 +71,6 @@ import { albums as A, nowPlaying as now } from '../data/site';
   .play { display: grid; place-items: center; width: 3.6em; height: 3.6em; border-radius: 50%; }
   hr { margin: 0.2em 0; border: 0; border-top: 1px solid var(--w-line); }
   .label { padding: 0 0.1em; }
-  .green { color: var(--green); font-weight: 500; }
   .accent { color: var(--ac); font-weight: 500; }
   .sw { position: relative; flex: none; width: 3.2em; height: 1.9em; border-radius: 1em; background: var(--ac); }
   .sw i { position: absolute; top: 0.2em; right: 0.2em; width: 1.5em; height: 1.5em; border-radius: 50%; background: #fff; box-shadow: 0 0.1em 0.3em rgb(0 0 0 / 0.3); }
