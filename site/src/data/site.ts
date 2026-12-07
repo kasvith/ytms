@@ -91,15 +91,14 @@ export const features = ([
   {
     id: 'crossfade',
     title: 'Crossfade between every song',
-    body: 'ytms fades each song into the next, over 1 to 12 seconds, and you pick how: Equal power keeps the sound steady through the fade, Linear hands over in a straight line, S-curve holds each song longer and swaps in the middle. Match loudness evens out every song first, so the next one never jumps out at you.',
-    points: ['1 to 12 seconds, with Equal power, Linear or S-curve', 'Every song at the same perceived loudness', 'On or off from the menu bar and the Dock'],
-  },
-  {
-    id: 'smart',
-    since: '0.0.5',
-    title: 'Crossfades that skip the silence',
-    body: 'Lots of songs end on a long silent outro. With Smart, the default, ytms reads the last 30 seconds of each song, finds where the music really ends and finishes the fade there, so there’s no dead air. It skips the next song’s silent start too, unless that song carries on gapless from the same album.',
-    points: ['Smart or Fixed time, in Settings › Playback › Crossfade', 'Reads only the last 30 seconds of each song', 'The Playback pane draws the fade as you change it'],
+    // Smart crossfade came in 0.0.5; before that the row reads as it did. `updated`: "New in 0.0.5" while that's the latest.
+    updated: '0.0.5',
+    body: shipped('0.0.5')
+      ? 'ytms fades each song into the next, over 1 to 12 seconds. Smart, the default, finds where the music really ends and finishes the fade there, so a long silent outro never leaves dead air, and it skips the next song’s silent start. Equal power, Linear or S-curve sets how the two hand over, and Match loudness evens out every song first, so the next one never jumps out at you.'
+      : 'ytms fades each song into the next, over 1 to 12 seconds, and you pick how: Equal power keeps the sound steady through the fade, Linear hands over in a straight line, S-curve holds each song longer and swaps in the middle. Match loudness evens out every song first, so the next one never jumps out at you.',
+    points: shipped('0.0.5')
+      ? ['1 to 12 seconds, with Equal power, Linear or S-curve', 'Smart skips silent outros and intros, or pick Fixed time', 'Every song at the same perceived loudness', 'On or off from the menu bar and the Dock']
+      : ['1 to 12 seconds, with Equal power, Linear or S-curve', 'Every song at the same perceived loudness', 'On or off from the menu bar and the Dock'],
   },
   {
     id: 'gapless',
@@ -137,7 +136,7 @@ export const features = ([
     body: 'Add the Now Playing widget from Edit Widgets on the desktop, or from Notification Center. Small shows the cover, the song and play/pause. Medium adds a moving progress bar with previous and next. Large adds Like and the next four songs in Up Next: click one to play it.',
     points: ['Small, Medium and Large', 'Keeps up with every song change, with no lag', 'Shows nothing about your account'],
   },
-] as { id: string; since?: string; title: string; body: string; points?: string[] }[]).filter((f) => shipped(f.since));
+] as { id: string; since?: string; updated?: string; title: string; body: string; points?: string[] }[]).filter((f) => shipped(f.since));
 
 // Where ytms plugs into macOS.
 export const integrations: { title: string; body: string }[] = [

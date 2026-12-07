@@ -1,57 +1,88 @@
 ---
-// The crossfade curves, drawn: the end of one song and the start of the next on a 30-second timeline, with a
-// 6-second fade (20%) from 50% to 70%. The control is the app's own Settings › Playback › Crossfade › Curve,
-// and the gains are Crossfade.gains(at:curve:) from Sources/ytms/Playback/Crossfade.swift: each song's bars
-// fade by its gain, and the band plots both gains.
+// The crossfade, drawn: the end of one song and the start of the next on a 30-second timeline, with a 6-second
+// fade (20%). The controls are the app's Settings › Playback › Crossfade: Start the fade (from 0.0.5) and Curve.
+// The gains are Crossfade.gains(at:curve:) from Sources/ytms/Playback/Crossfade.swift: each song's bars fade by its
+// gain, and the band plots both gains. From 0.0.5, Run Away ends on a silent outro (58% to 76%) and Next to Me opens
+// on 2 seconds of silence: Smart ends the fade where the music ends and starts Next to Me past its silence; Fixed
+// time fades over the file's last 6 seconds, silence and all. Before 0.0.5 it's the plain fade, from 50% to 70%.
+import { shipped } from '../data/site';
+
 const curves = {
   equalPower: { name: 'Equal power', gains: (t: number) => [Math.cos((t * Math.PI) / 2), Math.sin((t * Math.PI) / 2)] },
   linear: { name: 'Linear', gains: (t: number) => [1 - t, t] },
   sCurve: { name: 'S-curve', gains: (t: number) => { const s = t * t * (3 - 2 * t); return [1 - s, s]; } },
 };
 type Curve = keyof typeof curves;
+const ids = Object.keys(curves) as Curve[];
 const ts = Array.from({ length: 13 }, (_, k) => k / 12);
 const pct = (x: number) => `${+x.toFixed(2)}%`;
-// Song A's bars span 0–70% of the chart and fade over their last 20/70; song B's span 50–100% and fade in over their first 20/50.
-const vars = Object.entries(curves).map(([id, c]) => {
-  const a = ts.map((t) => `rgb(0 0 0/${c.gains(t)[0].toFixed(3)}) ${pct(((50 + 20 * t) / 70) * 100)}`);
-  const b = ts.map((t) => `rgb(0 0 0/${Math.max(0.06, c.gains(t)[1]).toFixed(3)}) ${pct(40 * t)}`);
-  return `--a-${id}:linear-gradient(90deg,#000 ${pct((50 / 70) * 100)},${a.join(',')});--b-${id}:linear-gradient(90deg,${b.join(',')},#000)`;
-}).join(';');
+const smart = shipped('0.0.5');
+
+// Each way to start the fade, as [left, width] in % of the chart: Run Away's music and silent outro, the fade,
+// Next to Me's silent start and music.
+type Shape = { a: number[]; outro?: number[]; band: number[]; quiet?: number[]; b: number[] };
+const shapes: Record<string, Shape> = smart
+  ? { smart: { a: [0, 58], outro: [58, 18], band: [38, 20], b: [38, 62] }, fixed: { a: [0, 58], outro: [58, 18], band: [56, 20], quiet: [56, 6], b: [62, 38] } }
+  : { plain: { a: [0, 70], band: [50, 20], b: [50, 50] } };
+// A song's mask: its gain through the fade, at the fade's place in the song's own box.
+const mask = (s: Shape, box: number[], gain: (t: number) => number) =>
+  `linear-gradient(90deg,${ts.map((t) => `rgb(0 0 0/${gain(t).toFixed(3)}) ${pct(((s.band[0] + s.band[1] * t - box[0]) / box[1]) * 100)}`).join(',')})`;
+const vars = (s: Shape) => ids.map((id) => `--a-${id}:${mask(s, s.a, (t) => curves[id].gains(t)[0])};--b-${id}:${mask(s, s.b, (t) => Math.max(0.06, curves[id].gains(t)[1]))}`).join(';');
 const line = (id: Curve, i: 0 | 1) => 'M' + ts.map((t) => `${(t * 100).toFixed(1)} ${(100 - curves[id].gains(t)[i] * 100).toFixed(1)}`).join('L');
 
 const wave = (i: number, k: number) => 28 + Math.round(62 * Math.abs(Math.sin(i * k) * Math.cos(i * 0.37)));
-const a = Array.from({ length: 56 }, (_, i) => wave(i, 1.7));
-const b = Array.from({ length: 40 }, (_, i) => Math.round(wave(i + 7, 1.3) * Math.min(1, (i + 2) / 4)));
+const a = (s: Shape) => Array.from({ length: Math.round(s.a[1] * 0.8) }, (_, i) => wave(i, 1.7));
+const b = (s: Shape) => Array.from({ length: Math.round(s.b[1] * 0.8) }, (_, i) => Math.round(wave(i + 7, 1.3) * Math.min(1, (i + 2) / 4)));
+const at = (x: number[]) => `left:${x[0]}%;width:${x[1]}%`;
 ---
 
-<div id="xf-demo" data-mode="equalPower" class="xf w-full" style={vars}>
+<div id="xf-demo" data-mode="equalPower" data-fade="smart" class="xf w-full">
+  {smart && (
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <span id="xf-fade" class="text-sm font-semibold">Start the fade</span>
+      <div role="group" aria-labelledby="xf-fade" class="seg">
+        <button type="button" data-set="fade=smart" data-target="xf-demo" aria-pressed="true">Smart</button>
+        <button type="button" data-set="fade=fixed" data-target="xf-demo" aria-pressed="false">Fixed time</button>
+      </div>
+    </div>
+  )}
   <div class="flex flex-wrap items-center justify-between gap-3">
     <span id="xf-label" class="text-sm font-semibold">Curve</span>
     <div role="group" aria-labelledby="xf-label" class="seg">
-      {Object.entries(curves).map(([id, c]) => <button type="button" data-set={`mode=${id}`} data-target="xf-demo" aria-pressed={String(id === 'equalPower')}>{c.name}</button>)}
+      {ids.map((id) => <button type="button" data-set={`mode=${id}`} data-target="xf-demo" aria-pressed={String(id === 'equalPower')}>{curves[id].name}</button>)}
     </div>
   </div>
 
-  <div class="chart" aria-hidden="true">
-    <div class="lane a">
-      <div class="bars">{a.map((h) => <i style={`height:${h}%`} />)}</div>
-      <span class="name">Run Away</span>
+  {Object.entries(shapes).map(([id, s]) => (
+    <div class="chart" data-shape={id} style={vars(s)} aria-hidden="true">
+      <div class="lane a">
+        <div class="bars" style={at(s.a)}>{a(s).map((h) => <i style={`height:${h}%`} />)}</div>
+        {s.outro && <span class:list={['quiet', { skipped: id === 'smart' }]} style={at(s.outro)}></span>}
+        {s.outro && <span class="note" style={`left:${s.outro[0]}%`}>{id === 'smart' ? 'Silence skipped' : 'Silent outro'}</span>}
+        <span class="name">Run Away</span>
+      </div>
+      <div class="lane b">
+        {s.quiet && <span class="quiet" style={at(s.quiet)}></span>}
+        <div class="bars" style={at(s.b)}>{b(s).map((h) => <i style={`height:${h}%`} />)}</div>
+        <span class="name" style={`left:${s.band[0]}%`}>Next to Me</span>
+      </div>
+      <div class="band" style={at(s.band)}>
+        <span>6 s fade</span>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          {ids.map((c) => <g data-curve={c}><path d={line(c, 0)} class="out" /><path d={line(c, 1)} class="in" /></g>)}
+        </svg>
+      </div>
+      {id === 'fixed' && <div class="gap" style="left:58%;width:6%"><span>Dead air</span></div>}
+      {id === 'smart' && <div class="end" style="left:58%"><span>Music ends</span></div>}
     </div>
-    <div class="lane b">
-      <div class="bars">{b.map((h) => <i style={`height:${h}%`} />)}</div>
-      <span class="name">Next to Me</span>
-    </div>
-    <div class="band">
-      <span>6 s fade</span>
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-        {(Object.keys(curves) as Curve[]).map((id) => (
-          <g data-curve={id}><path d={line(id, 0)} class="out" /><path d={line(id, 1)} class="in" /></g>
-        ))}
-      </svg>
-    </div>
-  </div>
+  ))}
 
-  <p class="min-h-[4.5rem] text-pretty text-muted" aria-live="polite">
+  <p class:list={['text-pretty text-muted', smart ? 'min-h-[7rem]' : 'min-h-[4.5rem]']} aria-live="polite">
+    {smart && <>
+      <span data-for="smart">With <strong class="text-fg">Smart</strong>, the fade ends where the music ends, and the next song starts where its music starts.</span>
+      <span data-for="fixed">With <strong class="text-fg">Fixed time</strong>, the fade runs over the song’s last seconds, silence and all, so a long outro leaves a gap. Live streams always fade this way.</span>
+      {' '}
+    </>}
     <span data-for="equalPower"><strong class="text-fg">Equal power</strong>, the default, keeps the sound just as full all the way through the fade.</span>
     <span data-for="linear"><strong class="text-fg">Linear</strong> turns one song down as the other comes up, in a straight line, so the middle dips a little.</span>
     <span data-for="sCurve"><strong class="text-fg">S-curve</strong> holds each song longer, then swaps them quickly in the middle.</span>
@@ -59,29 +90,36 @@ const b = Array.from({ length: 40 }, (_, i) => Math.round(wave(i + 7, 1.3) * Mat
 </div>
 
 <style>
-  .xf [data-for], .xf [data-curve] { display: none; }
-  .xf[data-mode="equalPower"] [data-for="equalPower"], .xf[data-mode="linear"] [data-for="linear"], .xf[data-mode="sCurve"] [data-for="sCurve"] { display: inline; }
-  .xf[data-mode="equalPower"] [data-curve="equalPower"], .xf[data-mode="linear"] [data-curve="linear"], .xf[data-mode="sCurve"] [data-curve="sCurve"] { display: block; }
-  .xf[data-mode="equalPower"] { --ma: var(--a-equalPower); --mb: var(--b-equalPower); }
-  .xf[data-mode="linear"] { --ma: var(--a-linear); --mb: var(--b-linear); }
-  .xf[data-mode="sCurve"] { --ma: var(--a-sCurve); --mb: var(--b-sCurve); }
+  .xf [data-for], .xf [data-curve], .xf .chart[data-shape="smart"], .xf .chart[data-shape="fixed"] { display: none; }
+  .xf[data-mode="equalPower"] [data-for="equalPower"], .xf[data-mode="linear"] [data-for="linear"], .xf[data-mode="sCurve"] [data-for="sCurve"],
+  .xf[data-fade="smart"] [data-for="smart"], .xf[data-fade="fixed"] [data-for="fixed"] { display: inline; }
+  .xf[data-mode="equalPower"] [data-curve="equalPower"], .xf[data-mode="linear"] [data-curve="linear"], .xf[data-mode="sCurve"] [data-curve="sCurve"],
+  .xf[data-fade="smart"] .chart[data-shape="smart"], .xf[data-fade="fixed"] .chart[data-shape="fixed"] { display: block; }
+  .xf[data-mode="equalPower"] .a .bars { --m: var(--a-equalPower); } .xf[data-mode="equalPower"] .b .bars { --m: var(--b-equalPower); }
+  .xf[data-mode="linear"] .a .bars { --m: var(--a-linear); } .xf[data-mode="linear"] .b .bars { --m: var(--b-linear); }
+  .xf[data-mode="sCurve"] .a .bars { --m: var(--a-sCurve); } .xf[data-mode="sCurve"] .b .bars { --m: var(--b-sCurve); }
 
   .chart { position: relative; height: 13.5rem; margin: 1.5rem 0 1rem; overflow: hidden; }
   .lane { position: absolute; left: 0; right: 0; height: 4.5rem; }
   .lane.a { top: 1.5rem; }
   .lane.b { top: 7.5rem; }
-  .name { position: absolute; left: 0; top: -1.35rem; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
-  .b .name { left: 50%; }
-  .bars { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; gap: 2px; }
+  .name, .note { position: absolute; left: 0; top: -1.35rem; white-space: nowrap; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+  .note { top: calc(50% + 0.45rem); padding-left: 0.4rem; font-weight: 500; }
+  .bars { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; gap: 2px; -webkit-mask-image: var(--m); mask-image: var(--m); }
   .bars i { flex: 1; min-height: 2px; border-radius: 2px; }
-  .a .bars { left: 0; width: 70%; -webkit-mask-image: var(--ma); mask-image: var(--ma); }
   .a .bars i { background: color-mix(in srgb, var(--fg) 55%, transparent); }
-  .b .bars { left: 50%; width: 50%; -webkit-mask-image: var(--mb); mask-image: var(--mb); }
   .b .bars i { background: var(--brand); }
-  .band { position: absolute; top: 0; bottom: 0; left: 50%; width: 20%; border-inline: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--brand) 9%, transparent); }
-  .band span { position: absolute; top: 0.15rem; left: 50%; translate: -50% 0; white-space: nowrap; font-size: 0.75rem; font-weight: 700; color: var(--accent); }
+  /* Silence: a flat line where the file has no music. Smart never plays Run Away's. */
+  .quiet { position: absolute; top: calc(50% - 1px); height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--fg) 30%, transparent); }
+  .quiet.skipped { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--fg) 30%, transparent) 0 4px, transparent 4px 8px); }
+  .band { position: absolute; top: 0; bottom: 0; border-inline: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--brand) 9%, transparent); }
+  .band span, .gap span, .end span { position: absolute; top: 0.15rem; left: 50%; translate: -50% 0; white-space: nowrap; font-size: 0.75rem; font-weight: 700; color: var(--accent); }
   .band svg { position: absolute; inset: 1.5rem 0 0.75rem; width: 100%; height: calc(100% - 2.25rem); overflow: visible; }
   .band path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linecap: round; }
   .band .out { stroke: color-mix(in srgb, var(--fg) 60%, transparent); }
   .band .in { stroke: var(--accent); }
+  .gap { position: absolute; top: 1.4rem; bottom: 0; border-radius: 4px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--fg) 14%, transparent) 0 3px, transparent 3px 7px); }
+  .gap span { top: auto; bottom: 0.2rem; color: var(--fg); }
+  .end { position: absolute; top: 1.4rem; bottom: 0; width: 0; border-left: 1.5px solid var(--accent); }
+  .end span { top: auto; bottom: 0.2rem; left: 0.4rem; translate: none; }
 </style>
