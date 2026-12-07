@@ -81,6 +81,8 @@ struct ReleaseTests {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let hours = { (h: Double) in now.addingTimeInterval(-h * 60 * 60) }
         #expect(UpdateFrequency.daily.isDue(lastChecked: nil, now: now), "never checked")
+        #expect(!UpdateFrequency.hourly.isDue(lastChecked: now.addingTimeInterval(-59 * 60), now: now))
+        #expect(UpdateFrequency.hourly.isDue(lastChecked: hours(1), now: now))
         #expect(!UpdateFrequency.daily.isDue(lastChecked: hours(23), now: now))
         #expect(UpdateFrequency.daily.isDue(lastChecked: hours(24), now: now))
         #expect(!UpdateFrequency.weekly.isDue(lastChecked: hours(6 * 24), now: now))
