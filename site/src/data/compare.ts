@@ -88,7 +88,7 @@ export const competitors: Competitor[] = [
     },
     faqs: [
       { q: 'Is Pear Desktop the same as th-ch/youtube-music?', a: 'Yes. The project was renamed Pear Desktop in September 2025 and moved to github.com/pear-devs/pear-desktop; the old address redirects there.' },
-      { q: 'Does ytms use Electron or a web view?', a: 'No. ytms is written in Swift with SwiftUI and Apple’s frameworks, and plays audio with AVFoundation. It has no third-party dependencies.' },
+      { q: 'Does ytms use Electron or a web view?', a: 'No. ytms is written in Swift with SwiftUI and Apple’s frameworks, and plays audio with AVFoundation.' },
       { q: 'Does ytms run on Windows or Linux?', a: 'No. ytms is Mac only: macOS 26 or later, on Apple silicon.' },
     ],
     values: {

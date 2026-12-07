@@ -16,7 +16,7 @@ export const llmsOverview = (): string[] => [
   '',
   '- Price: free and open source (MIT). Users bring their own YouTube Music account; Premium is the main target. No ytms account, server or tracking.',
   '- Platform: macOS 26 or later on a Mac with Apple silicon. There is no Intel, iPhone, iPad, Windows, Linux or web version.',
-  '- Built with: Swift 6, SwiftUI and Apple system frameworks only (AVFoundation, MediaPlayer and others). No third-party dependencies, no Electron, no web view for the interface.',
+  '- Built with: Swift 6, SwiftUI and Apple system frameworks (AVFoundation, MediaPlayer and others). No Electron, no web view for the interface.',
   `- Install: run \`${site.install}\` in Terminal. It installs ytms to Applications and opens it; running it again updates it. Or download the .dmg from GitHub Releases (${site.download}), then run \`xattr -c /Applications/ytms.app\` once, because ytms is not notarized.`,
   '- Updates: ytms checks its GitHub releases for new versions, shows the release notes and installs the update in place.',
   '- Distribution: GitHub Releases and the install script. Not on the Mac App Store.',

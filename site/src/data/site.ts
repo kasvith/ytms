@@ -72,7 +72,7 @@ export const site = {
   description:
     'ytms is a free, open-source YouTube Music app for Mac, written in pure Swift, with crossfade, gapless albums, synced lyrics, offline downloads and Liquid Glass.',
   summary:
-    'ytms is a free, open-source, unofficial YouTube Music app for macOS, written in pure Swift with SwiftUI and no third-party dependencies. It crossfades between songs (1 to 12 seconds, with three fade curves) and keeps albums gapless, shows synced lyrics over the album’s moving colours, downloads songs, albums and playlists to play offline, and fits into macOS: media keys, Control Center, AirPlay, a menu bar player, a mini player, a Dock menu and Discord status. It needs macOS 26 or later on an Apple silicon Mac.',
+    'ytms is a free, open-source, unofficial YouTube Music app for macOS, written in pure Swift with SwiftUI. It crossfades between songs (1 to 12 seconds, with three fade curves) and keeps albums gapless, shows synced lyrics over the album’s moving colours, downloads songs, albums and playlists to play offline, and fits into macOS: media keys, Control Center, AirPlay, a menu bar player, a mini player, a Dock menu and Discord status. It needs macOS 26 or later on an Apple silicon Mac.',
   keywords: ['YouTube Music', 'YouTube Music app for Mac', 'YouTube Music desktop app', 'YouTube Music client', 'macOS', 'music player', 'crossfade', 'gapless', 'synced lyrics', 'offline downloads', 'Liquid Glass', 'Swift', 'open source'],
   repo: 'https://github.com/kasvith/ytms',
   releases: 'https://github.com/kasvith/ytms/releases',
@@ -148,7 +148,7 @@ export const highlights = ([
   { icon: 'download', title: 'Offline downloads', body: 'Download songs, albums and playlists, then play them with no connection, from the Downloads page.', short: 'Songs, albums and playlists, to play with no connection.' },
   { icon: 'expand', since: '0.0.3', title: 'Full screen, nothing in the way', body: 'No band across the top: the glass toolbar stays over the page, and the menu bar slides down when you point at the top. In Now Playing, rest the pointer and the controls fade away.', short: 'No band on top; the menu bar slides down when you point at it.' },
   { icon: 'refresh', title: 'Updates itself', body: 'ytms checks GitHub for a new version and installs it in place, with its release notes. Running the install command again updates it too.', short: 'New versions install in place, with their release notes.' },
-  { icon: 'box', title: 'Pure Swift, zero dependencies', body: 'SwiftUI and Apple’s own frameworks, nothing else: no Electron, no web view for the interface, no third-party packages, so it starts fast and stays light.', short: 'No Electron, no web view, no packages.' },
+  { icon: 'box', title: 'Pure Swift', body: 'SwiftUI and Apple’s own frameworks: no Electron and no web view for the interface, so it starts fast and stays light.', short: 'SwiftUI and Apple’s frameworks. No Electron, no web view.' },
   { icon: 'code', title: 'Open source, MIT', body: 'Every line is on GitHub under the MIT license. No account with us, no server in the middle, no tracking: ytms talks to YouTube Music directly.', short: 'Every line is on GitHub. ytms talks to YouTube Music directly.' },
 ] as { title: string; body: string; short?: string; icon: string; since?: string }[]).filter((h) => shipped(h.since));
 
