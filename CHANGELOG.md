@@ -2,6 +2,22 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.8] - 2026-12-07
+
+### Features
+
+- Double-click the top bar to zoom the window, as with a title bar
+- A song played from Home brings its radio, and Recently played keeps an album's song, not the album
+- Shelves fill wide windows, their cards growing instead of leaving the row's end empty
+- An artist's page shows their audience, subscribers and bio, with Subscribe and a share menu
+- An artist's latest videos sit beside their Top songs, and See all opens every one of them
+- Song lists link artists and albums to their pages, and the playing song shows its bars
+
+### Bug Fixes
+
+- The playing song shows its bars in an artist's Top songs and latest videos
+- An artist's Radio lets the playing song finish, with their mix as Up Next
+
 ## [0.0.7] - 2026-12-07
 
 ### Features
