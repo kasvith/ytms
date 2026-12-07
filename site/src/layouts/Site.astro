@@ -64,6 +64,17 @@ const link = 'rounded-md hover:text-fg';
   // Shared by every page: segmented controls (`data-set="key=value"` sets `data-key` on `data-target`),
   // switches (`data-switch="key"` flips `data-key` between on and off on `data-target`) and Copy buttons
   // (`data-copy`).
+  // A segmented control's pill sits under its pressed button (global.css): placed at once, then it slides.
+  const pill = (seg: HTMLElement) => {
+    const on = seg.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!on) return;
+    seg.style.setProperty('--pill-x', `${on.offsetLeft}px`);
+    seg.style.setProperty('--pill-w', `${on.offsetWidth}px`);
+    seg.dataset.pill = '';
+  };
+  const sized = new ResizeObserver((entries) => entries.forEach((e) => pill(e.target as HTMLElement)));
+  document.querySelectorAll<HTMLElement>('.seg:has([data-set])').forEach((seg) => sized.observe(seg));
+
   document.addEventListener('click', (event) => {
     const target = event.target as Element;
 
@@ -72,6 +83,7 @@ const link = 'rounded-md hover:text-fg';
       const [key, value] = setter.dataset.set!.split('=');
       document.getElementById(setter.dataset.target!)!.dataset[key] = value;
       setter.parentElement!.querySelectorAll('[data-set]').forEach((b) => b.setAttribute('aria-pressed', String(b === setter)));
+      pill(setter.parentElement!);
       return;
     }
 
