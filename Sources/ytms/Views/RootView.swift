@@ -26,6 +26,9 @@ struct RootView: View {
     @State private var traveling = false
     @State private var showsUpNext = false
     @State private var showsNowPlaying = false
+    @State private var isFullScreen = false
+    /// Full screen's window buttons coming down with the menu bar.
+    @State private var reveal = FullScreenReveal()
     @Environment(Account.self) private var account
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var query = ""
@@ -39,6 +42,7 @@ struct RootView: View {
             Sidebar(selection: $selection, query: $query, search: search, cover: cover, showsUpNext: $showsUpNext)
                 .frame(width: 244)
                 .padding(8)
+                .followsMenuBar(reveal)   // full screen: the window buttons land in its top row
                 .zIndex(1)   // over the page while the cover flies back into its player card
             VStack(spacing: 10) {
                 TopBar(canGoBack: !back.isEmpty, canGoForward: !forward.isEmpty,
@@ -46,6 +50,11 @@ struct RootView: View {
                        goForward: { travel(from: &forward, to: &back) },
                        showsUpNext: $showsUpNext, cover: cover)
                     .padding(.top, 12)
+                    // Full screen: below the menu bar, on a sheet of blur over the page.
+                    .background(alignment: .bottom) {
+                        MenuBarBackdrop(reveal: reveal, barHeight: 56).padding(.horizontal, -16)
+                    }
+                    .followsMenuBar(reveal)
                     .zIndex(1)   // over the page while the cover flies back into it
                 HStack(alignment: .top, spacing: 16) {
                     page
@@ -86,19 +95,28 @@ struct RootView: View {
         .toolbar {
             // A toolbar so the window's close, minimise and zoom buttons sit 26 pt in, inside the
             // sidebar panel, rather than 16 pt in, across its rounded corner. Its one item, just after
-            // them, takes clicks there: Now Playing's close button, an empty spot otherwise.
+            // them, takes clicks there: Now Playing's close button, an empty spot otherwise. In full
+            // screen the toolbar only comes down with the menu bar, bringing this Close beside the
+            // window's buttons; Now Playing shows its own until then, and that one takes Esc.
             ToolbarItem {
-                if showsNowPlaying {
-                    Button("Close Now Playing", systemImage: "chevron.down") { showsNowPlaying = false }
-                        .keyboardShortcut(.cancelAction)
-                } else {
-                    Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+                ZStack {
+                    FullScreenToolbarHook(reveal: reveal)
+                        .frame(width: 1, height: 1)
+                        .accessibilityHidden(true)
+                    if showsNowPlaying {
+                        Button("Close Now Playing", systemImage: "chevron.down") { showsNowPlaying = false }
+                            .keyboardShortcut(isFullScreen ? nil : .cancelAction)
+                    }
                 }
             }
             .sharedBackgroundVisibility(showsNowPlaying ? .visible : .hidden)
         }
         .toolbar(removing: .title)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        // Full screen: no band (FullScreenToolbarHook). The window buttons come down with the menu
+        // bar; the sidebar and the bar of controls move down for them, the page stays still.
+        .windowToolbarFullScreenVisibility(.onHover)
+        .background { FullScreenReader(isFullScreen: $isFullScreen) }
         .onChange(of: showsNowPlaying) { _, shows in
             if !shows { pageHasFocus = true }   // back to the page, not the toolbar's first button
         }
@@ -121,6 +139,8 @@ struct RootView: View {
         }
         .animation(.spring(duration: 0.4, bounce: 0.15), value: showsNowPlaying)
         .environment(\.showsNowPlaying, $showsNowPlaying)
+        .environment(\.isFullScreen, isFullScreen)
+        .environment(reveal)
         .environment(\.page, $selection)
         .sheet(item: Bindable(account).newPlaylistSong, content: NewPlaylistSheet.init)
         .focusedSceneValue(\.nowPlaying, $showsNowPlaying)

@@ -190,12 +190,14 @@ final class DevHarness {
              + "or a continuation. The account's name and handle come back as \"Account Name\"/\"@account\".", [
             "browseID": ["type": "string"], "params": ["type": "string"], "continuation": ["type": "string"],
         ]),
-        tool("ui", "Show a page, open or close Up Next and Now Playing, as clicking them would.", [
+        tool("ui", "Show a page, open or close Up Next and Now Playing, as clicking them would; or put the main window "
+             + "in or out of full screen.", [
             "page": ["type": "string",
                      "description": "home, explore, liked, albums, artists, history, downloads, search, or an album (MPREb_…), playlist (VL…) or artist (UC…) id"],
             "upNext": ["type": "boolean"], "nowPlaying": ["type": "boolean"],
             "tab": ["type": "string", "enum": ["upNext", "lyrics", "related"], "description": "Now Playing's panel"],
             "menuBar": ["type": "boolean", "description": "Click the menu bar item: opens or closes its panel"],
+            "fullScreen": ["type": "boolean", "description": "The main window in full screen, or not"],
         ]),
     ]
 
@@ -247,6 +249,11 @@ final class DevHarness {
             return "playing \(items[0].title), \(items.count) queued"
         case "ui":
             if arguments["menuBar"] != nil { Self.clickStatusItem() }
+            if let full = arguments["fullScreen"] as? Bool,
+               let main = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }),
+               main.styleMask.contains(.fullScreen) != full {
+                main.toggleFullScreen(nil)
+            }
             NotificationCenter.default.post(name: .devUI, object: nil, userInfo: arguments)
             return "ok"
         case "control":

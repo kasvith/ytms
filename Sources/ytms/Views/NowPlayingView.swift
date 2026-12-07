@@ -52,6 +52,9 @@ struct NowPlayingView: View {
     let cover: Namespace.ID
     @Environment(Player.self) private var player
     @AppStorage("nowPlayingTab") private var tab = NowPlayingTab.upNext
+    @Environment(\.isFullScreen) private var isFullScreen
+    @Environment(FullScreenReveal.self) private var reveal: FullScreenReveal?
+    @Environment(\.showsNowPlaying) private var showsNowPlaying
     @State private var extras = SongExtras()
     /// Taken on opening: left on the page under it, keyboard focus fell to the toolbar's Shuffle,
     /// whose ring then showed through Now Playing.
@@ -84,12 +87,23 @@ struct NowPlayingView: View {
         .focusEffectDisabled()
         .focused($hasFocus)
         .onAppear { hasFocus = true }
+        .modifier(IdleFade(isOn: isFullScreen))
     }
 
     /// In the title bar: the panel's tabs, AirPlay, Mini Player. Close is the window toolbar's one
-    /// button, just after the window's own (RootView): the toolbar takes clicks there.
+    /// button, just after the window's own (RootView): the toolbar takes clicks there. In full screen,
+    /// where the toolbar only comes down with the menu bar, Close is here too, stepping back while the
+    /// menu bar brings the toolbar's down beside the window's buttons.
     private var header: some View {
         HStack(spacing: 10) {
+            if isFullScreen {
+                Button("Close Now Playing", systemImage: "chevron.down") { showsNowPlaying?.wrappedValue = false }
+                    .keyboardShortcut(.cancelAction)
+                    .opacity(reveal?.isShown == true ? 0 : 1)
+                    .allowsHitTesting(reveal?.isShown != true)
+                    .accessibilityHidden(reveal?.isShown == true)
+                    .animation(.easeOut(duration: 0.12), value: reveal?.isShown)
+            }
             Spacer()
             AirPlayButton(size: 36, onGlass: true)
             MiniPlayerButton()
@@ -108,6 +122,8 @@ struct NowPlayingView: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 52)
+        .followsMenuBar(reveal)
+        .fadesWhenIdle()
     }
 
     @ViewBuilder private var panel: some View {
@@ -186,10 +202,13 @@ private struct PlayerColumn: View {
                 .foregroundStyle(.secondary)
             }
             .frame(width: width)
+            .fadesWhenIdle()
             Transport()
+                .fadesWhenIdle()
             VolumeSlider()
                 .tint(.white)
                 .frame(width: isVideo ? 300 : 240)
+                .fadesWhenIdle()
         }
     }
 
