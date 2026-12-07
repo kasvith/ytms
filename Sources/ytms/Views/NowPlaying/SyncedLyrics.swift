@@ -8,6 +8,10 @@ struct SyncedLyrics: View {
     /// The line being sung; nil before the first.
     let current: Int?
     let textSize: LyricsTextSize
+    /// The mini player's are 2/3 the size, its room between lines too.
+    var scale: CGFloat = 1
+    /// Room either side of the lines.
+    var inset: CGFloat = 24
     @State private var position = ScrollPosition(idType: Int.self)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -15,12 +19,12 @@ struct SyncedLyrics: View {
         // Before the first line starts, it's where the eye waits.
         let focus = current ?? 0
         ScrollView {
-            VStack(alignment: .leading, spacing: textSize.scaled(16)) {
+            VStack(alignment: .leading, spacing: textSize.scaled(16) * scale) {
                 // Room above the first line and below the last, so each can sit in the middle.
                 Color.clear.containerRelativeFrame(.vertical) { height, _ in height / 2 }
                 ForEach(lyrics.lines.enumerated(), id: \.offset) { n, line in
                     SyncedLyricLine(line: line, isCurrent: n == current, distance: abs(n - focus),
-                                    textSize: textSize)
+                                    textSize: textSize, scale: scale)
                 }
                 if let source = lyrics.source {
                     LyricsSource(source: source)
@@ -28,7 +32,7 @@ struct SyncedLyrics: View {
                 Color.clear.containerRelativeFrame(.vertical) { height, _ in height / 2 }
             }
             .scrollTargetLayout()
-            .padding(.horizontal, 24)
+            .padding(.horizontal, inset)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: current)
         }
         .scrollIndicators(.never)   // it scrolls itself, as the song goes

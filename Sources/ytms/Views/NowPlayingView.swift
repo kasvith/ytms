@@ -51,7 +51,6 @@ struct NowPlayingView: View {
     /// Where the cover flies to and from the bar's.
     let cover: Namespace.ID
     @Environment(Player.self) private var player
-    @Environment(\.openWindow) private var openWindow
     @AppStorage("nowPlayingTab") private var tab = NowPlayingTab.upNext
     @State private var extras = SongExtras()
     /// Taken on opening: left on the page under it, keyboard focus fell to the toolbar's Shuffle,
@@ -93,7 +92,7 @@ struct NowPlayingView: View {
         HStack(spacing: 10) {
             Spacer()
             AirPlayButton(size: 36, onGlass: true)
-            Button("Mini Player", systemImage: "pip") { openWindow(id: "mini") }
+            MiniPlayerButton()
         }
         .labelStyle(.iconOnly)
         .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))   // plain glass: .glass takes the accent

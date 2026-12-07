@@ -14,6 +14,10 @@ struct YTMSApp: App {
     @AppStorage("menuBarExtra") private var showsMenuBarExtra = true
     @AppStorage("appearance") private var appearance = AppearanceMode.automatic
     @AppStorage("accent") private var accent = AccentChoice.red
+    @State private var hasLoaded = false
+
+    /// The mini player was open at quit: it opens alone, in the main window's place. Read once, at launch.
+    private static let opensMiniPlayer = UserDefaults.standard.bool(forKey: AppDelegate.miniPlayerOpenKey)
 
     /// A downloaded song plays from its file, offline, and isn't reported to History.
     nonisolated private static func stream(_ videoID: String, downloads: Downloads) async throws -> ResolvedStream {
@@ -65,38 +69,34 @@ struct YTMSApp: App {
                 // NSApp's appearance reaches every window (Settings, the mini player, the menu bar
                 // item); preferredColorScheme would only reach this one.
                 .onChange(of: appearance, initial: true) { NSApp.appearance = appearance.nsAppearance }
-                .onAppear {
-                    SpaceToPlay.install(player)
-                    appDelegate.player = player
-                    appDelegate.account = account
-                    appDelegate.updates = updates
-                    appDelegate.openWindow = openWindow
-                    #if DEBUG
-                    DevHarness.start(player: player, account: account)
-                    #endif
-                }
-                .task {
-                    await downloads.load()   // first: offline, it's all there is to play
-                    await account.restore()
-                    await downloads.refreshPlaylists()
-                }
+                .onAppear(perform: wireUp)
+                .task { await load() }
                 .alert("Couldn't Download", isPresented: $downloads.showsProblem, presenting: downloads.problem) { _ in
                     Button("OK", role: .cancel) {}
                 } message: { Text($0) }
         }
+        .defaultLaunchBehavior(Self.opensMiniPlayer ? .suppressed : .presented)
         .commands {
             PlayerCommands(player: player)
             UpdateCommands(updates: updates)
         }
-        Window("Mini Player", id: "mini") {
-            MiniPlayerView().environment(player).environment(account).tint(accent.tint)
+        // Its level and Spaces follow its ⋯ menu (MiniPlayerWindowStyle). Back at launch if it was open
+        // at quit (AppDelegate); Window › Switch to Mini Player stands in for the menu item it would add.
+        Window("Mini Player", id: MiniPlayer.id) {
+            MiniPlayerView()
+                .environment(player)
+                .environment(account)
+                .tint(accent.tint)
+                .onAppear(perform: wireUp)
+                .task { await load() }
         }
-        .windowLevel(.floating)
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         .windowBackgroundDragBehavior(.enabled)
         .defaultPosition(.topTrailing)
-        .keyboardShortcut("m", modifiers: [.command, .option])
+        .defaultLaunchBehavior(Self.opensMiniPlayer ? .presented : .suppressed)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
         // Floating, like Tic's: it's waiting on an answer. Never restored or in the Window menu: it only
         // means something while there's an update or a check to show.
         Window("Software Update", id: UpdateWindow.id) {
@@ -122,4 +122,27 @@ struct YTMSApp: App {
         }
         .menuBarExtraStyle(.window)
     }
+
+    /// Whichever window opens first (the main one, or the mini player on its own) hands the app's
+    /// pieces to the Dock menu and the key monitor. Each step is safe to repeat.
+    private func wireUp() {
+        SpaceToPlay.install(player)
+        appDelegate.player = player
+        appDelegate.account = account
+        appDelegate.updates = updates
+        appDelegate.openWindow = openWindow
+        #if DEBUG
+        DevHarness.start(player: player, account: account)
+        #endif
+    }
+
+    /// Downloads, the account and its playlists, once per launch, from whichever window opens first.
+    private func load() async {
+        guard !hasLoaded else { return }
+        hasLoaded = true
+        await downloads.load()   // first: offline, it's all there is to play
+        await account.restore()
+        await downloads.refreshPlaylists()
+    }
+
 }

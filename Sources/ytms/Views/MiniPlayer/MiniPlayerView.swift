@@ -1,10 +1,13 @@
 import AppKit
 import SwiftUI
 
-/// The mini player: a small window that floats over other apps (Window › Mini Player, ⌥⌘M). The
-/// cover with the controls over it, or a compact strip; right-click it, or the Window menu, to switch.
+/// The mini player: a small window you can keep (Window › Switch to Mini Player, ⌥⌘M). The cover,
+/// the cover with Up Next or the lyrics, or a strip; its ⋯ menu and right-click switch between them,
+/// keep it on top and put it on every Space.
 struct MiniPlayerView: View {
-    @AppStorage("miniPlayerArtwork") private var showsArtwork = true
+    @AppStorage("miniPlayerForm") private var form = MiniPlayerForm.cover
+    @AppStorage("miniPlayerKeepsOnTop") private var keepsOnTop = true
+    @AppStorage("miniPlayerOnAllSpaces") private var onAllSpaces = true
     @AppStorage("liquidGlass") private var liquidGlass = true
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -13,20 +16,22 @@ struct MiniPlayerView: View {
     private static let titleBar = NSWindow.frameRect(forContentRect: .zero, styleMask: .titled).height
 
     var body: some View {
-        let size = showsArtwork ? CGSize(width: 260, height: 260) : CGSize(width: 380, height: 56)
+        let size = form.size
         Color.clear
             .frame(width: size.width, height: size.height - Self.titleBar)
             .background {
                 Group {
-                    if showsArtwork { MiniPlayerArtwork() } else { MiniPlayerStrip() }
+                    switch form {
+                    case .cover: MiniPlayerCover()
+                    case .coverWithPanel: MiniPlayerTall()
+                    case .strip: MiniPlayerStrip()
+                    }
                 }
                 .ignoresSafeArea()
             }
             .windowResizeAnchor(.topTrailing)   // it opens top right: switching forms keeps it on screen
-            .background(HiddenWindowButtons())
-            .contextMenu {
-                Toggle("Show Artwork", isOn: $showsArtwork)
-            }
+            .background { MiniPlayerWindowStyle(keepsOnTop: keepsOnTop, onAllSpaces: onAllSpaces) }
+            .contextMenu { MiniPlayerMenu() }
             .containerBackground(glass ? AnyShapeStyle(.thinMaterial) : AnyShapeStyle(.windowBackground), for: .window)
     }
 

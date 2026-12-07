@@ -40,12 +40,14 @@ struct PlayerBar: View {
                 HStack(spacing: 2) {
                     LyricsButton()
                     UpNextToggle(showsUpNext: $showsUpNext)
+                    MiniPlayerButton()
                     AirPlayButton()
                     InlineVolume().padding(.horizontal, 4)
                 }
                 HStack(spacing: 2) {
                     LyricsButton()
                     UpNextToggle(showsUpNext: $showsUpNext)
+                    MiniPlayerButton()
                     AirPlayButton()
                     VolumeButton()
                 }

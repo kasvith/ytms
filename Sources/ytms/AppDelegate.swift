@@ -17,6 +17,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if Bundle.main.bundleIdentifier != nil { UNUserNotificationCenter.current().delegate = self }
     }
 
+    /// Whether the mini player was open at quit, so it opens again at launch.
+    static let miniPlayerOpenKey = "miniPlayerOpen"
+
+    func applicationWillHide(_ notification: Notification) { saveMiniPlayer() }
+
+    /// While ytms is hidden (⌘H) every window reads as closed: what `applicationWillHide` saw stands.
+    func applicationWillTerminate(_ notification: Notification) {
+        if !NSApp.isHidden { saveMiniPlayer() }
+    }
+
+    private func saveMiniPlayer() {
+        UserDefaults.standard.set(MiniPlayer.isOpen, forKey: Self.miniPlayerOpenKey)
+    }
+
+    /// A click on the Dock icon brings the main window back, even with the mini player showing in its place.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guard let openWindow else { return true }
+        MainWindow.show(openWindow)
+        return false
+    }
+
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         guard let player else { return nil }
         let menu = NSMenu()

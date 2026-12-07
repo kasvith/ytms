@@ -9,19 +9,20 @@ struct SyncedLyricLine: View {
     /// Lines away from the one being sung.
     let distance: Int
     let textSize: LyricsTextSize
+    var scale: CGFloat = 1
     @Environment(Player.self) private var player
 
     var body: some View {
         Button(action: seek) {
             // An empty line is a pause: a little room, not a whole line's.
             Text(line.text)
-                .frame(height: line.text.isEmpty ? textSize.scaled(8) : nil)
+                .frame(height: line.text.isEmpty ? textSize.scaled(8) * scale : nil)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .font(.system(size: textSize.points, weight: .bold))
-        .lineSpacing(textSize.scaled(6))
+        .font(.system(size: textSize.points * scale, weight: .bold))
+        .lineSpacing(textSize.scaled(6) * scale)
         .foregroundStyle(.white.opacity(isCurrent ? 1 : 0.4))
         .blur(radius: isCurrent ? 0 : min(2, Double(distance) * 0.6))
         .accessibilityHint("Plays the song from this line")

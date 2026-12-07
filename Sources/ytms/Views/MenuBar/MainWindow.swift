@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 /// The main window, from the menu bar item, the Dock or ⌘0: brought back if it's there, opened if not.
-/// `openWindow` alone would open a second one beside it.
+/// `openWindow` alone would open a second one beside it. It takes the mini player's place: the two
+/// are never on screen together.
 @MainActor
 enum MainWindow {
     static func show(_ openWindow: OpenWindowAction) {
@@ -11,6 +12,9 @@ enum MainWindow {
             window.makeKeyAndOrderFront(nil)
         } else {
             openWindow(id: "main")
+        }
+        for window in NSApp.windows where window.identifier?.rawValue.hasPrefix(MiniPlayer.id) == true {
+            window.close()
         }
         NSApp.activate()
     }

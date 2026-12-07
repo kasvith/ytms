@@ -89,13 +89,15 @@ struct NowPlayingLCD: View {
     }
 }
 
-/// The group after the song (the toolbar's, the sidebar card's): Lyrics, Up Next, AirPlay, Volume.
+/// The group after the song (the toolbar's, the sidebar card's): Lyrics, Up Next, Mini Player,
+/// AirPlay, Volume.
 struct PlayerExtras: View {
     @Binding var showsUpNext: Bool
 
     var body: some View {
         LyricsButton()
         UpNextToggle(showsUpNext: $showsUpNext)
+        MiniPlayerButton()
         AirPlayButton()
         VolumeButton()
     }
