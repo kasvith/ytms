@@ -32,7 +32,7 @@ struct HomeView: View {
             }
             .padding(.horizontal, 4)
             .padding(.bottom, 24)
-            .onGeometryChange(for: Int.self) { max(3, Int(($0.size.width + 18) / 160)) } action: { columns = $0 }
+            .onGeometryChange(for: Int.self) { ShelfView.columns(across: $0.size.width) } action: { columns = $0 }
         }
         .overlay {
             if recent.isEmpty, shelves.isEmpty { feedStatus }   // with Recently played up, it goes under it

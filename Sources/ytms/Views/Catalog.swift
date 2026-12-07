@@ -273,6 +273,12 @@ struct ShelfView: View {
     @Environment(\.playOrigin) private var origin
     @State private var expanded = false
 
+    /// Cards across a page `width` wide: one per 160 pt, but no more than the 10 a shelf mostly holds,
+    /// so on a wide screen they grow instead of leaving the row's end empty.
+    static func columns(across width: CGFloat) -> Int {
+        min(10, max(3, Int((width + 18) / 160)))
+    }
+
     var body: some View {
         let tracks = shelf.items.compactMap(\.track)
         let songs = !cardsOnly && !tracks.isEmpty && tracks.count == shelf.items.count && !tracks.allSatisfy(\.isVideo)
