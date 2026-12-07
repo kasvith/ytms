@@ -2,10 +2,14 @@
 // only what the latest release does (check Sources/ and CHANGELOG.md), and don't mention milestones or what's
 // planned.
 
-// Every release, parsed from the git-cliff CHANGELOG.md on GitHub at build time (newest first), so a rebuild
-// after a release picks it up. A failed fetch just hides the version, "What's new" and the changelog's
-// entries rather than breaking the build. Only the groups users notice are kept, not Documentation,
-// Refactor and the like, and git-cliff's `*(scope)*` prefixes go.
+import { readFile } from 'node:fs/promises';
+
+// Every release, parsed from the git-cliff CHANGELOG.md at build time (newest first), so a rebuild after a
+// release picks it up. Read twice, the newer kept: the checkout's own copy (the build runs in site/), which a
+// release's rebuild has the moment release.yml commits it, while raw.githubusercontent.com may serve the old
+// one for 5 minutes; and GitHub's, for a local checkout that hasn't pulled. Neither found just hides the
+// version, "What's new" and the changelog's entries rather than breaking the build. Only the groups users
+// notice are kept, not Documentation, Refactor and the like, and git-cliff's `*(scope)*` prefixes go.
 const userFacingGroups = ['Features', 'Bug Fixes', 'Performance', 'Security'];
 export interface Release {
   version: string;
@@ -32,13 +36,22 @@ export function parseChangelog(text: string): Release[] {
     .filter((r): r is Release => !!r);
 }
 
+/** Compares x.y.z versions: negative, zero or positive. */
+const compareVersions = (x: string, y: string) => {
+  const a = x.split('.').map(Number), b = y.split('.').map(Number);
+  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+};
+
 async function fetchReleases(): Promise<Release[]> {
-  try {
-    const res = await fetch('https://raw.githubusercontent.com/kasvith/ytms/main/CHANGELOG.md');
-    return res.ok ? parseChangelog(await res.text()) : [];
-  } catch {
-    return [];
-  }
+  const [local, remote] = await Promise.all([
+    readFile('../CHANGELOG.md', 'utf8').then(parseChangelog, () => []),
+    fetch('https://raw.githubusercontent.com/kasvith/ytms/main/CHANGELOG.md')
+      .then((res) => (res.ok ? res.text() : ''))
+      .then(parseChangelog, () => []),
+  ]);
+  if (!local[0]) return remote;
+  if (!remote[0]) return local;
+  return compareVersions(local[0].version, remote[0].version) >= 0 ? local : remote;
 }
 
 export const releases = await fetchReleases();
@@ -47,10 +60,7 @@ export const release: Release | undefined = releases[0];
 // until the changelog has that version, so it goes live with the release's rebuild, not before.
 export function shipped(v?: string): boolean {
   if (!v) return true;
-  if (!release) return false;
-  const a = release.version.split('.').map(Number), b = v.split('.').map(Number);
-  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
-  return true;
+  return !!release && compareVersions(release.version, v) >= 0;
 }
 /** The first release's date, for "published" in structured data. */
 export const firstReleased = releases.at(-1)?.date;

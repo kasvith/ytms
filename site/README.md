@@ -11,7 +11,7 @@ pnpm cf-preview   # build + run locally on the Workers runtime
 pnpm deploy       # build + wrangler deploy (needs `pnpm exec wrangler login` once)
 ```
 
-- Releases come from `CHANGELOG.md` on GitHub at build time (`parseChangelog` in `src/data/site.ts`): the
+- Releases come from `CHANGELOG.md` at build time, the checkout's or GitHub's, whichever is newer (`parseChangelog` in `src/data/site.ts`): the
   `/changelog/` page, the landing page's release card (`ReleaseNotes.astro`), the version on the install
   card and the llms files. Redeploy after a release; `release.yml` does it through `CF_DEPLOY_HOOK`. A failed
   fetch hides them rather than breaking the build.
