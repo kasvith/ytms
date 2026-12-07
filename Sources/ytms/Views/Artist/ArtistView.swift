@@ -2,7 +2,7 @@ import SwiftUI
 import YTMKit
 
 /// An artist's page, as in the design: their picture over a blur of their banner with Play and
-/// Shuffle, Top songs beside their latest video, then their albums, singles, videos, and who fans
+/// Shuffle, Top songs beside their latest videos, then their albums, singles, videos, and who fans
 /// also like.
 struct ArtistView: View {
     let browseID: String
@@ -19,8 +19,8 @@ struct ArtistView: View {
                         if let top = artist.topSongs {
                             ArtistTopSongs(tracks: top, allSongs: artist.songsPlaylist, source: artist.name)
                         }
-                        if let videos = artist.videos, let video = videos.items.first?.track {
-                            LatestVideo(video: video, title: videos.title, source: artist.name)
+                        if let videos = artist.videos {
+                            ArtistVideos(shelf: videos, source: artist.name)
                         }
                     }
                     ForEach(artist.shelves.dropFirst()) { shelf in

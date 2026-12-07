@@ -259,7 +259,8 @@ struct TrackRow: View {
 }
 
 /// A Home shelf in one of three looks: songs as rows three across (Quick picks) with Play All,
-/// mixes as wide cards, anything else as one row of square cards that See All opens out.
+/// mixes as wide cards, anything else as one row of square cards that See All opens out, or opens
+/// as the playlist of all of them (an artist's Videos).
 struct ShelfView: View {
     let shelf: Shelf
     /// A small line above the title (Home's greeting).
@@ -271,6 +272,7 @@ struct ShelfView: View {
     var startsRadio = false
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
+    @Environment(\.page) private var page
     @State private var expanded = false
 
     /// Cards across a page `width` wide: one per 160 pt, but no more than the 10 a shelf mostly holds,
@@ -299,8 +301,8 @@ struct ShelfView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
-                } else if !isMixes, shelf.items.count > columns {
-                    Button { withAnimation(.smooth) { expanded.toggle() } } label: {
+                } else if !isMixes, fullList != nil || shelf.items.count > columns {
+                    Button(action: seeAll) {
                         Text(expanded ? "Show less" : "See all")
                             .font(.callout.weight(.semibold))
                             .padding(.horizontal, 12)
@@ -316,6 +318,21 @@ struct ShelfView: View {
             } else {
                 cards(tracks)
             }
+        }
+    }
+
+    /// The playlist (`VL…`) of everything the shelf has, which its See all opens; nil where it only
+    /// unfolds what's here. YouTube Music's discography and grid pages aren't supported yet.
+    private var fullList: String? {
+        guard let id = shelf.seeAll?.browseID, id.hasPrefix("VL") else { return nil }
+        return id
+    }
+
+    private func seeAll() {
+        if let fullList {
+            page?.wrappedValue = .collection(fullList)
+        } else {
+            withAnimation(.smooth) { expanded.toggle() }
         }
     }
 
