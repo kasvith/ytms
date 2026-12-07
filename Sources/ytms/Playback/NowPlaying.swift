@@ -1,11 +1,10 @@
 import AppKit
-import ImageIO
 import MediaPlayer
 
 /// Media keys, Control Center and the lock screen: `MPRemoteCommandCenter` in, `MPNowPlayingInfoCenter` out.
 extension Player {
     /// Big enough for Control Center and notch apps, small enough to keep in memory.
-    nonisolated static let nowPlayingArtPixels = 600
+    static let nowPlayingArtPixels = 600
     /// The current song's cover as Now Playing has it, and the song whose cover is on its way.
     private static var nowPlayingArt: (videoID: String, art: MPMediaItemArtwork)?
     private static var fetchingArtFor: String?
@@ -65,25 +64,14 @@ extension Player {
         Self.fetchingArtFor = id
         Task { [weak self] in
             // A video's big picture (maxresdefault) is often missing; its small one always exists.
-            var image = await Self.nowPlayingCover(from: url.artwork(size: Self.nowPlayingArtPixels).unboxed)
-            if image == nil { image = await Self.nowPlayingCover(from: url.unboxed) }
+            let pixels = Self.nowPlayingArtPixels
+            var image = await url.artwork(size: pixels).coverImage(maxPixels: pixels)
+            if image == nil { image = await url.unboxed.coverImage(maxPixels: pixels) }
             guard let image else { return devLog("now playing: no cover from \(url)") }
             guard let self, self.current?.videoID == id else { return }
             Self.nowPlayingArt = (id, Self.nowPlayingArtwork(image))
             self.publishNowPlaying()
         }
-    }
-
-    /// The cover at most `nowPlayingArtPixels` across, whatever size and kind of picture it came as.
-    nonisolated static func nowPlayingCover(from url: URL) async -> CGImage? {
-        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true,
-                       kCGImageSourceThumbnailMaxPixelSize: nowPlayingArtPixels] as CFDictionary
-        // YouTube answers a missing picture with a grey placeholder and a 404: not a cover.
-        guard let (data, response) = try? await URLSession.shared.data(from: url),
-              (response as? HTTPURLResponse)?.statusCode == 200,
-              let source = CGImageSourceCreateWithData(data as CFData, nil)
-        else { return nil }
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options)
     }
 
     /// Nonisolated with a `@Sendable` handler: MediaPlayer asks for the image off the main thread, and a
