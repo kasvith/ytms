@@ -27,6 +27,10 @@ struct Live {
         let token = try #require(songs.continuation)
         let more = try await live.search(continuation: token)
         #expect(!(more.sections.first?.items.isEmpty ?? true))
+
+        let suggested = try await live.searchSuggestions("queen")
+        #expect(!suggested.queries.isEmpty)
+        #expect(suggested.hits.contains { if case .artist(let a) = $0 { a.name == "Queen" } else { false } })
     }
 
     @Test func streamPlays() async throws {

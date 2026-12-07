@@ -1,4 +1,5 @@
 import SwiftUI
+import YTMKit
 
 /// The sidebar: a glass panel inset from the window's edges, holding the window's own close,
 /// minimise and zoom buttons, the search field, and the pages.
@@ -10,8 +11,10 @@ struct Sidebar: View {
     @Binding var showsUpNext: Bool
     @Environment(Account.self) private var account
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
+    @Environment(Player.self) private var player
     @State private var signingIn = false
-    @FocusState private var searching: Bool
+    /// Bumped by ⌘F to put the cursor in the search field.
+    @State private var searchFocusRequest = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -55,24 +58,32 @@ struct Sidebar: View {
     }
 
     /// A soft capsule with the search field; ⌘F, or a click anywhere on it, puts the cursor in it.
+    /// While it has the cursor, suggestions hang under it (`SearchField`).
     private var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField("Songs, albums, artists", text: $query)
-                .textFieldStyle(.plain)
-                .focused($searching)
-                .onSubmit(search)
+            SearchField(text: $query, focusRequest: searchFocusRequest, search: search, open: open,
+                        recent: account.searches)
             Text("⌘F").font(.system(size: 11)).foregroundStyle(.secondary).accessibilityHidden(true)
         }
         .padding(.horizontal, 10)
         .frame(height: 32)
         .background(.fill.tertiary, in: .capsule)
         .background {
-            Button("Search") { searching = true }
+            Button("Search") { searchFocusRequest += 1 }
                 .keyboardShortcut("f")
                 .buttonStyle(.plain)
                 .opacity(0)
                 .accessibilityHidden(true)
+        }
+    }
+
+    /// A top hit from the search suggestions: a song plays, an artist or album opens.
+    private func open(_ hit: ShelfItem) {
+        if let track = hit.track {
+            TrackActions.play([track], from: track, on: player)
+        } else if let page = hit.page {
+            selection = page
         }
     }
 

@@ -51,6 +51,17 @@ enum Pages {
         return SearchResults(topResult: top, sections: sections, continuation: token)
     }
 
+    /// A `music/get_search_suggestions` answer: a section of searches (`searchSuggestionRenderer`,
+    /// or `historySuggestionRenderer` for the account's own), then one of rows labelled like
+    /// unfiltered results ("Song • Marshmello • 108M plays"). Read wherever they come.
+    static func searchSuggestions(_ v: JSON) -> SearchSuggestions {
+        let rows = v["contents"].array.flatMap { $0["searchSuggestionsSectionRenderer"]["contents"].array }
+        let queries = rows.compactMap { row in
+            text(row["searchSuggestionRenderer"]["suggestion"]) ?? text(row["historySuggestionRenderer"]["suggestion"])
+        }
+        return SearchSuggestions(queries: queries, hits: rows.compactMap { item($0, labelled: true) })
+    }
+
     /// A `search` answer to a filtered search's continuation token: its rows as one untitled
     /// shelf. Comes as `musicShelfContinuation`, or as items to append with the next token
     /// on a trailing `continuationItemRenderer`.

@@ -68,6 +68,11 @@ public actor YTMClient {
         return Pages.search(try await call("search", body), filtered: filter != nil)
     }
 
+    /// Searches that complete `input`, and the artists, albums and songs it most likely means.
+    public func searchSuggestions(_ input: String) async throws -> SearchSuggestions {
+        Pages.searchSuggestions(try await call("music/get_search_suggestions", ["input": .string(input)]))
+    }
+
     /// The next page of a filtered search, from `SearchResults.continuation`.
     public func search(continuation: String) async throws -> SearchResults {
         Pages.searchContinuation(try await call("search", ["continuation": .string(continuation)]))

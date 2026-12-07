@@ -90,6 +90,30 @@ func fixture(_ name: String) throws -> JSON {
         #expect(page.continuation == "SCRUBBED_CONTINUATION_TOKEN")
     }
 
+    /// "marsh": searches that complete it, then two artists, a song and a video.
+    @Test func suggestions() throws {
+        let found = Pages.searchSuggestions(try fixture("search_suggestions"))
+        #expect(found.queries == ["marshmello", "marsh", "marshmallow", "marshmello alone", "marsh home",
+                                  "marshmallow song"])
+        #expect(found.hits.count == 4)
+        guard case .artist(let marsh) = found.hits[1] else { Issue.record("second hit isn't an artist"); return }
+        #expect(marsh.browseID == "UCXH-97suh6oj6H0OwtOi9DA")
+        #expect(marsh.name == "Marsh")
+        #expect(marsh.thumbnails.map(\.width) == [60, 120])
+        guard case .track(let song) = found.hits[2] else { Issue.record("third hit isn't a track"); return }
+        #expect(song.videoID == "OBs1Fb8adGQ")
+        #expect(song.title == "Alone")
+        // The "Song" label in front isn't an artist.
+        #expect(song.artists == [BrowseLink(name: "Marshmello", browseID: "UCrxpwXq8wCTskOQq5d_KoqQ")])
+        #expect(song.album == BrowseLink(name: "Alone", browseID: "MPREb_bC5zlIyg6gS"))
+        #expect(!song.isVideo)
+        guard case .track(let video) = found.hits[3] else { Issue.record("fourth hit isn't a track"); return }
+        #expect(video.videoID == "5pJK0bmEn6Q")
+        #expect(video.artists.map(\.name) == ["Nox Vahn", "Marsh"])
+
+        #expect(Pages.searchSuggestions(.null) == SearchSuggestions(queries: [], hits: []))
+    }
+
     @Test func garbageIsEmptyNotFatal() {
         let junk: JSON = ["contents": ["tabbedSearchResultsRenderer": ["tabs": [["unknownRenderer": [:]]]]]]
         #expect(Pages.search(junk, filtered: false) == SearchResults(topResult: nil, sections: [], continuation: nil))
