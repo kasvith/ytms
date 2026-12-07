@@ -56,6 +56,46 @@ done
 # The app looks for them there (ChallengeSolver.resources); without them it can't play.
 [ -d "$APP/Contents/Resources/ytms_YTMKit.bundle" ] || { echo "YTMKit's resources are missing" >&2; exit 1; }
 
+# The desktop widgets: an app extension, the ytmsWidgets binary with its own Info.plist and sandbox.
+WIDGETS="$APP/Contents/PlugIns/ytmsWidgets.appex"
+mkdir -p "$WIDGETS/Contents/MacOS" "$WIDGETS/Contents/Resources"
+cp "$RELEASE_DIR/ytmsWidgets" "$WIDGETS/Contents/MacOS/ytmsWidgets"
+cp "Packaging/Widgets-Info.plist" "$WIDGETS/Contents/Info.plist"
+
+# The widgets' buttons are App Intents (Sources/WidgetShared, linked into both binaries). The system
+# finds them through Metadata.appintents, which Xcode's build makes and SwiftPM's doesn't, so: compile
+# WidgetShared once more for its compile-time values, run Xcode's extractor on them, and give both
+# bundles the result. Without Xcode (Command Line Tools only) the widgets show, but their buttons do nothing.
+if PROCESSOR="$(xcrun --find appintentsmetadataprocessor 2>/dev/null)"; then
+    echo "▸ Extracting App Intents metadata…"
+    META="$(mktemp -d)"
+    # The protocols Xcode gathers values for (its SWIFT_EMIT_CONST_VALUE_PROTOCOLS).
+    echo '["AppIntent", "EntityQuery", "AppEntity", "TransientEntity", "AppEnum", "AppShortcutProviding",
+           "AppShortcutsProvider", "AnyResolverProviding", "AppIntentsPackage", "DynamicOptionsProvider",
+           "_IntentValueRepresentable", "_AssistantIntentsProvider", "_GenerativeFunctionExtractable",
+           "IntentValueQuery", "Resolver"]' > "$META/protocols.json"
+    ls "$PWD"/Sources/WidgetShared/*.swift > "$META/sources"
+    xcrun swiftc -emit-module -emit-module-path "$META/WidgetShared.swiftmodule" -wmo -parse-as-library \
+        -swift-version 6 -module-name WidgetShared -target arm64-apple-macos26.0 \
+        -emit-const-values-path "$META/WidgetShared.swiftconstvalues" \
+        -Xfrontend -const-gather-protocols-file -Xfrontend "$META/protocols.json" Sources/WidgetShared/*.swift
+    echo "$META/WidgetShared.swiftconstvalues" > "$META/constvalues"
+    : > "$META/none"
+    "$PROCESSOR" --toolchain-dir "$(dirname "$(dirname "$(dirname "$PROCESSOR")")")" \
+        --module-name WidgetShared --sdk-root "$(xcrun --sdk macosx --show-sdk-path)" \
+        --xcode-version "$(xcodebuild -version | awk '/Build version/ {print $3}')" \
+        --platform-family macOS --deployment-target 26.0 --target-triple arm64-apple-macos26.0 \
+        --source-file-list "$META/sources" --swift-const-vals-list "$META/constvalues" \
+        --metadata-file-list "$META/none" --static-metadata-file-list "$META/none" \
+        --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization \
+        --force --output "$META/out" 2>&1 | sed 's/^/    /'
+    [ -d "$META/out/Metadata.appintents" ] || { echo "App Intents metadata is missing" >&2; exit 1; }
+    cp -R "$META/out/Metadata.appintents" "$APP/Contents/Resources/"
+    cp -R "$META/out/Metadata.appintents" "$WIDGETS/Contents/Resources/"
+else
+    echo "▸ No App Intents metadata (that needs Xcode): the widgets' buttons won't work." >&2
+fi
+
 # The release workflow passes the tag; local builds default to the latest tag so a dev build
 # doesn't look outdated to the update checker. No reachable tag (a shallow CI checkout) → unstamped.
 if [ -z "${VERSION:-}" ]; then
@@ -65,6 +105,7 @@ fi
 if [ -n "${VERSION:-}" ]; then
     echo "▸ Stamping version ${VERSION}…"
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" "$APP/Contents/Info.plist"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" "$WIDGETS/Contents/Info.plist"
 fi
 
 # The Keychain ties the saved session to the signing team: an Apple Development certificate (free
@@ -75,11 +116,13 @@ APPLE_DEV="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/
 IDENTITY="${YTMS_SIGN_IDENTITY:-${APPLE_DEV:-ytms Development}}"
 if security find-certificate -c "$IDENTITY" >/dev/null 2>&1; then
     echo "▸ Code signing (${IDENTITY})…"
-    codesign --force --sign "$IDENTITY" "$APP"
 else
     echo "▸ Code signing (ad-hoc)…"
-    codesign --force --sign - "$APP"
+    IDENTITY=-
 fi
+# Inside out: the widget extension (sandboxed, as macOS requires of one) first, then the app that seals it.
+codesign --force --sign "$IDENTITY" --entitlements Packaging/Widgets.entitlements "$WIDGETS"
+codesign --force --sign "$IDENTITY" "$APP"
 
 echo "▸ Verifying signature…"
 codesign --verify --strict "$APP"

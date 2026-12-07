@@ -70,6 +70,7 @@ struct YTMSApp: App {
         _account = State(initialValue: account)
         _sleepTimer = State(initialValue: SleepTimer(player: player))
         SongNotifications.watch(player)
+        DesktopWidgets.start(player: player, account: account)
         let discordPresence = DiscordPresence(player: player)
         discordPresence.start()
         _discordPresence = State(initialValue: discordPresence)

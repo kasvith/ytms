@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- macOS loads a widget extension only sandboxed. -->
+    <key>com.apple.security.app-sandbox</key>
+    <true/>
+    <!-- Where ytms writes the widgets' snapshot and covers (WidgetSnapshot.folder), read-only. Not an
+         app group: a TEAMID-prefixed group works only for builds signed by that team, and CI signs ad hoc. -->
+    <key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
+    <array>
+        <string>/Library/Application Support/ytms/Widgets/</string>
+    </array>
+</dict>
+</plist>

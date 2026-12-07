@@ -9,13 +9,22 @@ let package = Package(
     targets: [
         // Everything that talks to YouTube Music. No UI, so `swift test` runs without the app.
         .target(name: "YTMKit", resources: [.copy("Resources/ejs")]),
+        // What the app and its desktop widgets share: the snapshot it writes for them, their buttons' intents.
+        .target(name: "WidgetShared"),
         .executableTarget(
             name: "ytms",
-            dependencies: ["YTMKit"]
+            dependencies: ["YTMKit", "WidgetShared"]
+        ),
+        // The desktop widgets: package.sh wraps the binary as Contents/PlugIns/ytmsWidgets.appex. An app
+        // extension starts in Foundation's NSExtensionMain, as Xcode links one (its LD_ENTRY_POINT).
+        .executableTarget(
+            name: "ytmsWidgets",
+            dependencies: ["WidgetShared"],
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])]
         ),
         .testTarget(
             name: "ytmsTests",
-            dependencies: ["ytms", "YTMKit"]
+            dependencies: ["ytms", "YTMKit", "WidgetShared"]
         ),
         .testTarget(
             name: "YTMKitTests",

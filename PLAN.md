@@ -54,13 +54,16 @@ ytms/                       a SwiftPM package, no .xcodeproj (same setup as tic)
     Streams.swift           stream resolution chain (below)
     Challenge.swift         base.js download + EJS solver in JavaScriptCore
     Lyrics.swift            sources + LRC/TTML parsing
+  Sources/WidgetShared/     what the app and its widgets share: the widget snapshot, the buttons' App Intents
+  Sources/ytmsWidgets/      the desktop widgets (WidgetKit), wrapped as Contents/PlugIns/ytmsWidgets.appex
   Tests/YTMKitTests/        parsers tested against recorded real responses (Fixtures/)
-  Packaging/Info.plist, scripts/package.sh   assemble and ad-hoc sign dist/ytms.app
+  Packaging/, scripts/package.sh   Info.plists and entitlements; assemble and sign dist/ytms.app
   site/                     ytms.kasvith.me: Astro + pnpm, Cloudflare Workers, install.sh
 ```
 
-> ponytail: a plain SwiftPM executable can't carry app extensions. WidgetKit widgets (M5) need an
-> extension target, and App Intents need Xcode's metadata step. Add an Xcode project then, for those only.
+> No Xcode project for extensions either: the widget extension is a SwiftPM executable linked with
+> `-e _NSExtensionMain` (as Xcode links an `.appex`), and package.sh runs Xcode's
+> `appintentsmetadataprocessor` itself to make the `Metadata.appintents` App Intents need.
 
 **Releases** work like tic's: push a `v*` tag → `.github/workflows/release.yml` builds `ytms.app`, writes
 git-cliff notes, publishes a GitHub Release (versioned DMG + a stable `ytms.zip` and `ytms.zip.sha256`),

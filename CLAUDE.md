@@ -22,7 +22,8 @@ swift run ytms              # launch the app unbundled (no Dock identity; fine f
 swiftlint lint              # CI runs this non-strict: only error-severity violations fail
 ```
 
-- **Layout:** `Sources/YTMKit` (protocol, no UI), `Sources/ytms` (the app), `Tests/YTMKitTests`.
+- **Layout:** `Sources/YTMKit` (protocol, no UI), `Sources/ytms` (the app), `Tests/YTMKitTests`;
+  `Sources/ytmsWidgets` (desktop widgets) and `Sources/WidgetShared` (shared with the app), below.
 - **Site** (ytms.kasvith.me) is a self-contained Astro + pnpm project in `site/` (see
   `site/README.md`); never add JS tooling to the repo root. `site/public/install.sh` is the
   `curl | sh` installer/updater; it verifies `ytms.zip.sha256`.
@@ -41,6 +42,12 @@ swiftlint lint              # CI runs this non-strict: only error-severity viola
   that version's `ytms.zip`, checks `.sha256`, bundle id, version and `codesign --verify --strict`, swaps it in,
   relaunches. To see it, run `VERSION=0.0.0 ./scripts/package.sh --open` (an ad-hoc build may get notifications
   only from `/Applications`).
+- **Widgets** (`Sources/ytmsWidgets`): a SwiftPM executable linked with `-e _NSExtensionMain` that package.sh
+  wraps as `Contents/PlugIns/ytmsWidgets.appex` (sandboxed, signed before the app). The app's `DesktopWidgets`
+  writes a `WidgetSnapshot` plus small covers to `~/Library/Application Support/ytms/Widgets`, which the extension
+  may read through a sandbox exception (not an app group, so ad-hoc builds work too), and reloads the timelines.
+  The buttons are `AudioPlaybackIntent`s in `Sources/WidgetShared`, so they run in the app's process;
+  package.sh makes their `Metadata.appintents` with Xcode's `appintentsmetadataprocessor`.
 - **Tests never hit the network.** Parsers run against real responses saved under
   `Tests/YTMKitTests/Fixtures/`; live checks are opt-in (`YTMS_LIVE=1 swift test`).
 
