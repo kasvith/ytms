@@ -1,22 +1,77 @@
 ---
 // Source for the 1200×630 social card at public/og.png (see README to regenerate). Pinned dark.
+// Direction A ("The window") from the website canvas.
 import Base from '../layouts/Base.astro';
 import AppWindow from '../components/AppWindow.astro';
-import { nowPlaying } from '../data/site';
+import Icon from '../components/Icon.astro';
+import { nowPlaying as now } from '../data/site';
+
+const tiles = [
+  { icon: 'crossfade', label: 'Crossfade' },
+  { icon: 'album', label: 'Gapless' },
+  { icon: 'lyrics', label: 'Synced lyrics' },
+  { icon: 'download', label: 'Offline' },
+];
 ---
 
 <Base title="ytms social card" noindex scheme="dark">
   <div class="relative h-[630px] w-[1200px] overflow-hidden bg-bg">
-    <img src={nowPlaying.album.src} alt="" class="absolute left-[-100px] top-[-420px] h-[1000px] w-[1400px] max-w-none object-cover opacity-45 blur-[120px] saturate-150" />
-    <div class="absolute left-16 top-16 w-[470px]">
-      <div class="flex items-center gap-3 text-4xl font-semibold tracking-tight">
+    <img src={now.album.src} alt="" class="absolute left-[-120px] top-[-460px] h-[1040px] w-[1440px] max-w-none object-cover opacity-50 blur-[110px] saturate-150" />
+    <div class="absolute left-16 top-16 flex w-[500px] flex-col items-start">
+      <div class="flex items-center gap-3.5 text-[34px] font-semibold tracking-tight">
         <img src="/favicon.svg" width="56" height="56" alt="" />
         ytms
       </div>
-      <p class="mt-14 text-[62px] font-bold leading-[0.98] tracking-[-0.04em]">A real Mac app for YouTube Music.</p>
-      <p class="mt-7 text-2xl leading-snug text-muted">Native, pure Swift, open source.</p>
-      <p class="mt-6 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-lg font-medium text-muted ring-1 ring-line"><span class="size-2.5 rounded-full bg-tint"></span>Free · macOS 26</p>
+      <p class="mt-[52px] text-[66px] font-bold leading-[0.98] tracking-[-0.045em]">A real Mac app for YouTube Music.</p>
+      <p class="mt-[26px] text-[25px] leading-snug text-muted">Native, pure Swift and open source.</p>
+      <p class="pill mt-[30px]">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="size-6 flex-none">
+          <defs><linearGradient id="sunset" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9b54" /><stop offset=".55" stop-color="#e2478f" /><stop offset="1" stop-color="#5b3ad6" /></linearGradient></defs>
+          <g fill="none" stroke="url(#sunset)" stroke-width="2.8" stroke-linecap="round"><path d="M18.7 4C18.7 9.8 12 10.3 12 15.3" opacity=".55" /><path d="M5.3 4C5.3 9.8 12 10.3 12 15.3V20" /></g>
+        </svg>
+        Free · open source · macOS 26
+      </p>
     </div>
-    <AppWindow class="absolute left-[580px] top-[84px] w-[1000px]" />
+    <AppWindow class="absolute left-[610px] top-[84px] w-[1000px]" />
+    <p class="absolute right-10 top-[30px] text-[19px] font-semibold text-muted">ytms.kasvith.me</p>
+    <div class="absolute bottom-10 left-[52px] flex gap-3.5">
+      {tiles.map((t) => (
+        <div class="flex w-[104px] flex-col items-center gap-2.5 text-base font-semibold">
+          <span class="tile"><Icon name={t.icon} class="ic size-[26px] text-tint" /></span>
+          {t.label}
+        </div>
+      ))}
+    </div>
+    <div class="mini" aria-label="The ytms mini player">
+      <img src={now.album.src} alt="" class="size-12 rounded-[9px] object-cover" />
+      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span class="text-sm font-semibold">{now.t}</span>
+        <span class="text-xs text-muted">{now.a}</span>
+        <span class="mt-1 flex h-[3px] rounded-full bg-white/20"><i class="rounded-full bg-white" style={`width:${now.pct}`}></i></span>
+      </span>
+      <Icon name="prev" class="ic fill size-[18px] text-muted" />
+      <span class="grid size-9 place-items-center rounded-full tint"><Icon name="pause" class="ic fill size-4" /></span>
+      <Icon name="next" class="ic fill size-[18px] text-muted" />
+    </div>
   </div>
 </Base>
+
+<style>
+  .pill {
+    display: inline-flex; align-items: center; gap: 12px; padding: 9px 20px 9px 14px;
+    border: 2px solid transparent; border-radius: 999px; font-size: 20px; font-weight: 600;
+    background: linear-gradient(rgb(20 24 40 / 0.92), rgb(20 24 40 / 0.92)) padding-box,
+      linear-gradient(90deg, #ff9b54, #e2478f 55%, #5b3ad6) border-box;
+    box-shadow: 0 10px 30px rgb(226 71 143 / 0.22);
+  }
+  .tile {
+    display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px;
+    background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .mini {
+    --ac: #ff453a; position: absolute; left: 556px; top: 532px; width: 340px; display: flex; align-items: center; gap: 12px;
+    padding: 9px 14px 9px 9px; border-radius: 18px; background: rgb(30 34 52 / 0.82);
+    backdrop-filter: blur(24px) saturate(1.6);
+    box-shadow: 0 24px 60px rgb(0 0 0 / 0.6), inset 0 0 0 1px var(--line);
+  }
+</style>
