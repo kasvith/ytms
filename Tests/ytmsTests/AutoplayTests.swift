@@ -50,6 +50,18 @@ struct AutoplayTests {
         #expect(player.current?.videoID == "x" && player.current?.id != playing.id)
     }
 
+    @Test func anArtistsRadioFollowsThePlayingSong() {
+        let player = Player(resolve: { _ in throw CancellationError() })
+        player.playAfterCurrent(["a", "b"].map(Self.item), from: "Q Radio")
+        #expect(player.current?.videoID == "a", "with no song, it starts")
+        player.play(["x", "y"].map(Self.item))
+        let playing = player.current
+        player.playAfterCurrent(["a", "x", "b"].map(Self.item), from: "Q Radio")
+        #expect(player.queue.map(\.videoID) == ["x", "a", "b"] && player.current?.id == playing?.id,
+                "the song goes on, the mix after it in place of the rest")
+        #expect(player.source == "Q Radio")
+    }
+
     nonisolated private static func item(_ id: String) -> QueueItem {
         QueueItem(videoID: id, title: id, artist: "")
     }

@@ -90,12 +90,18 @@ struct ArtistHero: View {
         Task { await play(shuffled: true) }
     }
 
-    /// Their mix, as YouTube Music's Radio plays it; Autoplay keeps it going.
+    /// Their mix, as YouTube Music's Radio plays it; Autoplay keeps it going. A song that's playing
+    /// finishes first, with the mix as Up Next.
     private func startRadio() {
         guard let id = artist.radio else { return }
         Task {
             guard let tracks = try? await ytm.radio(playlistID: id), !tracks.isEmpty else { return }
-            player.play(tracks.map(QueueItem.init), from: "\(artist.name) Radio", recording: origin)
+            let mix = tracks.map(QueueItem.init), source = "\(artist.name) Radio"
+            if player.isPlaying {
+                player.playAfterCurrent(mix, from: source, recording: origin)
+            } else {
+                player.play(mix, from: source, recording: origin)
+            }
         }
     }
 

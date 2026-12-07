@@ -474,12 +474,18 @@ extension Player {
             return
         }
         guard !items.isEmpty else { return }
-        guard let current, current.videoID == seed.videoID else {
-            return play(items, from: "\(seed.title) Radio")
-        }
+        guard current?.videoID == seed.videoID else { return play(items, from: "\(seed.title) Radio") }
+        playAfterCurrent(items, from: "\(seed.title) Radio")
+    }
+
+    /// Keeps the current song, with `items` after it in place of what was coming (a radio started
+    /// mid-song); with no song, `items` start now. `recording` goes into Recently played.
+    func playAfterCurrent(_ items: [QueueItem], from source: String, recording played: ShelfItem? = nil) {
+        guard let current else { return play(items, from: source, recording: played) }
+        if let played { recent.add(played) }
         forgetTopUp()
-        source = "\(seed.title) Radio"
-        editQueue { $0 = [current] + items.filter { $0.videoID != seed.videoID } }
+        self.source = source
+        editQueue { $0 = [current] + items.filter { $0.videoID != current.videoID } }
         unshuffled = queue
         if isShuffled { reshuffle() }
     }
