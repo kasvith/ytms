@@ -15,6 +15,9 @@ pnpm deploy       # build + wrangler deploy (needs `pnpm exec wrangler login` on
   `/changelog/` page, the landing page's release card (`ReleaseNotes.astro`), the version on the install
   card and the llms files. Redeploy after a release; `release.yml` does it through `CF_DEPLOY_HOOK`. A failed
   fetch hides them rather than breaking the build.
+- A feature row or highlight card for an unreleased version gets `since: 'x.y.z'` in `src/data/site.ts`
+  (`shipped`): it stays off the site and llms.txt until the changelog's latest release is that version, so
+  the release's rebuild puts it live, and it says "New in x.y.z" while that release is the latest.
 - The copy lives in `src/data/site.ts`. It claims only what the latest release does (check `../Sources/` and
   `CHANGELOG.md`), and says nothing about milestones or plans.
 - The window, Up Next, Now Playing and menu bar mockups are HTML replicas of the design prototype

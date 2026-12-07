@@ -1,0 +1,75 @@
+---
+// The mini player's three shapes (0.0.2), from the app canvas's Mini player board, on a Mac desktop: the cover
+// at rest (the art and a hairline of progress), the strip for a corner of the screen, and the cover with Up
+// Next under it. The cover forms draw dark, over the art, as in the app. 1em = 10 design px at 600 wide.
+import Icon from './Icon.astro';
+import { albums as A, nowPlaying as now } from '../data/site';
+
+const next = [
+  { t: 'Run Away', a: 'Marsh & ALLKNIGHT', src: A.home.src },
+  { t: 'Next to Me', a: 'RÜFÜS DU SOL', src: A.surrender.src },
+  { t: 'Florence', a: 'Marsh', src: A.lailonie.src },
+];
+---
+
+<div class="scene relative w-full overflow-hidden rounded-2xl sm:rounded-3xl">
+  <div class="mac desk" role="img" aria-label={`Three mini players on a Mac desktop, playing ${now.t} by ${now.a}: the album cover alone, a strip with the song, Pause and Next, and the cover with Up Next under it.`}>
+    <div class="mp cover"><img src={now.album.src} alt="" /><span class="hair"><i></i></span></div>
+    <span class="lbl" style="left:2.5em;top:19.5em">The cover</span>
+
+    <div class="mp strip g">
+      <img src={now.album.src} alt="" />
+      <span class="lines"><b>{now.t}</b><span>{now.a}</span></span>
+      <Icon name="pause" class="ic fill" /><Icon name="next" class="ic fill" />
+      <span class="hair"><i></i></span>
+    </div>
+    <span class="lbl" style="left:2.5em;top:30.7em">A strip for a corner</span>
+
+    <div class="mp tall">
+      <div class="art"><img src={now.album.src} alt="" /><span class="hair"><i></i></span></div>
+      <div class="panel">
+        <img class="blur" src={now.album.src} alt="" />
+        <div class="seg"><span class="on">Up Next</span><span>Lyrics</span></div>
+        {next.map((s) => <div class="row"><img src={s.src} alt="" /><span class="lines"><b>{s.t}</b><span>{s.a}</span></span></div>)}
+      </div>
+    </div>
+    <span class="lbl" style="left:32em;top:32em">With Up Next or Lyrics</span>
+  </div>
+</div>
+
+<style>
+  .desk {
+    position: relative; aspect-ratio: 600 / 440; font-size: calc(100cqw / 60); overflow: hidden;
+    background:
+      radial-gradient(60% 80% at 15% 15%, light-dark(#a9c8ff, #2b3f8f) 0%, transparent 60%),
+      radial-gradient(55% 70% at 90% 25%, light-dark(#e4c2ff, #5b2a86) 0%, transparent 60%),
+      radial-gradient(70% 70% at 55% 110%, light-dark(#ffc9a6, #8a3a3a) 0%, transparent 60%),
+      light-dark(#c9d6f0, #1b2140);
+  }
+  .mp { position: absolute; overflow: hidden; border-radius: 1.4em; box-shadow: 0 2.2em 5em var(--sh), 0 0 0 0.1em var(--rim); }
+  .mp img { display: block; object-fit: cover; }
+  .cover { left: 3em; top: 3.4em; width: 19em; height: 19em; }
+  .cover img, .art img { width: 100%; height: 100%; }
+  .hair { position: absolute; left: 0; right: 0; bottom: 0; height: 0.3em; background: rgb(255 255 255 / 0.25); }
+  .hair i { display: block; width: var(--played, 38%); height: 100%; background: #fff; }
+  .strip { left: 3em; top: 30em; width: 33em; display: flex; align-items: center; gap: 1em; padding: 0.7em 1.2em 0.7em 0.7em; font-size: 1em; }
+  .strip img { width: 3.8em; height: 3.8em; border-radius: 0.7em; }
+  .strip .hair { background: var(--w-line); }
+  .strip .hair i { background: var(--w-fg); }
+  .lines { display: flex; flex-direction: column; flex: 1; min-width: 0; font-size: 1.2em; line-height: 1.25; }
+  .lines span { font-size: 0.9em; color: var(--w-fg2); }
+  .lines b, .lines span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .strip :global(.ic) { width: 1.6em; height: 1.6em; }
+  .tall { left: 38.4em; top: 3.4em; width: 19em; color: #fff; }
+  .art { position: relative; height: 19em; }
+  .panel { position: relative; overflow: hidden; padding: 1em; background: rgb(0 0 0 / 0.45); }
+  .blur { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(2.4em) brightness(0.55); transform: scale(1.4); }
+  .seg { position: relative; display: flex; padding: 0.2em; margin-bottom: 0.8em; border-radius: 0.7em; background: rgb(255 255 255 / 0.12); font-size: 1.15em; }
+  .seg span { flex: 1; height: 1.75em; line-height: 1.75em; text-align: center; border-radius: 0.45em; font-weight: 600; color: rgb(255 255 255 / 0.7); }
+  .seg .on { color: #fff; background: rgb(255 255 255 / 0.22); }
+  .row { position: relative; display: flex; align-items: center; gap: 0.8em; height: 3.2em; }
+  .row img { width: 2.6em; height: 2.6em; border-radius: 0.4em; }
+  .row .lines { font-size: 1.1em; }
+  .row .lines span { color: rgb(255 255 255 / 0.6); }
+  .lbl { position: absolute; font-size: 1.2em; font-weight: 600; color: light-dark(rgb(0 0 0 / 0.7), rgb(255 255 255 / 0.85)); }
+</style>

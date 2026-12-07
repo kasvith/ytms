@@ -5,6 +5,8 @@ import Crossfade from '../components/Crossfade.astro';
 import UpNext from '../components/UpNext.astro';
 import NowPlaying from '../components/NowPlaying.astro';
 import MenuBar from '../components/MenuBar.astro';
+import Resume from '../components/Resume.astro';
+import MiniShapes from '../components/MiniShapes.astro';
 import InstallCard from '../components/InstallCard.astro';
 import MiniPlayer from '../components/MiniPlayer.astro';
 import ReleaseNotes from '../components/ReleaseNotes.astro';
@@ -136,6 +138,7 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
         {features.map((f, i) => (
           <article id={f.id} class="grid scroll-mt-20 items-center gap-8 lg:grid-cols-2 lg:gap-16">
             <div class:list={['max-w-lg', { 'lg:order-2': i % 2 }]}>
+              {f.since === release?.version && <p class="mb-3 flex items-center gap-2 text-sm font-semibold text-tint"><span class="size-2 rounded-full bg-tint"></span>New in {f.since}</p>}
               <h3 class={h3}>{f.title}</h3>
               <p class="mt-4 leading-relaxed text-muted text-pretty sm:text-lg">{f.body}</p>
               {f.points && (
@@ -148,6 +151,8 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
             {f.id === 'gapless' && <UpNext />}
             {f.id === 'lyrics' && <NowPlaying />}
             {f.id === 'macos' && <MenuBar />}
+            {f.id === 'resume' && <Resume />}
+            {f.id === 'mini' && <MiniShapes />}
           </article>
         ))}
       </div>

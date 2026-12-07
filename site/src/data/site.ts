@@ -43,6 +43,15 @@ async function fetchReleases(): Promise<Release[]> {
 
 export const releases = await fetchReleases();
 export const release: Release | undefined = releases[0];
+// Whether the latest release has version v. A feature or card tagged `since` stays off the site (and llms.txt)
+// until the changelog has that version, so it goes live with the release's rebuild, not before.
+export function shipped(v?: string): boolean {
+  if (!v) return true;
+  if (!release) return false;
+  const a = release.version.split('.').map(Number), b = v.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return true;
+}
 /** The first release's date, for "published" in structured data. */
 export const firstReleased = releases.at(-1)?.date;
 
@@ -66,8 +75,9 @@ export const site = {
   legal: 'Not affiliated with Google or YouTube. YouTube Music is a trademark of Google LLC.',
 };
 
-// The big feature rows on the landing page, each with its own replica.
-export const features: { id: string; title: string; body: string; points?: string[] }[] = [
+// The big feature rows on the landing page, each with its own replica. `since`: the release that brought it
+// (see shipped); while that release is the latest, the row says “New in …”.
+export const features = ([
   {
     id: 'crossfade',
     title: 'Crossfade between every song',
@@ -89,7 +99,21 @@ export const features: { id: string; title: string; body: string; points?: strin
     title: 'At home everywhere in macOS',
     body: 'ytms plugs into the same parts of macOS that Apple’s own Music app uses, not look-alikes of them, so your media keys, AirPods, Control Center and AirPlay work the way you expect, and the player is never more than a click away.',
   },
-];
+  {
+    id: 'resume',
+    since: '0.0.3',
+    title: 'Pick up where you left off',
+    body: 'ytms opens on the song and queue you were playing, paused at the same moment. Home starts with Recently played: the albums, playlists and artists you played from, newest first. And search suggests as you type.',
+    points: ['Reopens paused, right where you stopped', 'Recently played on Home, kept for each account', 'Suggestions as you type (⌘F): your recent searches, then YouTube Music’s, then the top artists, albums and songs'],
+  },
+  {
+    id: 'mini',
+    since: '0.0.2',
+    title: 'A mini player you can keep',
+    body: 'Press ⌥⌘M and ytms becomes a small window: the album cover, the cover with Up Next or the lyrics under it, or a strip for a corner of the screen. It stays above your other windows and on every Space.',
+    points: ['Three shapes, from its ⋯ menu or a right-click', 'Keep on Top and Show on All Spaces, on by default', 'Quit in it, and ytms opens as the mini player'],
+  },
+] as { id: string; since?: string; title: string; body: string; points?: string[] }[]).filter((f) => shipped(f.since));
 
 // Where ytms plugs into macOS.
 export const integrations: { title: string; body: string }[] = [
@@ -103,18 +127,19 @@ export const integrations: { title: string; body: string }[] = [
   { title: 'Keyboard first', body: 'Space to play, ⌘→ and ⌘← to skip, ⌘F to search, ⇧⌘N for Now Playing.' },
 ];
 
-// The smaller cards under the feature rows.
-export const highlights: { title: string; body: string; icon: string }[] = [
+// The smaller cards under the feature rows; `since` as for features.
+export const highlights = ([
   { icon: 'glass', title: 'Liquid Glass, or not', body: 'The sidebar, toolbar, player and panels are Liquid Glass and pick up the artwork behind them. Prefer solid? One switch in Settings › Appearance turns it off, and Reduce Transparency does too.' },
   { icon: 'layout', title: 'Three player styles', body: 'A capsule in the toolbar, like Music (the default), a glass bar floating at the bottom, or a card in the sidebar, picked in Settings › Appearance.' },
   { icon: 'wave', title: 'Premium sounds like Premium', body: 'Signed in with YouTube Music Premium, songs stream as AAC at 256 kbps, through AVFoundation, with AirPlay and background audio built in. Without Premium, they play at 128 kbps.' },
   { icon: 'playlist', title: 'Your whole library', body: 'Home, Explore, search, radio and Autoplay, plus your playlists, albums, artists, Liked songs and History. Make playlists and add to them; what you play goes into your YouTube Music history.' },
   { icon: 'download', title: 'Offline downloads', body: 'Download songs, albums and playlists, then play them with no connection, from the Downloads page.' },
+  { icon: 'expand', since: '0.0.3', title: 'Full screen, nothing in the way', body: 'No band across the top: the glass toolbar stays over the page, and the menu bar slides down when you point at the top. In Now Playing, rest the pointer and the controls fade away.' },
   { icon: 'refresh', title: 'Updates itself', body: 'ytms checks GitHub for a new version and installs it in place, with its release notes. Running the install command again updates it too.' },
   { icon: 'box', title: 'Pure Swift, zero dependencies', body: 'SwiftUI and Apple’s own frameworks, nothing else: no Electron, no web view for the interface, no third-party packages, so it starts fast and stays light.' },
   { icon: 'code', title: 'Open source, MIT', body: 'Every line is on GitHub under the MIT license. No account with us, no server in the middle, no tracking: ytms talks to YouTube Music directly.' },
   { icon: 'mac', title: 'Follows your Mac', body: 'Light or dark, your accent colour (ytms red with Multicolor), Reduce Motion and Reduce Transparency, all from System Settings, and the theme can be set in the app.' },
-];
+] as { title: string; body: string; icon: string; since?: string }[]).filter((h) => shipped(h.since));
 
 export const faqs: { q: string; a: string }[] = [
   {

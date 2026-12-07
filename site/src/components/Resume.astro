@@ -1,0 +1,103 @@
+---
+// Picking up where you left off (0.0.3), from the app canvas's Home and Search boards: the window reopened on
+// Home by Marsh, paused at 1:43, Home's Recently played shelf, and the suggestions menu under the sidebar's
+// search field (recent searches, then suggested searches, then top hits), sized to its content as macOS's
+// own menu is. 1em = 10 design px at 600 wide.
+import Icon from './Icon.astro';
+import { albums as A, nowPlaying as now } from '../data/site';
+
+const played = [
+  { t: A.home.t, s: `Album · ${A.home.a}`, src: A.home.src },
+  { t: A.surrender.t, s: `Album · ${A.surrender.a}`, src: A.surrender.src },
+  { t: 'Late night coding', s: 'Playlist', bg: 'linear-gradient(135deg,#0a84ff,#5e5ce6)' },
+  { t: A.breathing.a, s: 'Artist', src: A.breathing.src, round: true },
+];
+const recent = ['ben böhmer breathing', 'fred again actual life'];
+const suggested = ['sh', 'sh home', 'sh lailonie'];
+const hits = [
+  { t: 'Marsh', s: 'Artist', src: A.lailonie.src, round: true },
+  { t: A.home.t, s: `Album · ${A.home.a}`, src: A.home.src },
+  { t: A.lailonie.t, s: `Album · ${A.lailonie.a}`, src: A.lailonie.src },
+];
+---
+
+<div class="scene relative w-full overflow-hidden rounded-2xl sm:rounded-3xl">
+  <div class="mac stage" role="img" aria-label={`The ytms window reopened on ${now.t} by ${now.a}, paused at ${now.pos}, with Home's Recently played shelf, and search suggestions open under the search field as “mar” is typed.`}>
+    <img class="wash" src={A.home.src} alt="" />
+    <div class="win">
+      <div class="side">
+        <div class="dots"><i></i><i></i><i></i></div>
+        <div class="field"><Icon name="search" /><span>mar<span class="caret"></span></span></div>
+        <span class="nav on">Home</span><span class="nav">Explore</span>
+        <span class="sec">Library</span>
+        <span class="nav">Liked songs</span><span class="nav">Albums</span><span class="nav">History</span><span class="nav">Downloads</span>
+        <span class="sec">Playlists</span>
+        <span class="nav">Late night coding</span><span class="nav">Sunday slow</span>
+      </div>
+      <div class="main">
+        <div class="player g"><img src={now.album.src} alt="" /><span class="lines"><b>{now.t}</b><span>{now.a} · {now.pos}</span></span><Icon name="play" class="ic fill" /></div>
+        <p class="eyebrow">Good evening</p>
+        <p class="h">Recently played</p>
+        <div class="shelf">
+          {played.map((p) => (
+            <span class="card">
+              {p.src ? <img src={p.src} alt="" class:list={{ round: p.round }} /> : <b style={`background:${p.bg}`}></b>}
+              <span class="t">{p.t}</span><span class="s">{p.s}</span>
+            </span>
+          ))}
+        </div>
+        <p class="h">Quick picks</p>
+      </div>
+    </div>
+    <div class="menu">
+      {recent.map((r) => <span class="mi"><Icon name="clock" />{r}</span>)}
+      <span class="sep"></span>
+      {suggested.map((s, i) => <span class:list={['mi', { sel: i === 0 }]}><Icon name="search" /><span><b>mar</b>{s}</span></span>)}
+      <span class="sep"></span>
+      {hits.map((h) => <span class="mi big"><img src={h.src} alt="" class:list={{ round: h.round }} /><span><b>{h.t}</b><small>{h.s}</small></span></span>)}
+    </div>
+  </div>
+</div>
+
+<style>
+  .stage { position: relative; aspect-ratio: 600 / 440; font-size: calc(100cqw / 60); overflow: hidden; }
+  .wash { position: absolute; inset: -25%; width: 150%; height: 150%; max-width: none; object-fit: cover; filter: blur(6em) saturate(1.5); opacity: 0.7; }
+  /* Its own sizes are in 12 px ems (font-size 1.2em), so its box is the design px ÷ 12. */
+  .win { position: absolute; left: 2.33em; top: 2.5em; width: 55em; height: 36.7em; display: flex; border-radius: 1.17em; overflow: hidden; font-size: 1.2em; background: color-mix(in srgb, var(--w-bg) 92%, transparent); box-shadow: 0 2.4em 6em var(--sh), 0 0 0 0.1em var(--w-line); }
+  .win :global(.ic) { width: 1em; height: 1em; stroke-width: 2.2; }
+  .side { width: 15.5em; flex: none; display: flex; flex-direction: column; gap: 0.25em; padding: 1em 0.8em; background: var(--chip); border-right: 0.1em solid var(--w-line); }
+  .dots { display: flex; gap: 0.6em; margin: 0 0 1em 0.2em; }
+  .dots i { width: 0.92em; height: 0.92em; border-radius: 50%; background: #ff5f57; }
+  .dots i:nth-child(2) { background: #febc2e; }
+  .dots i:nth-child(3) { background: #28c840; }
+  .field { display: flex; align-items: center; gap: 0.5em; height: 2.2em; padding: 0 0.7em; margin-bottom: 0.7em; border-radius: 0.6em; background: var(--chip); box-shadow: 0 0 0 0.25em color-mix(in srgb, var(--ac) 50%, transparent); }
+  .field :global(.ic) { opacity: 0.6; }
+  .caret { display: inline-block; width: 0.08em; height: 1.1em; margin-left: 0.08em; vertical-align: -0.18em; background: currentColor; }
+  .nav { display: flex; align-items: center; height: 2em; padding: 0 0.7em; border-radius: 0.5em; color: var(--w-fg2); }
+  .nav.on { background: var(--chip); color: var(--w-fg); font-weight: 600; }
+  .sec { margin: 0.8em 0 0.2em 0.7em; font-size: 0.88em; font-weight: 600; color: var(--w-fg2); }
+  .main { flex: 1; min-width: 0; padding: 1em 1.5em; }
+  .player { display: flex; align-items: center; gap: 0.8em; width: 21em; height: 2.6em; padding: 0 0.8em 0 0.35em; border-radius: 1.3em; font-size: 1em; }
+  .player img { width: 1.9em; height: 1.9em; border-radius: 0.35em; }
+  .player :global(.ic) { width: 1.1em; height: 1.1em; }
+  .lines { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.15; }
+  .lines b { font-size: 0.96em; }
+  .lines span, .eyebrow, .s, .mi small { font-size: 0.88em; color: var(--w-fg2); }
+  .eyebrow { margin: 1.8em 0 0; letter-spacing: 0.06em; text-transform: uppercase; }
+  .h { margin: 0.1em 0 0.8em; font-size: 1.5em; font-weight: 700; }
+  .shelf { display: grid; grid-template-columns: repeat(4, 8em); gap: 1.2em; margin-bottom: 1.4em; }
+  .card img, .card b { display: block; width: 8em; height: 8em; object-fit: cover; border-radius: 0.6em; }
+  .t, .s { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .t { margin-top: 0.5em; font-weight: 600; }
+  .round { border-radius: 50% !important; }
+  /* 13 px ems, as the window's are 12 px ones. */
+  .menu { position: absolute; left: 2.92em; top: 7.38em; display: flex; flex-direction: column; padding: 0.5em; border-radius: 1em; font-size: 1.3em; color: var(--w-fg); background: light-dark(rgb(246 246 248 / 0.92), rgb(44 44 52 / 0.94)); -webkit-backdrop-filter: blur(3em); backdrop-filter: blur(3em); box-shadow: 0 1.4em 4em var(--sh), 0 0 0 0.08em var(--rim); }
+  .menu :global(.ic) { width: 0.95em; height: 0.95em; stroke-width: 2.2; opacity: 0.65; }
+  .mi { display: flex; align-items: center; gap: 0.6em; height: 1.85em; padding: 0 0.8em 0 0.6em; border-radius: 0.4em; white-space: nowrap; }
+  .mi.sel { color: #fff; background: #0a64d6; }
+  .mi.sel :global(.ic) { opacity: 0.9; }
+  .mi.big { height: 3.1em; }
+  .mi.big img { width: 2.2em; height: 2.2em; object-fit: cover; border-radius: 0.3em; }
+  .mi small { display: block; font-size: 0.82em; }
+  .sep { height: 0.08em; margin: 0.3em 0.6em; background: var(--w-line); }
+</style>
