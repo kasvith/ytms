@@ -8,7 +8,7 @@
 [![GitHub Downloads](https://img.shields.io/github/downloads/kasvith/ytms/total)](https://github.com/kasvith/ytms/releases)
 [![License: MIT](https://img.shields.io/github/license/kasvith/ytms)](LICENSE)
 
-<a href="https://ytms.kasvith.me"><img src="site/public/og.png" alt="The ytms window: a glass sidebar, a player in the toolbar and a Home page of colourful albums"></a>
+<a href="https://ytms.kasvith.me"><img src="site/public/og.png" alt="A real Mac app for YouTube Music: the ytms window with a glass sidebar and a Home page of albums, its mini player, and Crossfade, Gapless, Synced lyrics and Offline"></a>
 
 </div>
 
