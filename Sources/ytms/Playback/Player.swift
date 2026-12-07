@@ -74,6 +74,8 @@ final class Player {
     @ObservationIgnored private var unshuffled: [QueueItem] = []
     /// When the current song was asked for, until it's heard (for the dev log's timings).
     @ObservationIgnored private var askedAt: Date?
+    /// Restored from the last launch and not loaded yet: Play loads it, from where it was.
+    @ObservationIgnored private var restored = false
 
     init(resolve: @escaping Resolver, radio: Radio? = nil, report: Report? = nil) {
         self.resolve = resolve
@@ -158,7 +160,8 @@ final class Player {
     }
 
     func togglePlay() {
-        guard index != nil else { return }
+        guard let i = index else { return }
+        if restored { return start(i, at: position) }
         if fade != nil { finishFade() }
         isPlaying.toggle()
         if isPlaying { decks[active].play() } else { decks[active].pause() }
@@ -194,9 +197,10 @@ final class Player {
         publishNowPlaying()
     }
 
-    /// Jumps to a queue index with a straight cut.
-    func start(_ i: Int) {
+    /// Jumps to a queue index with a straight cut, `seconds` into it.
+    func start(_ i: Int, at seconds: Double = 0) {
         guard queue.indices.contains(i) else { return }
+        restored = false
         generation += 1
         let gen = generation, deck = active, videoID = queue[i].videoID
         cancelFade()
@@ -204,7 +208,7 @@ final class Player {
         ready = nil
         for d in decks { d.pause(); d.replaceCurrentItem(with: nil) }
         index = i
-        position = 0
+        position = seconds
         duration = queue[i].duration ?? 0
         lastError = nil
         isPlaying = true
@@ -219,6 +223,13 @@ final class Player {
                 guard gen == self.generation else { return }
                 devLog(String(format: "resolved in %.2fs: ", Date.now.timeIntervalSince(asked)) + stream.summary)
                 self.load(stream, on: deck)
+                if seconds > 0 {   // there before it's heard
+                    // Past the mark, it went into History when it got there last time.
+                    if seconds >= min(30, self.duration / 2) { self.tracking[deck] = nil }
+                    await self.decks[deck].seek(to: CMTime(seconds: seconds, preferredTimescale: 600),
+                                                toleranceBefore: .zero, toleranceAfter: .zero)
+                    guard gen == self.generation else { return }
+                }
                 self.setGains(deck: deck, to: 1)
                 if self.isPlaying { self.decks[deck].play() }
                 self.prepareNext()
@@ -528,5 +539,27 @@ extension Player {
         self.tracking[n] = nil
         let played = position
         Task { await report(tracking, played) }
+    }
+}
+
+// MARK: - Between launches
+
+extension Player {
+    /// What's playing, to save at quit.
+    var saved: SavedQueue? {
+        index.map { SavedQueue(items: queue, index: $0, position: position, source: source) }
+    }
+
+    /// Opens on what was playing at the last quit, paused; nothing loads until Play.
+    func restore(_ saved: SavedQueue) {
+        guard index == nil, saved.items.indices.contains(saved.index) else { return }
+        queue = saved.items
+        unshuffled = saved.items
+        index = saved.index
+        position = saved.position
+        duration = saved.items[saved.index].duration ?? 0
+        source = saved.source
+        restored = true
+        publishNowPlaying()
     }
 }

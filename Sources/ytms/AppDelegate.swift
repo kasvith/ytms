@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// While ytms is hidden (⌘H) every window reads as closed: what `applicationWillHide` saw stands.
     func applicationWillTerminate(_ notification: Notification) {
         if !NSApp.isHidden { saveMiniPlayer() }
+        if let player { SavedQueue.write(player.saved) }
     }
 
     private func saveMiniPlayer() {

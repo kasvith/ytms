@@ -47,6 +47,7 @@ struct YTMSApp: App {
         _downloads = State(initialValue: downloads)
         let player = Player(resolve: { try await YTMSApp.stream($0, downloads: downloads) },
                             radio: YTMSApp.radio, report: YTMSApp.report)
+        SavedQueue.read().map(player.restore)
         _player = State(initialValue: player)
         _sleepTimer = State(initialValue: SleepTimer(player: player))
         SongNotifications.watch(player)
