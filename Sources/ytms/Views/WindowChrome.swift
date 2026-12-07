@@ -20,8 +20,7 @@ struct Sidebar: View {
         VStack(alignment: .leading, spacing: 0) {
             Color.clear
                 .frame(height: 26)   // the window's close, minimise and zoom buttons sit here
-                .contentShape(.rect)
-                .gesture(WindowDragGesture())
+                .titleBarArea()
             searchField.padding(.bottom, 10)
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
@@ -135,7 +134,7 @@ struct Sidebar: View {
 }
 
 /// The bar across the top of the content: Back and Forward, the player's groups in the middle,
-/// Settings and the account at the end. Its empty parts drag the window.
+/// Settings and the account at the end. Its empty parts act as a title bar: drag, double-click to zoom.
 struct TopBar: View {
     let canGoBack: Bool
     let canGoForward: Bool
@@ -172,7 +171,7 @@ struct TopBar: View {
         .labelStyle(.iconOnly)
         .frame(height: 44)
         .background {
-            Color.clear.contentShape(.rect).gesture(WindowDragGesture())
+            Color.clear.titleBarArea()
         }
     }
 }
