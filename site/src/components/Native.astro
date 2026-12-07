@@ -4,7 +4,7 @@
 // the board, so it scales as one piece. The loops run only while the grid is on screen, and Reduce Motion
 // (global.css) stops them on a still that still says it: glass on, the download done, the notification in.
 import Icon from './Icon.astro';
-import { highlights, releases, albums } from '../data/site';
+import { site, highlights, releases, albums } from '../data/site';
 
 const art = Object.values(albums).map((a) => a.src);
 const [latest, prev] = releases;
@@ -53,11 +53,11 @@ const accents = ['#ff3b30', '#ff9500', '#ffcc00', '#30d158', '#0a84ff', '#bf5af2
           <div class="code"><span class="k">let</span> package = Package({'\n'}    name: <span class="s">"ytms"</span>,{'\n'}    platforms: [.macOS(.v26)],{'\n'}    targets: [ … ]{'\n'})</div>
         )}
         {h.icon === 'code' && (
-          <div class="gh"><Icon name="code" class="ic text-tint" /><b>kasvith / ytms</b><span>MIT</span></div>
           <div class="log"><div class="roll">{[...history, ...history].map((r) => r.tag ? <p class="tag"><span>v{r.tag}</span></p> : <p><b>{r.type}:</b> {r.msg}</p>)}</div></div>
         )}
       </div>
       <div class="txt">
+        {h.icon === 'code' && <a href={site.repo} class="mb-5 inline-flex items-center gap-2 rounded-full py-1.5 pr-3 pl-2.5 text-sm font-semibold ring-1 ring-line transition-colors hover:bg-fg/5 sm:mb-auto sm:self-start"><Icon name="github" class="size-4" />kasvith/ytms<span class="rounded-full bg-tint/14 px-2 py-0.5 text-xs text-tint">MIT</span></a>}
         <h3 class="text-lg font-semibold tracking-tight">{h.title}</h3>
         <p class="mt-1.5 text-[0.9375rem] leading-snug text-muted text-pretty">{h.short ?? h.body}</p>
       </div>
@@ -172,11 +172,8 @@ const accents = ['#ff3b30', '#ff9500', '#ffcc00', '#30d158', '#0a84ff', '#bf5af2
 .code{position:absolute;left:calc(var(--k)*18);right:calc(var(--k)*18);top:calc(var(--k)*20);padding:calc(var(--k)*14) calc(var(--k)*16);border-radius:calc(var(--k)*14);background:#0b0d14;box-shadow:inset 0 0 0 calc(var(--k)*1) rgba(255,255,255,.08);font:calc(var(--k)*12)/1.55 ui-monospace,'SF Mono',Menlo,monospace;color:rgba(235,235,245,.82);white-space:pre}
 .code .k{color:#ff7ab2}.code .s{color:#ff8170}
 
-/* 10 · Open source: the history rolls down the branch line, newest landing on top. */
-.gh{position:absolute;left:calc(var(--k)*20);top:calc(var(--k)*22);display:flex;align-items:center;gap:calc(var(--k)*8);font-size:calc(var(--k)*14)}
-.gh .ic{width:calc(var(--k)*18);height:calc(var(--k)*18)}
-.gh span{padding:calc(var(--k)*2) calc(var(--k)*8);border-radius:calc(var(--k)*999);font-size:calc(var(--k)*11);font-weight:600;background:color-mix(in srgb,var(--tint) 14%,transparent);color:var(--tint)}
-.log{position:absolute;left:calc(var(--k)*20);right:0;top:calc(var(--k)*58);bottom:0;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 18%,#000 75%,transparent);mask-image:linear-gradient(transparent,#000 18%,#000 75%,transparent)}
+/* 10 · Open source: the history rolls down the branch line, newest landing on top (the repo link is in the text). */
+.log{position:absolute;left:calc(var(--k)*20);right:0;top:0;bottom:0;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
 .log::before{content:"";position:absolute;left:calc(var(--k)*8);top:0;bottom:0;width:calc(var(--k)*2);background:var(--w-line)}
 .roll{animation:nb-roll 90s linear infinite}
 .roll p{position:relative;margin:0;height:calc(var(--k)*28);padding-left:calc(var(--k)*28);line-height:calc(var(--k)*28);font:calc(var(--k)*11.5)/calc(var(--k)*28) var(--mono);color:var(--w-fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
