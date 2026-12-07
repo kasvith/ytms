@@ -110,11 +110,7 @@ enum DesktopWidgets {
 
     /// The cover as a small JPEG, whatever size and kind of picture it came as (a widget can't load a URL).
     private static func saveCover(from url: URL, to file: URL) async {
-        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true,
-                       kCGImageSourceThumbnailMaxPixelSize: coverPixels] as CFDictionary
-        guard let (data, _) = try? await URLSession.shared.data(from: url),
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options),
+        guard let image = await url.coverImage(maxPixels: coverPixels),
               let out = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
         else { return devLog("widgets: no cover from \(url)") }
         CGImageDestinationAddImage(out, image, nil)
