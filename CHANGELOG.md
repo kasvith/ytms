@@ -2,6 +2,15 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.3] - 2026-12-07
+
+### Features
+
+- Ytms opens on what was playing, paused where you left it
+- Home starts with Recently played: the albums, playlists and artists you played from, kept for each account
+- Search suggests as you type: your recent searches, then YouTube Music's, then the top artists, albums and songs
+- Full screen without the title band: the menu bar brings the window's buttons down on glass, and Now Playing's controls fade while the pointer rests
+
 ## [0.0.2] - 2026-12-07
 
 ### Features
