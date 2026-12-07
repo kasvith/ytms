@@ -12,8 +12,8 @@
 
 </div>
 
-ytms plays YouTube Music in a real Mac app: SwiftUI and Apple's own frameworks, no Electron, no web
-view for the interface and no third-party dependencies. Not affiliated with Google or YouTube.
+ytms plays YouTube Music in a real Mac app, in pure Swift: SwiftUI and Apple's own frameworks, no
+Electron and no web view for the interface. Not affiliated with Google or YouTube.
 
 ## Features
 
