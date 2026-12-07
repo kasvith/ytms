@@ -95,6 +95,13 @@ export const features = ([
     points: ['1 to 12 seconds, with Equal power, Linear or S-curve', 'Every song at the same perceived loudness', 'On or off from the menu bar and the Dock'],
   },
   {
+    id: 'smart',
+    since: '0.0.5',
+    title: 'Crossfades that skip the silence',
+    body: 'Lots of songs end on a long silent outro. With Smart, the default, ytms reads the last 30 seconds of each song, finds where the music really ends and finishes the fade there, so there’s no dead air. It skips the next song’s silent start too, unless that song carries on gapless from the same album.',
+    points: ['Smart or Fixed time, in Settings › Playback › Crossfade', 'Reads only the last 30 seconds of each song', 'The Playback pane draws the fade as you change it'],
+  },
+  {
     id: 'gapless',
     title: 'Albums stay gapless',
     body: 'Live records and concept albums play the way they were mastered: songs from the same album, in order, run straight into each other with no fade. Skip by hand and you get a quick 0.8-second fade instead of a hard cut.',
@@ -122,6 +129,13 @@ export const features = ([
     title: 'A mini player you can keep',
     body: 'Press ⌥⌘M and ytms becomes a small window: the album cover, the cover with Up Next or the lyrics under it, or a strip for a corner of the screen. It stays above your other windows and on every Space.',
     points: ['Three shapes, from its ⋯ menu or a right-click', 'Keep on Top and Show on All Spaces, on by default', 'Quit in it, and ytms opens as the mini player'],
+  },
+  {
+    id: 'widgets',
+    since: '0.0.5',
+    title: 'Now Playing on your desktop',
+    body: 'Add the Now Playing widget from Edit Widgets on the desktop, or from Notification Center. Small shows the cover, the song and play/pause. Medium adds a moving progress bar with previous and next. Large adds Like and the next four songs in Up Next: click one to play it.',
+    points: ['Small, Medium and Large', 'Keeps up with every song change, with no lag', 'Shows nothing about your account'],
   },
 ] as { id: string; since?: string; title: string; body: string; points?: string[] }[]).filter((f) => shipped(f.since));
 

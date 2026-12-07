@@ -1,0 +1,89 @@
+---
+// Smart crossfade (0.0.5), drawn like Crossfade.astro: 30 seconds around the change, a 6-second fade (20%). Home
+// has its music up to 58% and a silent outro to the file's end at 76%; Run Away opens on 2 seconds of silence.
+// The control is the app's Settings › Playback › Crossfade › Start the fade. Fixed time fades over the file's last
+// 6 seconds, silence and all, so there's dead air between the two songs' music. Smart ends the fade where the
+// music ends and starts Run Away past its silence. Fades are equal power, as in the app's default.
+const wave = (i: number, k: number) => 28 + Math.round(62 * Math.abs(Math.sin(i * k) * Math.cos(i * 0.37)));
+const bars = (n: number, k: number, from = 0) => Array.from({ length: n }, (_, i) => wave(i + from, k));
+const pct = (x: number) => `${+x.toFixed(2)}%`;
+// A mask that holds, then follows a gain curve between two points (in % of the element), as a gradient.
+const ramp = (from: number, to: number, gain: (t: number) => number) =>
+  `linear-gradient(90deg,${Array.from({ length: 9 }, (_, k) => k / 8).map((t) => `rgb(0 0 0/${gain(t).toFixed(3)}) ${pct(from + (to - from) * t)}`).join(',')})`;
+const out = (t: number) => Math.cos((t * Math.PI) / 2), inn = (t: number) => Math.max(0.06, Math.sin((t * Math.PI) / 2));
+
+// In % of the chart: [left, width] of each piece, and its mask.
+const modes = {
+  smart: {
+    a: { at: [0, 58], mask: ramp((38 / 58) * 100, 100, out) },
+    b: { at: [38, 62], mask: ramp(0, (20 / 62) * 100, inn), quiet: undefined as number[] | undefined },
+    band: [38, 20],
+  },
+  fixed: {
+    a: { at: [0, 58], mask: ramp((56 / 58) * 100, (76 / 58) * 100, out) },
+    b: { at: [62, 38], mask: ramp(0, (14 / 38) * 100, (t) => inn(0.3 + 0.7 * t)), quiet: [56, 6] },
+    band: [56, 20],
+  },
+};
+const a = bars(46, 1.7);
+const b = (n: number) => bars(n, 1.3, 7).map((h, i) => Math.round(h * Math.min(1, (i + 2) / 4)));
+---
+
+<div id="sf-demo" data-fade="smart" class="sf w-full">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <span id="sf-label" class="text-sm font-semibold">Start the fade</span>
+    <div role="group" aria-labelledby="sf-label" class="seg">
+      <button type="button" data-set="fade=smart" data-target="sf-demo" aria-pressed="true">Smart</button>
+      <button type="button" data-set="fade=fixed" data-target="sf-demo" aria-pressed="false">Fixed time</button>
+    </div>
+  </div>
+
+  {Object.entries(modes).map(([id, m]) => (
+    <div class="chart" data-for={id} aria-hidden="true">
+      <div class="lane a">
+        <div class="bars" style={`left:0;width:${m.a.at[1]}%;--m:${m.a.mask}`}>{a.map((h) => <i style={`height:${h}%`} />)}</div>
+        <span class:list={['outro', id]} style="left:58%;width:18%"></span>
+        <span class="name">Home</span>
+        <span class="note" style="left:58%">{id === 'smart' ? 'Silence skipped' : 'Silent outro'}</span>
+      </div>
+      <div class="lane b">
+        {m.b.quiet && <span class="outro" style={`left:${m.b.quiet[0]}%;width:${m.b.quiet[1]}%`}></span>}
+        <div class="bars" style={`left:${m.b.at[0]}%;width:${m.b.at[1]}%;--m:${m.b.mask}`}>{b(Math.round(m.b.at[1] * 0.8)).map((h) => <i style={`height:${h}%`} />)}</div>
+        <span class="name" style={`left:${m.band[0]}%`}>Run Away</span>
+      </div>
+      <div class="band" style={`left:${m.band[0]}%;width:${m.band[1]}%`}><span>6 s fade</span></div>
+      {id === 'fixed' ? <div class="gap" style="left:58%;width:6%"><span>Dead air</span></div> : <div class="end" style="left:58%"><span>Music ends</span></div>}
+    </div>
+  ))}
+
+  <p class="min-h-[4.5rem] text-pretty text-muted" aria-live="polite">
+    <span data-for="smart"><strong class="text-fg">Smart</strong>, the default, ends the fade where the music ends, then starts the next song where its music starts.</span>
+    <span data-for="fixed"><strong class="text-fg">Fixed time</strong> fades over the song’s last seconds, silence and all, so a long outro leaves a gap. Live streams always fade this way.</span>
+  </p>
+</div>
+
+<style>
+  .sf [data-for] { display: none; }
+  .sf[data-fade="smart"] [data-for="smart"], .sf[data-fade="fixed"] [data-for="fixed"] { display: inline; }
+  .sf[data-fade="smart"] .chart[data-for="smart"], .sf[data-fade="fixed"] .chart[data-for="fixed"] { display: block; }
+
+  .chart { position: relative; height: 13.5rem; margin: 1.5rem 0 1rem; overflow: hidden; }
+  .lane { position: absolute; left: 0; right: 0; height: 4.5rem; }
+  .lane.a { top: 1.5rem; }
+  .lane.b { top: 7.5rem; }
+  .name, .note { position: absolute; left: 0; top: -1.35rem; font-size: 0.75rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .note { top: calc(50% + 0.45rem); padding-left: 0.4rem; font-weight: 500; }
+  .bars { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; gap: 2px; -webkit-mask-image: var(--m); mask-image: var(--m); }
+  .bars i { flex: 1; min-height: 2px; border-radius: 2px; }
+  .a .bars i { background: color-mix(in srgb, var(--fg) 55%, transparent); }
+  .b .bars i { background: var(--brand); }
+  /* Silence: a flat line where the file has no music. Smart never plays Home's. */
+  .outro { position: absolute; top: calc(50% - 1px); height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--fg) 30%, transparent); }
+  .outro.smart { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--fg) 30%, transparent) 0 4px, transparent 4px 8px); }
+  .band { position: absolute; top: 0; bottom: 0; border-inline: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--brand) 9%, transparent); }
+  .band span, .gap span, .end span { position: absolute; top: 0.15rem; left: 50%; translate: -50% 0; white-space: nowrap; font-size: 0.75rem; font-weight: 700; color: var(--accent); }
+  .gap { position: absolute; top: 1.4rem; bottom: 0; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--fg) 14%, transparent) 0 3px, transparent 3px 7px); border-radius: 4px; }
+  .gap span { top: auto; bottom: 0.2rem; color: var(--fg); }
+  .end { position: absolute; top: 1.4rem; bottom: 0; width: 0; border-left: 1.5px solid var(--accent); }
+  .end span { top: auto; bottom: 0.2rem; left: 0.4rem; translate: none; }
+</style>

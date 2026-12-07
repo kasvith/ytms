@@ -1,0 +1,111 @@
+---
+// The Now Playing widget (0.0.5) on a Mac desktop, in its three sizes at their real proportions (164×164,
+// 344×164 and 344×344 pt), from the app canvas's Widgets board: the cover blurred behind, the song, and its
+// buttons. The bar and times run on the page's shared clock (MiniPlayer.astro), as the widget's do on their own.
+// 1em = 10 design pt at 756 wide.
+import Icon from './Icon.astro';
+import { albums as A, nowPlaying as now } from '../data/site';
+
+const next = [
+  { t: 'Run Away', a: 'Marsh & ALLKNIGHT', src: A.home.src },
+  { t: 'Next to Me', a: 'RÜFÜS DU SOL', src: A.surrender.src },
+  { t: 'As It Was', a: 'Harry Styles', src: A.house.src },
+  { t: 'Florence', a: 'Marsh', src: A.lailonie.src },
+];
+---
+
+<div class="scene relative w-full overflow-hidden rounded-2xl sm:rounded-3xl">
+  <div class="mac desk" role="img" aria-label={`Three Now Playing widgets on a Mac desktop, playing ${now.t} by ${now.a}: Large with Like and the next four songs in Up Next, Medium with a progress bar and previous, play/pause and next, and Small with the cover and play/pause.`}>
+    <div class="wg large">
+      <img class="bgi" src={now.album.src} alt="" />
+      <div class="top">
+        <img class="cover" src={now.album.src} alt="" />
+        <div class="info">
+          <div class="hd-row"><span class="hd"><span class="eq"><i></i><i></i><i></i></span>Now Playing</span><Icon name="like" class="ic liked" /></div>
+          <b class="t15 cut">{now.t}</b><span class="t13 sub cut">{now.a}</span>
+          <span class="grow"></span>
+          <span class="bar"><i></i></span>
+          <span class="tm"><span data-pos>{now.pos}</span><span data-rem>{now.rem}</span></span>
+          <span class="ctl"><Icon name="prev" class="ic fill" /><Icon name="pause" class="ic fill big" /><Icon name="next" class="ic fill" /></span>
+        </div>
+      </div>
+      <span class="rule"></span>
+      <span class="hd next">Up Next</span>
+      {next.map((s) => <div class="row"><img src={s.src} alt="" /><span class="lines"><b class="cut">{s.t}</b><span class="cut">{s.a}</span></span></div>)}
+    </div>
+
+    <div class="wg medium">
+      <img class="bgi" src={now.album.src} alt="" />
+      <img class="cover" src={now.album.src} alt="" />
+      <div class="info">
+        <span class="hd"><span class="eq"><i></i><i></i><i></i></span>Now Playing</span>
+        <b class="t15 cut">{now.t}</b><span class="t13 sub cut">{now.a}</span>
+        <span class="grow"></span>
+        <span class="bar"><i></i></span>
+        <span class="tm"><span data-pos>{now.pos}</span><span data-rem>{now.rem}</span></span>
+        <span class="ctl"><Icon name="prev" class="ic fill" /><Icon name="pause" class="ic fill big" /><Icon name="next" class="ic fill" /></span>
+      </div>
+    </div>
+
+    <div class="wg small">
+      <img class="bgi" src={now.album.src} alt="" />
+      <div class="srow"><img class="cover" src={now.album.src} alt="" /><span class="pp"><Icon name="pause" class="ic fill" /></span></div>
+      <span class="grow"></span>
+      <span class="hd"><span class="eq"><i></i><i></i><i></i></span>Now Playing</span>
+      <b class="t13 cut">{now.t}</b><span class="t12 sub cut">{now.a}</span>
+    </div>
+  </div>
+</div>
+
+<style>
+  .desk {
+    position: relative; aspect-ratio: 756 / 392; font-size: calc(100cqw / 75.6); overflow: hidden;
+    background:
+      radial-gradient(60% 80% at 15% 15%, light-dark(#a9c8ff, #2b3f8f) 0%, transparent 60%),
+      radial-gradient(55% 70% at 90% 25%, light-dark(#e4c2ff, #5b2a86) 0%, transparent 60%),
+      radial-gradient(70% 70% at 55% 110%, light-dark(#ffc9a6, #8a3a3a) 0%, transparent 60%),
+      light-dark(#c9d6f0, #1b2140);
+  }
+  /* A WidgetKit widget: continuous corners, the cover blurred as its background, white content. */
+  .wg { position: absolute; overflow: hidden; isolation: isolate; box-sizing: border-box; padding: 1.6em; border-radius: 2.2em; color: #fff; box-shadow: 0 0 0 0.05em rgb(0 0 0 / 0.3), 0 0.8em 2.8em rgb(0 0 0 / 0.3); }
+  .wg::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 0.05em rgb(255 255 255 / 0.14); pointer-events: none; }
+  .bgi { position: absolute; z-index: -1; inset: -4em; width: calc(100% + 8em); height: calc(100% + 8em); object-fit: cover; filter: blur(3.2em) saturate(1.5) brightness(0.5); }
+  .large { left: 2.4em; top: 2.4em; width: 34.4em; height: 34.4em; }
+  .medium { left: 38.8em; top: 2.4em; width: 34.4em; height: 16.4em; display: flex; gap: 1.4em; }
+  .small { left: 38.8em; top: 20.4em; width: 16.4em; height: 16.4em; display: flex; flex-direction: column; }
+  .cover { flex: none; object-fit: cover; border-radius: 1.2em; }
+  .large .cover { width: 11.2em; height: 11.2em; }
+  .medium .cover { width: 13.2em; height: 13.2em; }
+  .small .cover { width: 6.4em; height: 6.4em; border-radius: 1em; }
+  .top { display: flex; gap: 1.4em; height: 11.2em; }
+  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .grow { flex: 1; }
+  .cut { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .t15 { margin-top: 0.27em; font-size: 1.5em; font-weight: 600; line-height: 1.25; }
+  .t13 { font-size: 1.3em; line-height: 1.3; }
+  .t12 { font-size: 1.2em; line-height: 1.3; }
+  .small .t13 { margin-top: 0.23em; font-weight: 600; }
+  .sub { color: rgb(255 255 255 / 0.7); }
+  .hd { display: flex; align-items: center; gap: 0.45em; font-size: 1.15em; font-weight: 600; line-height: 1.2; color: var(--ac); }
+  .hd .eq { height: 0.9em; gap: 0.15em; }
+  .hd .eq i { width: 0.22em; }
+  .hd-row { display: flex; align-items: center; justify-content: space-between; height: 2.2em; margin-top: -0.4em; }
+  .liked { width: 1.6em; height: 1.6em; color: var(--ac); fill: currentColor; }
+  .bar { height: 0.4em; border-radius: 0.2em; background: rgb(255 255 255 / 0.25); overflow: hidden; }
+  .bar i { display: block; width: var(--played, 38%); height: 100%; border-radius: inherit; background: rgb(255 255 255 / 0.92); }
+  .tm { display: flex; justify-content: space-between; margin-top: 0.36em; font-size: 1.1em; color: rgb(255 255 255 / 0.65); font-variant-numeric: tabular-nums; }
+  .ctl { display: flex; justify-content: space-around; align-items: center; height: 3.6em; margin: 0.2em -0.6em -0.4em; }
+  .large .t15 { margin-top: 0; }
+  .ctl .ic { width: 2em; height: 2em; }
+  .ctl .ic.big { width: 2.8em; height: 2.8em; }
+  .rule { display: block; height: 0.05em; margin: 1.2em 0 0.9em; background: rgb(255 255 255 / 0.22); }
+  .hd.next { margin-bottom: 0.25em; color: rgb(255 255 255 / 0.6); }
+  .row { display: flex; align-items: center; gap: 1em; height: 3.55em; }
+  .row img { width: 2.8em; height: 2.8em; flex: none; border-radius: 0.6em; object-fit: cover; }
+  .lines { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+  .lines b { font-size: 1.3em; font-weight: 500; }
+  .lines span { font-size: 1.15em; color: rgb(255 255 255 / 0.65); }
+  .srow { display: flex; justify-content: space-between; align-items: flex-start; }
+  .pp { display: grid; place-items: center; width: 3.6em; height: 3.6em; border-radius: 50%; background: rgb(255 255 255 / 0.2); }
+  .pp .ic { width: 1.8em; height: 1.8em; }
+</style>
