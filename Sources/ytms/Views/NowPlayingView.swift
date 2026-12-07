@@ -177,10 +177,9 @@ private struct PlayerColumn: View {
                         .font(.system(size: 22, weight: .bold))
                     // Their page, as in the design: Now Playing steps aside for it.
                     Button(player.current?.artist ?? "", action: goToArtist)
-                        .buttonStyle(.plain)
+                        .buttonStyle(RowLinkStyle())
                         .font(.system(size: 15))
                         .foregroundStyle(.secondary)
-                        .pointerStyle(player.current?.artistID == nil ? nil : .link)
                         .accessibilityHint("Shows the artist")
                 }
                 .lineLimit(1)

@@ -195,6 +195,7 @@ private struct SongTableRow: View {
     let source: String
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
+    @Environment(\.page) private var page
     @State private var hovering = false
 
     var body: some View {
@@ -214,11 +215,16 @@ private struct SongTableRow: View {
                         HStack(spacing: 10) {
                             ArtworkView(url: track.thumbnails.url(atLeast: 64))
                                 .frame(width: 32, height: 32)
+                                .overlay {
+                                    if isCurrent {
+                                        Color.black.opacity(0.5).overlay { EqualizerBars(isPlaying: player.isPlaying) }
+                                    }
+                                }
                                 .clipShape(.rect(cornerRadius: 4))
                             title(isCurrent)
                         }
-                        Text(track.artists.map(\.name).joined(separator: ", ")).foregroundStyle(.secondary)
-                        Text(track.album?.name ?? "").foregroundStyle(.secondary)
+                        artistLinks.foregroundStyle(.secondary)
+                        albumLink.foregroundStyle(.secondary)
                     }
                     Text(track.duration.map(timeText) ?? "")
                         .monospacedDigit()
@@ -249,6 +255,32 @@ private struct SongTableRow: View {
                     in: .rect(cornerRadius: 7))
         .onHover { hovering = $0 }
         .contextMenu { SongMenu(track: track) }
+    }
+
+    /// Each artist's name, opening their page; one without a page is plain text.
+    private var artistLinks: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(track.artists.enumerated()), id: \.offset) { n, artist in
+                if n > 0 { Text(", ") }
+                if let id = artist.browseID {
+                    Button(artist.name) { page?.wrappedValue = .artist(id) }.buttonStyle(RowLinkStyle())
+                } else {
+                    Text(artist.name)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The album's name, opening its page.
+    @ViewBuilder private var albumLink: some View {
+        if let album = track.album, let id = album.browseID {
+            Button(album.name) { page?.wrappedValue = .collection(id) }
+                .buttonStyle(RowLinkStyle())
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            Text(track.album?.name ?? "")
+        }
     }
 
     private func title(_ isCurrent: Bool) -> some View {
