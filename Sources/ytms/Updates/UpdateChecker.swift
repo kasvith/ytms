@@ -57,12 +57,12 @@ final class UpdateChecker {
     }
 
     private var frequency: UpdateFrequency {
-        defaults.string(forKey: UpdateFrequency.key).flatMap(UpdateFrequency.init) ?? .daily
+        defaults.string(forKey: UpdateFrequency.key).flatMap(UpdateFrequency.init) ?? .standard
     }
 
     /// Checks shortly after launch (so it never competes with restoring the session; an update found
     /// before a relaunch shows again), then whenever the frequency says one is due. Looked at every
-    /// 15 minutes, so Hourly keeps close to the hour and a changed setting or a long sleep is picked up
+    /// minute, so Every 5 Minutes keeps to five and a changed setting or a long sleep is picked up
     /// without a timer per setting.
     func start() {
         guard currentVersion != nil else { return devLog("update: no bundle version (swift run), not checking") }
@@ -71,7 +71,7 @@ final class UpdateChecker {
             try? await Task.sleep(for: .seconds(10))
             if self?.frequency != .never { await self?.check() }
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(15 * 60))
+                try? await Task.sleep(for: .seconds(60))
                 guard let self else { return }
                 if frequency.isDue(lastChecked: lastChecked) { await check() }
             }

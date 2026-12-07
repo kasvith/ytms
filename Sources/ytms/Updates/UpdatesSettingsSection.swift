@@ -5,7 +5,7 @@ import SwiftUI
 struct UpdatesSettingsSection: View {
     @Environment(UpdateChecker.self) private var updates
     @Environment(\.openWindow) private var openWindow
-    @AppStorage(UpdateFrequency.key) private var frequency = UpdateFrequency.daily
+    @AppStorage(UpdateFrequency.key) private var frequency = UpdateFrequency.standard
 
     var body: some View {
         Section("Updates") {
