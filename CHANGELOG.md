@@ -2,6 +2,16 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.2] - 2026-12-07
+
+### Features
+
+- A mini player you can keep: the cover, the cover with Up Next & Lyrics, or a strip
+
+### Bug Fixes
+
+- Ytms crashed on every Mac but the one that built it, looking for its challenge solver
+
 ## [0.0.1] - 2026-12-07
 
 ### Features
