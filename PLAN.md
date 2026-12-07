@@ -200,30 +200,30 @@ crossfade screen is interactive.
 Each milestone ends with a usable app, not a partly built layer.
 
 **M0 — Spike: prove the three risks (≈1 week, YTMKit + a throwaway window)**
-- [ ] Anonymous: home feed + search parsed into models; play a song through the visionOS URL in AVPlayer
-- [ ] HLS fallback plays
-- [ ] Sign in through `WKWebView` → collect the cookies from the `music.youtube.com` landing →
+- [x] Anonymous: home feed + search parsed into models; play a song through the visionOS URL in AVPlayer
+- [x] HLS fallback plays
+- [x] Sign in through `WKWebView` → collect the cookies from the `music.youtube.com` landing →
       SAPISIDHASH request returns the library. Rotation keeps the session alive for 24 h or more.
-- [ ] Premium: base.js + EJS in JavaScriptCore solve `n`/`sig`; itag 141 plays past the first 1 MiB
-- [ ] Record fixtures of real responses for parser tests
+- [x] Premium: base.js + EJS in JavaScriptCore solve `n`/`sig`; itag 141 plays past the first 1 MiB
+- [x] Record fixtures of real responses for parser tests
 
 **M1 — Core listening app**
-- [ ] App shell: `NavigationSplitView` sidebar (Home, Explore, Library, playlists), toolbar search with suggestions
-- [ ] Pages: Home (shelves, mood chips, continuation), Explore (new releases, charts, moods & genres),
+- [x] App shell: `NavigationSplitView` sidebar (Home, Explore, Library, playlists), toolbar search with suggestions
+- [x] Pages: Home (shelves, mood chips, continuation), Explore (new releases, charts, moods & genres),
       Search (filters: songs, videos, albums, artists, playlists, podcasts; "more" continuation),
       Album, Artist (+ releases), Playlist (with continuations)
-- [ ] Player bar: art, title/artist links, transport, seek, volume, like, queue toggle
-- [ ] Queue: play next, add to queue, drag to reorder, radio/autoplay (`next` with `RDAMVM…`),
+- [x] Player bar: art, title/artist links, transport, seek, volume, like, queue toggle
+- [x] Queue: play next, add to queue, drag to reorder, radio/autoplay (`next` with `RDAMVM…`),
       shuffle, repeat
 - [ ] Two-player engine: prefetch, gapless, **crossfade (Fixed + Smart, curves, exceptions)**
-- [ ] Media keys + Now Playing info, AirPlay picker, menu bar commands, artwork cache (`URLCache` + downsampling)
+- [x] Media keys + Now Playing info, AirPlay picker, menu bar commands, artwork cache (`URLCache` + downsampling)
 
 **M2 — Account parity**
 - [ ] Sign-in/out, account switcher, brand channels, Premium detection
 - [ ] Library tabs: playlists, saved songs, liked, albums, artists, podcasts, history, uploads
 - [ ] Like/dislike, save to library, subscribe, save album/playlist
 - [ ] Playlist CRUD: create, edit (title, description, privacy, cover), add/remove/reorder, delete, collaboration
-- [ ] **Watch-history reporting** (`report_play` / watchtime pings), so YTM's history and
+- [x] **Watch-history reporting** (`report_play` / watchtime pings), so YTM's history and
       recommendations stay in sync. Easy to forget, and it's what makes the client feel like YTM.
 - [ ] Explicit filter + Restricted Mode, language/country of results
 
@@ -234,7 +234,7 @@ Each milestone ends with a usable app, not a partly built layer.
       LRCLib, Unison. Per-song offset, translation/romanization when the source has it.
 - [ ] Up next / Related / Credits / Comments tabs
 - [ ] Music video mode (AVPlayerView on the video HLS), song ↔ video pairing
-- [ ] Mini player (`NSPanel`, floating) + `MenuBarExtra` controls
+- [x] Mini player (`NSPanel`, floating) + `MenuBarExtra` controls
 
 **M4 — Sound & playback extras**
 - [ ] EQ with presets, normalization, speed, sleep timer, A-B repeat
@@ -242,7 +242,7 @@ Each milestone ends with a usable app, not a partly built layer.
 - [ ] Visualizer
 
 **M5 — Desktop polish**
-- [ ] Downloads: m4a passthrough export with metadata (title, artist, album, art, lyrics) and
+- [x] Downloads: m4a passthrough export with metadata (title, artist, album, art, lyrics) and
       kept-downloaded playlists, Library › Downloads, offline play
 - [ ] Uploads (resumable `upload.youtube.com` protocol, drag files onto the window)
 - [ ] Settings scene, global hotkeys (Carbon `RegisterEventHotKey`), notifications, open at login,
