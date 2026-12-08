@@ -5,6 +5,7 @@
 // count. "To a playlist": a row dragged onto another playlist in the sidebar, which fills with the accent colour.
 // "Edit Details": the pencil's popover (name, description, who can see it). The segmented control under it sets
 // data-mode. Playlist names are made up. The window is in 11 px ems for the app's 13 pt.
+import { Image } from 'astro:assets';
 import Icon from './Icon.astro';
 import { albums as A, nowPlaying as now } from '../data/site';
 
@@ -27,7 +28,7 @@ const pointer = 'M5 3l14 9.5-6.2 1.2 3.6 6.8-2.6 1.4-3.6-6.9L5 19z';
 
 <div class="scene relative w-full overflow-hidden rounded-2xl sm:rounded-3xl">
   <div id="builder-demo" class="mac stage" data-mode="reorder" role="img" aria-label={`The ytms window on Night drive, a playlist of your own, with a handle on every song. Reorder: Next to Me and Wide Awake chosen and dragged below New Sky, with the line where they will go. To a playlist: Florence dragged onto Deep focus in the sidebar, which lights up to take it. Edit Details: the popover from the pencil beside Shuffle, with the name, a description, and who can see it: Private, Unlisted or Public.`}>
-    <img class="wash" src={A.goodbye.src} alt="" />
+    <Image class="wash" src={A.goodbye.src} alt="" />
     <div class="win">
       <div class="side">
         <div class="dots"><i></i><i></i><i></i></div>
@@ -40,11 +41,11 @@ const pointer = 'M5 3l14 9.5-6.2 1.2 3.6 6.8-2.6 1.4-3.6-6.9L5 19z';
       </div>
       <div class="main">
         <div class="player g">
-          <img src={now.album.src} alt="" /><span class="lines"><b>{now.t}</b><span>{now.a} — {now.album.t}</span></span>
+          <Image src={now.album.src} alt="" /><span class="lines"><b>{now.t}</b><span>{now.a} — {now.album.t}</span></span>
           <Icon name="like" class="ic" />
         </div>
         <div class="head">
-          <span class="mos">{mosaic.map((c) => <img src={c} alt="" />)}</span>
+          <span class="mos">{mosaic.map((c) => <Image src={c} alt="" />)}</span>
           <div class="info">
             <span class="kick">Playlist · by you</span>
             <b class="title">Night drive</b>
@@ -65,7 +66,7 @@ const pointer = 'M5 3l14 9.5-6.2 1.2 3.6 6.8-2.6 1.4-3.6-6.9L5 19z';
           {songs.map((s, i) => (
             <div class:list={['tr', { r: s.r, d: s.d, cur: i === 0 }]}>
               <svg class="ic hd" viewBox="0 0 24 24" aria-hidden="true"><path d={handle} /></svg>
-              <span class="tt"><img src={s.al.src} alt="" />{s.t}</span><span>{s.a}</span><span>{s.al.t}</span><span></span>
+              <span class="tt"><Image src={s.al.src} alt="" />{s.t}</span><span>{s.a}</span><span>{s.al.t}</span><span></span>
             </div>
           ))}
         </div>
@@ -74,13 +75,13 @@ const pointer = 'M5 3l14 9.5-6.2 1.2 3.6 6.8-2.6 1.4-3.6-6.9L5 19z';
       <!-- Reorder: the drop line below New Sky, and the two songs on the pointer. -->
       <i class="line reorder"></i>
       <div class="card reorder" style="left: 22em; top: 32.6em">
-        <img src={A.surrender.src} alt="" /><span class="pn"><b>Next to Me</b><small>{A.surrender.a}</small></span><span class="count">2</span>
+        <Image src={A.surrender.src} alt="" /><span class="pn"><b>Next to Me</b><small>{A.surrender.a}</small></span><span class="count">2</span>
         <svg class="cursor" viewBox="0 0 24 24" aria-hidden="true"><path d={pointer} /></svg>
       </div>
 
       <!-- To a playlist: Florence over Deep focus. -->
       <div class="card drag" style="left: 8.3em; top: 29.2em">
-        <img src={A.lailonie.src} alt="" /><span class="pn"><b>Florence</b><small>{A.lailonie.a}</small></span>
+        <Image src={A.lailonie.src} alt="" /><span class="pn"><b>Florence</b><small>{A.lailonie.a}</small></span>
         <svg class="cursor at" viewBox="0 0 24 24" aria-hidden="true"><path d={pointer} /></svg>
       </div>
 

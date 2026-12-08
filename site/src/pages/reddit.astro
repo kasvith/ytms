@@ -1,6 +1,7 @@
 ---
 // Source for the Reddit post image at promo/ytms-reddit.png, 1920×1080 at 2x (see README to regenerate): ytms
 // on a dark Mac desktop. The window and the widget are the site's own replicas; the menu bar and ytms's menu are MenuBar.astro's, with ytms's menus in front.
+import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import AppWindow from '../components/AppWindow.astro';
 import Widgets from '../components/Widgets.astro';
@@ -19,8 +20,8 @@ const chips = [
 
 <Base title="ytms" noindex scheme="dark">
   <div class="shot">
-    <img class="glow a" src={now.album.src} alt="" />
-    <img class="glow b" src={A.surrender.src} alt="" />
+    <Image loading="eager" class="glow a" src={now.album.src} alt="" />
+    <Image loading="eager" class="glow b" src={A.surrender.src} alt="" />
 
     <div class="pitch">
       <div class="brand"><img src="/favicon.svg" width="64" height="64" alt="" />ytms</div>

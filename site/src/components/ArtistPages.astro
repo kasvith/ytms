@@ -7,9 +7,10 @@
 // YouTube Music's public pages. The window is the app's narrowest, 980 pt, cropped after the gear, so the page is
 // big enough to read and still has the room the latest video's 400 pt needs; the pages are in 13 pt ems (font-size
 // 1.3em of the window's 10 pt).
+import { Image } from 'astro:assets';
 import AppWindow from './AppWindow.astro';
 import Icon from './Icon.astro';
-import { albums as A } from '../data/site';
+import { albums as A, pic } from '../data/site';
 
 const top = [
   ['In the End', 'lp-in-the-end'],
@@ -37,7 +38,7 @@ const channelVideos = [
   ['Powfu x Lofi Girl - bridge to my heart', 'ux2P_nU8aD0'],
   ['Powfu x Lofi Girl - the songbird and the bookworm', 'hjeC2lbckoE'],
 ];
-const ep = (n: string, t: string, len: string, id: string) => ({ t: `The Anjunadeep Edition ${n} with ${t}`, len, src: `/art/ep/${id}.jpg` });
+const ep = (n: string, t: string, len: string, id: string) => ({ t: `The Anjunadeep Edition ${n} with ${t}`, len, src: pic(`ep/${id}`) });
 const episodes = [
   ep('621', 'Anyasa', '1:02:00', '5gEf7JqogHg'),
   ep('619', 'Tim Green', '1:00:00', 'cF32kuo1ZE0'),
@@ -56,14 +57,14 @@ const radio = 'M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0
 
 <div class="scene relative w-full overflow-hidden rounded-2xl sm:rounded-3xl">
   <div id="artist-demo" class="stage" data-mode="artist">
-    <img loading="lazy" class="wash" src={A.home.src} alt="" />
+    <Image class="wash" src={A.home.src} alt="" />
     <AppWindow class="pw" current="" label={`The ytms window on three kinds of page, with Home by Marsh playing in the toolbar. Artist: Linkin Park, their picture over a blur of their banner with Play, Shuffle, Radio and Subscribe, Top songs beside their latest video, shown big. Channel: Lofi Girl, its banner across the top, its round picture, Channel, Subscribe, and its Latest episodes first. Podcast: The Anjunadeep Edition by Anjunadeep, its episodes with their lengths.`}>
       <div class="pages">
         <!-- Artist: the head over a blur of their banner, then Top songs beside the latest video. -->
         <div class="page artist">
           <div class="hero">
-            <img loading="lazy" class="bg" src="/art/linkin-park-banner.jpg" alt="" />
-            <img loading="lazy" class="pic" src="/art/linkin-park.jpg" alt="" />
+            <Image class="bg" src={pic('linkin-park-banner')} alt="" />
+            <Image class="pic" src={pic('linkin-park')} alt="" />
             <div class="info">
               <span class="kick">Artist</span>
               <b class="name">Linkin Park</b>
@@ -80,12 +81,12 @@ const radio = 'M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0
           <div class="pair">
             <div class="top">
               <div class="h"><b>Top songs</b><span class="all">See all</span></div>
-              {top.map(([t, f]) => <span class="song"><img loading="lazy" src={`/art/${f}.jpg`} alt="" />{t}</span>)}
+              {top.map(([t, f]) => <span class="song"><Image src={pic(f)} alt="" />{t}</span>)}
             </div>
             <div class="latest">
               <div class="h"><b>Latest video</b></div>
               <span class="vid big">
-                <img loading="lazy" src="/art/ep/moBfszFIlZU.jpg" alt="" />
+                <Image src={pic('ep/moBfszFIlZU')} width={480} alt="" />
                 <span class="cap"><b>Casualty [Live in São Paulo] (Official Visualizer) - Linkin Park</b><span>Linkin Park</span></span>
               </span>
             </div>
@@ -93,7 +94,7 @@ const radio = 'M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0
           <div class="h big"><b>Videos</b><span class="all">See all</span></div>
           <div class="cards four">
             {videos.map(([t, id]) => (
-              <span class="card"><span class="vid"><img loading="lazy" src={`/art/ep/${id}.jpg`} alt="" /></span><b class="two">{t}</b><span class="dim">Linkin Park</span></span>
+              <span class="card"><span class="vid"><Image src={pic(`ep/${id}`)} width={360} alt="" /></span><b class="two">{t}</b><span class="dim">Linkin Park</span></span>
             ))}
           </div>
         </div>
@@ -101,9 +102,9 @@ const radio = 'M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0
         <!-- Channel: its banner as it is, the round picture over its lower edge, Subscribe and ⋯, no Play. -->
         <div class="page channel">
           <div class="chero">
-            <img loading="lazy" class="banner" src="/art/lofi-girl-banner.jpg" alt="" />
+            <Image class="banner" src={pic('lofi-girl-banner')} width={800} alt="" />
             <div class="cid">
-              <img loading="lazy" class="avatar" src="/art/lofi-girl.jpg" alt="" />
+              <Image class="avatar" src={pic('lofi-girl')} alt="" />
               <div class="info">
                 <span class="kick">Channel</span>
                 <b class="name small">Lofi Girl</b>
@@ -119,7 +120,7 @@ const radio = 'M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0
           <div class="cards">
             {latest.map(([t, len, id, note]) => (
               <span class="card">
-                <span class="vid"><img loading="lazy" src={`/art/ep/${id}.jpg`} alt="" /><span class="len">{len}</span></span>
+                <span class="vid"><Image src={pic(`ep/${id}`)} width={360} alt="" /><span class="len">{len}</span></span>
                 <b>{t}</b><span class="dim">{note}</span>
               </span>
             ))}
@@ -128,7 +129,7 @@ const radio = 'M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0
             <div class="latest grow">
               <div class="h big0"><b>Latest video</b></div>
               <span class="vid big">
-                <img loading="lazy" src="/art/ep/1P5BSm_oFJg.jpg" alt="" />
+                <Image src={pic('ep/1P5BSm_oFJg')} width={480} alt="" />
                 <span class="cap"><b>Lofi Girl - Snowman (Music Video)</b><span>Lofi Girl</span></span>
               </span>
             </div>
@@ -136,7 +137,7 @@ const radio = 'M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0
               <div class="h big0"><b>Videos</b><span class="all">See all</span></div>
               <div class="cards">
                 {channelVideos.map(([t, id]) => (
-                  <span class="card"><span class="vid"><img loading="lazy" src={`/art/ep/${id}.jpg`} alt="" /></span><b class="two">{t}</b><span class="dim">Lofi Girl</span></span>
+                  <span class="card"><span class="vid"><Image src={pic(`ep/${id}`)} width={360} alt="" /></span><b class="two">{t}</b><span class="dim">Lofi Girl</span></span>
                 ))}
               </div>
             </div>
@@ -146,7 +147,7 @@ const radio = 'M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0
         <!-- Podcast: its page as an album's, its channel under the title, the episodes with their lengths. -->
         <div class="page podcast">
           <div class="head">
-            <img loading="lazy" class="cover" src="/art/anjunadeep-edition.jpg" alt="" />
+            <Image class="cover" src={pic('anjunadeep-edition')} alt="" />
             <div class="info">
               <span class="kick">Podcast</span>
               <b class="title">The Anjunadeep Edition</b>
@@ -162,7 +163,7 @@ const radio = 'M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0
             <div class="tr th"><span>Title</span><span>Artist</span><span>Time</span></div>
             {episodes.map((e) => (
               <div class="tr">
-                <span class="tt"><img loading="lazy" src={e.src} alt="" />{e.t}</span><span>Anjunadeep</span><span class="len">{e.len}</span>
+                <span class="tt"><Image src={e.src} alt="" />{e.t}</span><span>Anjunadeep</span><span class="len">{e.len}</span>
               </div>
             ))}
           </div>

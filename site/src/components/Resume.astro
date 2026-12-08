@@ -3,6 +3,7 @@
 // Home by Marsh, paused at 1:43, Home's Recently played shelf, and the suggestions menu under the sidebar's
 // search field (recent searches, then suggested searches, then top hits), sized to its content as macOS's
 // own menu is. 1em = 10 design px at 600 wide.
+import { Image } from 'astro:assets';
 import Icon from './Icon.astro';
 import { albums as A, nowPlaying as now, shipped } from '../data/site';
 
@@ -27,7 +28,7 @@ const hits = [
 
 <div class="scene relative w-full overflow-hidden rounded-2xl sm:rounded-3xl">
   <div class="mac stage" role="img" aria-label={`The ytms window reopened on ${now.t} by ${now.a}, paused at ${now.pos}, with Home's Recently played shelf, and search suggestions open under the search field as “mar” is typed.`}>
-    <img class="wash" src={A.home.src} alt="" />
+    <Image class="wash" src={A.home.src} alt="" />
     <div class="win">
       <div class="side">
         <div class="dots"><i></i><i></i><i></i></div>
@@ -39,13 +40,13 @@ const hits = [
         <span class="nav">Late night coding</span><span class="nav">Sunday slow</span>
       </div>
       <div class="main">
-        <div class="player g"><img src={now.album.src} alt="" /><span class="lines"><b>{now.t}</b><span>{now.a} · {now.pos}</span></span><Icon name="play" class="ic fill" /></div>
+        <div class="player g"><Image src={now.album.src} alt="" /><span class="lines"><b>{now.t}</b><span>{now.a} · {now.pos}</span></span><Icon name="play" class="ic fill" /></div>
         <p class="eyebrow">Good evening</p>
         <p class="h">Recently played</p>
         <div class="shelf">
           {played.map((p) => (
             <span class="card">
-              {p.src ? <img src={p.src} alt="" class:list={{ round: p.round }} /> : <b style={`background:${p.bg}`}></b>}
+              {p.src ? <Image src={p.src} alt="" class:list={{ round: p.round }} /> : <b style={`background:${p.bg}`}></b>}
               <span class="t">{p.t}</span><span class="s">{p.s}</span>
             </span>
           ))}
@@ -58,7 +59,7 @@ const hits = [
       <span class="sep"></span>
       {suggested.map((s, i) => <span class:list={['mi', { sel: i === 0 }]}><Icon name="search" /><span><b>mar</b>{s}</span></span>)}
       <span class="sep"></span>
-      {hits.map((h) => <span class="mi big"><img src={h.src} alt="" class:list={{ round: h.round }} /><span><b>{h.t}</b><small>{h.s}</small></span></span>)}
+      {hits.map((h) => <span class="mi big"><Image src={h.src} alt="" class:list={{ round: h.round }} /><span><b>{h.t}</b><small>{h.s}</small></span></span>)}
     </div>
   </div>
 </div>

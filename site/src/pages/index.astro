@@ -1,4 +1,5 @@
 ---
+import { Image } from 'astro:assets';
 import Site from '../layouts/Site.astro';
 import AppWindow from '../components/AppWindow.astro';
 import Crossfade from '../components/Crossfade.astro';
@@ -86,7 +87,7 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
   <div class="relative isolate">
   <!-- The album playing in the window below, blurred into the top of the page, as Now Playing does in the app. -->
   <div class="wash pointer-events-none absolute inset-x-0 -top-14 -z-10 h-[1100px] overflow-hidden" aria-hidden="true">
-    <img src={nowPlaying.album.src} alt="" class="absolute left-1/2 top-[-320px] h-[1100px] w-[1500px] max-w-none -translate-x-1/2 object-cover opacity-60 blur-[140px] saturate-150" />
+    <Image loading="eager" src={nowPlaying.album.src} alt="" class="absolute left-1/2 top-[-320px] h-[1100px] w-[1500px] max-w-none -translate-x-1/2 object-cover opacity-60 blur-[140px] saturate-150" />
     <div class="wash-fade absolute inset-0"></div>
   </div>
 

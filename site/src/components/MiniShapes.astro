@@ -2,6 +2,7 @@
 // The mini player's three shapes (0.0.2), from the app canvas's Mini player board, on a Mac desktop: the cover
 // at rest (the art and a hairline of progress), the strip for a corner of the screen, and the cover with Up
 // Next under it. The cover forms draw dark, over the art, as in the app. 1em = 10 design px at 600 wide.
+import { Image } from 'astro:assets';
 import Icon from './Icon.astro';
 import { albums as A, nowPlaying as now } from '../data/site';
 
@@ -14,11 +15,11 @@ const next = [
 
 <div class="scene relative w-full overflow-hidden rounded-2xl sm:rounded-3xl">
   <div class="mac desk" role="img" aria-label={`Three mini players on a Mac desktop, playing ${now.t} by ${now.a}: the album cover alone, a strip with the song, Pause and Next, and the cover with Up Next under it.`}>
-    <div class="mp cover"><img src={now.album.src} alt="" /><span class="hair"><i></i></span></div>
+    <div class="mp cover"><Image src={now.album.src} alt="" /><span class="hair"><i></i></span></div>
     <span class="lbl" style="left:2.5em;top:19.5em">The cover</span>
 
     <div class="mp strip g">
-      <img src={now.album.src} alt="" />
+      <Image src={now.album.src} alt="" />
       <span class="lines"><b>{now.t}</b><span>{now.a}</span></span>
       <Icon name="pause" class="ic fill" /><Icon name="next" class="ic fill" />
       <span class="hair"><i></i></span>
@@ -26,11 +27,11 @@ const next = [
     <span class="lbl" style="left:2.5em;top:30.7em">A strip for a corner</span>
 
     <div class="mp tall">
-      <div class="art"><img src={now.album.src} alt="" /><span class="hair"><i></i></span></div>
+      <div class="art"><Image src={now.album.src} alt="" /><span class="hair"><i></i></span></div>
       <div class="panel">
-        <img class="blur" src={now.album.src} alt="" />
+        <Image class="blur" src={now.album.src} alt="" />
         <div class="seg"><span class="on">Up Next</span><span>Lyrics</span></div>
-        {next.map((s) => <div class="row"><img src={s.src} alt="" /><span class="lines"><b>{s.t}</b><span>{s.a}</span></span></div>)}
+        {next.map((s) => <div class="row"><Image src={s.src} alt="" /><span class="lines"><b>{s.t}</b><span>{s.a}</span></span></div>)}
       </div>
     </div>
     <span class="lbl" style="left:32em;top:32em">With Up Next or Lyrics</span>

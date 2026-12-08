@@ -22,7 +22,10 @@ pnpm deploy       # build + wrangler deploy (needs `pnpm exec wrangler login` on
   `CHANGELOG.md`), and says nothing about milestones or plans.
 - The window, Up Next, Now Playing and menu bar mockups are HTML replicas of the design prototype
   (`Main.dc.html` and `glass.css` in the design canvas linked from `PLAN.md`), with its accent red and
-  real album covers (`public/art/`, for illustration). 1em is 10 design px at each replica's root, so each scales as one picture.
+  real album covers (`src/assets/art/`, for illustration). 1em is 10 design px at each replica's root, so each scales as one picture.
+- Pictures go in `src/assets/` and show through `<Image>` from `astro:assets` (`pic('name')` in `site.ts` finds one in
+  `src/assets/art/`), or `getImage()` for a CSS background (`albums.*.art`), so the build serves them as WebP. Only
+  files that need a fixed URL stay in `public/` (favicons, `og.png`, `icon.png`).
 - Light and dark follow the system through `light-dark()`, so a subtree can be pinned with `color-scheme`
   (Now Playing and the social card are always dark). Don't use Tailwind's `dark:` variant.
 - SEO: canonical/OG/Twitter tags and JSON-LD (`SoftwareApplication`, `FAQPage`) are in

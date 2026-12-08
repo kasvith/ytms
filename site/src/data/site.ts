@@ -3,6 +3,8 @@
 // planned.
 
 import { readFile } from 'node:fs/promises';
+import type { ImageMetadata } from 'astro';
+import { getImage } from 'astro:assets';
 
 // Every release, parsed from the git-cliff CHANGELOG.md at build time (newest first), so a rebuild after a
 // release picks it up. Read twice, the newer kept: the checkout's own copy (the build runs in site/), which a
@@ -249,22 +251,33 @@ export const faqs: { q: string; a: string }[] = [
   },
 ];
 
-// Real album covers (public/art/, from Apple's iTunes artwork), shown for illustration in the app replicas.
-// `art` is a CSS background, so it drops in wherever a replica paints art; `src` is the image itself.
-const album = (t: string, a: string, file: string) => ({ t, a, src: `/art/${file}.jpg`, art: `url(/art/${file}.jpg) center/cover` });
+// The pictures in the app replicas (src/assets/art/: album covers from Apple's iTunes artwork, the rest from YouTube
+// Music's public pages), which Astro turns into WebP at build: `pic('home')` or `pic('ep/<video id>')`, for <Image>.
+const art = import.meta.glob<ImageMetadata>('../assets/art/**/*.jpg', { eager: true, import: 'default' });
+export function pic(name: string): ImageMetadata {
+  const file = art[`../assets/art/${name}.jpg`];
+  if (!file) throw new Error(`No picture src/assets/art/${name}.jpg`);
+  return file;
+}
+// Real album covers, shown for illustration in the app replicas. `src` is the picture, for <Image>; `art` is the
+// same WebP as a CSS background, so it drops in wherever a replica paints art.
+const album = async (t: string, a: string, file: string) => {
+  const src = pic(file);
+  return { t, a, src, art: `url(${(await getImage({ src })).src}) center/cover` };
+};
 export const albums = {
-  home: album('Home', 'Marsh', 'home'),
-  lailonie: album('Lailonie', 'Marsh', 'lailonie'),
-  surrender: album('Surrender', 'RÜFÜS DU SOL', 'surrender'),
-  solace: album('SOLACE', 'RÜFÜS DU SOL', 'solace'),
-  bloom: album('Bloom', 'RÜFÜS DU SOL', 'bloom'),
-  house: album('Harry’s House', 'Harry Styles', 'harrys-house'),
-  fineLine: album('Fine Line', 'Harry Styles', 'fine-line'),
-  harry: album('Harry Styles', 'Harry Styles', 'harry-styles'),
-  breathing: album('Breathing', 'Ben Böhmer', 'breathing'),
-  goodbye: album('The Last Goodbye', 'ODESZA', 'last-goodbye'),
-  slowRush: album('The Slow Rush', 'Tame Impala', 'slow-rush'),
-  actualLife: album('Actual Life', 'Fred again..', 'actual-life'),
+  home: await album('Home', 'Marsh', 'home'),
+  lailonie: await album('Lailonie', 'Marsh', 'lailonie'),
+  surrender: await album('Surrender', 'RÜFÜS DU SOL', 'surrender'),
+  solace: await album('SOLACE', 'RÜFÜS DU SOL', 'solace'),
+  bloom: await album('Bloom', 'RÜFÜS DU SOL', 'bloom'),
+  house: await album('Harry’s House', 'Harry Styles', 'harrys-house'),
+  fineLine: await album('Fine Line', 'Harry Styles', 'fine-line'),
+  harry: await album('Harry Styles', 'Harry Styles', 'harry-styles'),
+  breathing: await album('Breathing', 'Ben Böhmer', 'breathing'),
+  goodbye: await album('The Last Goodbye', 'ODESZA', 'last-goodbye'),
+  slowRush: await album('The Slow Rush', 'Tame Impala', 'slow-rush'),
+  actualLife: await album('Actual Life', 'Fred again..', 'actual-life'),
 };
 // What every replica is playing: the title track of Marsh's Home.
 export const nowPlaying = { t: 'Home', a: 'Marsh', album: albums.home, pos: '1:43', rem: '-2:48', pct: '38%' };

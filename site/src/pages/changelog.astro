@@ -1,5 +1,6 @@
 ---
 // Every release, from CHANGELOG.md (parsed in src/data/site.ts), newest first, as a timeline of release cards.
+import { Image } from 'astro:assets';
 import Site from '../layouts/Site.astro';
 import Icon from '../components/Icon.astro';
 import InstallCard from '../components/InstallCard.astro';
@@ -45,7 +46,7 @@ const chip = 'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-s
   <div class="relative isolate">
     <!-- The landing page's album wash, fainter. -->
     <div class="pointer-events-none absolute inset-x-0 -top-14 -z-10 h-[640px] overflow-hidden" aria-hidden="true">
-      <img src={nowPlaying.album.src} alt="" class="absolute left-1/2 top-[-360px] h-[900px] w-[1400px] max-w-none -translate-x-1/2 object-cover opacity-40 blur-[140px] saturate-150" />
+      <Image loading="eager" src={nowPlaying.album.src} alt="" class="absolute left-1/2 top-[-360px] h-[900px] w-[1400px] max-w-none -translate-x-1/2 object-cover opacity-40 blur-[140px] saturate-150" />
       <div class="fade absolute inset-0"></div>
     </div>
 

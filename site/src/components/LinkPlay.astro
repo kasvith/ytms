@@ -3,11 +3,12 @@
 // shared at 47:12, pasted into the sidebar's search field (the field scrolled to its end, as after a paste), and
 // AppKit's suggestions menu under it: From the Link, the set with its picture, kind, channel and length (↩ plays it),
 // then Play from the Start, Play Next, Add to Queue, and a plain search for the text. 1em = 10 design px at 600 wide.
+import { Image } from 'astro:assets';
 import Icon from './Icon.astro';
-import { albums as A, nowPlaying as now } from '../data/site';
+import { albums as A, nowPlaying as now, pic } from '../data/site';
 
 const link = 'https://youtu.be/yr8bWnnkoDA?t=2832';
-const set = { t: 'Marsh | Anjunadeep Open Air: London 2025', s: 'Video • Anjunadeep • 1:20:03', src: '/art/open-air-london.jpg' };
+const set = { t: 'Marsh | Anjunadeep Open Air: London 2025', s: 'Video • Anjunadeep • 1:20:03', src: pic('open-air-london') };
 const shelf = [A.lailonie, A.surrender, A.breathing, A.goodbye];
 const more = [
   { l: 'Play from the Start', d: 'M5 5v14M9 12l10-7v14z' },
@@ -18,7 +19,7 @@ const more = [
 
 <div class="scene relative w-full overflow-hidden rounded-2xl sm:rounded-3xl">
   <div class="mac stage" role="img" aria-label={`The ytms window with a YouTube link pasted into Search, ${link}. Under it, From the Link: ${set.t}, a video by Anjunadeep, 1:20:03 long, with Play from the Start, Play Next, Add to Queue, and a search for the link's text.`}>
-    <img class="wash" src={now.album.src} alt="" />
+    <Image class="wash" src={now.album.src} alt="" />
     <div class="win">
       <div class="side">
         <div class="dots"><i></i><i></i><i></i></div>
@@ -30,17 +31,17 @@ const more = [
         <span class="nav">Late night coding</span><span class="nav">Sunday slow</span>
       </div>
       <div class="main">
-        <div class="player g"><img src={now.album.src} alt="" /><span class="lines"><b>{now.t}</b><span>{now.a} · {now.pos}</span></span><Icon name="pause" class="ic fill" /></div>
+        <div class="player g"><Image src={now.album.src} alt="" /><span class="lines"><b>{now.t}</b><span>{now.a} · {now.pos}</span></span><Icon name="pause" class="ic fill" /></div>
         <p class="eyebrow">Good evening</p>
         <p class="h">Listen again</p>
         <div class="shelf">
-          {shelf.map((a) => <span class="card"><img src={a.src} alt="" /><span class="t">{a.t}</span><span class="s">Album · {a.a}</span></span>)}
+          {shelf.map((a) => <span class="card"><Image src={a.src} alt="" /><span class="t">{a.t}</span><span class="s">Album · {a.a}</span></span>)}
         </div>
       </div>
     </div>
     <div class="menu">
       <span class="mh">From the Link</span>
-      <span class="hit"><img src={set.src} alt="" /><span class="lines"><b>{set.t}</b><span>{set.s}</span></span></span>
+      <span class="hit"><Image src={set.src} width={120} alt="" /><span class="lines"><b>{set.t}</b><span>{set.s}</span></span></span>
       {more.map((m) => <span class="mi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={m.d} /></svg>{m.l}</span>)}
       <span class="sep"></span>
       <span class="mi"><Icon name="search" /><span class="cut">Search for “{link.replace('https://', '')}”</span></span>

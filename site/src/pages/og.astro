@@ -1,6 +1,7 @@
 ---
 // Source for the 1200×630 social card at public/og.png (see README to regenerate). Pinned dark.
 // Direction A ("The window") from the website canvas.
+import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import AppWindow from '../components/AppWindow.astro';
 import Icon from '../components/Icon.astro';
@@ -16,7 +17,7 @@ const tiles = [
 
 <Base title="ytms social card" noindex scheme="dark">
   <div class="relative h-[630px] w-[1200px] overflow-hidden bg-bg">
-    <img src={now.album.src} alt="" class="absolute left-[-120px] top-[-460px] h-[1040px] w-[1440px] max-w-none object-cover opacity-50 blur-[110px] saturate-150" />
+    <Image loading="eager" src={now.album.src} alt="" class="absolute left-[-120px] top-[-460px] h-[1040px] w-[1440px] max-w-none object-cover opacity-50 blur-[110px] saturate-150" />
     <div class="absolute left-16 top-16 flex w-[500px] flex-col items-start">
       <div class="flex items-center gap-3.5 text-[34px] font-semibold tracking-tight">
         <img src="/favicon.svg" width="56" height="56" alt="" />
@@ -43,7 +44,7 @@ const tiles = [
       ))}
     </div>
     <div class="mini" aria-label="The ytms mini player">
-      <img src={now.album.src} alt="" class="size-12 rounded-[9px] object-cover" />
+      <Image loading="eager" src={now.album.src} alt="" class="size-12 rounded-[9px] object-cover" />
       <span class="flex min-w-0 flex-1 flex-col gap-0.5">
         <span class="text-sm font-semibold">{now.t}</span>
         <span class="text-xs text-muted">{now.a}</span>

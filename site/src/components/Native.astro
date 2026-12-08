@@ -3,6 +3,7 @@
 // small live picture of its feature. A picture is drawn in board px times --k, its width here over its width on
 // the board, so it scales as one piece. The loops run only while the grid is on screen, and Reduce Motion
 // (global.css) stops them on a still that still says it: glass on, the download done, the notification in.
+import { Image } from 'astro:assets';
 import Icon from './Icon.astro';
 import { site, highlights, releases, albums, anonymousStreams } from '../data/site';
 
@@ -21,7 +22,7 @@ const accents = ['#ff3b30', '#ff9500', '#ffcc00', '#30d158', '#0a84ff', '#bf5af2
       <div class="viz mac" aria-hidden="true">
         {!drawn.has(h.icon) && <span class="grid h-full place-items-center text-tint"><Icon name={h.icon as 'glass'} class="ic size-10" /></span>}
         {h.icon === 'glass' && <>
-          <div class="lgart">{art.map((src) => <img src={src} alt="" loading="lazy" decoding="async" />)}</div>
+          <div class="lgart">{art.map((src) => <Image src={src} alt="" />)}</div>
           <div class="lgside"><i class="lgsolid"></i>{['Home', 'Explore', 'Liked songs', 'Albums', 'History', 'Downloads', 'Late night coding'].map((x, i) => <span class:list={[i === 0 && 'on']}>{x}</span>)}</div>
           <div class="lgsw">Liquid Glass<span class="sw"><i></i></span></div>
         </>}
@@ -38,13 +39,13 @@ const accents = ['#ff3b30', '#ff9500', '#ffcc00', '#30d158', '#0a84ff', '#bf5af2
           <div class="accs"><div class="dots">{accents.map((c) => <i style={`background:${c}`}></i>)}</div><span class="sel"></span></div>
         </>}
         {h.icon === 'playlist' && <>
-          {[art.slice(0, 6), art.slice(6)].map((row, i) => <div class:list={['mq', i && 'r']} style={`top:calc(var(--k)*${i ? 132 : 36})`}>{[...row, ...row].map((src) => <img src={src} alt="" loading="lazy" decoding="async" />)}</div>)}
+          {[art.slice(0, 6), art.slice(6)].map((row, i) => <div class:list={['mq', i && 'r']} style={`top:calc(var(--k)*${i ? 132 : 36})`}>{[...row, ...row].map((src) => <Image src={src} alt="" />)}</div>)}
         </>}
         {h.icon === 'download' && (
-          <div class="dl"><img src={albums.home.src} alt="" loading="lazy" decoding="async" /><span class="flex-1"><b class="block">{albums.home.t}</b><span class="dim">Album · {albums.home.a}</span></span><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="var(--w-line)" stroke-width="3"></circle><circle class="pr" cx="16" cy="16" r="14"></circle><path class="ck" d="m10.5 16.5 4 4 7-8"></path></svg></div>
+          <div class="dl"><Image src={albums.home.src} alt="" /><span class="flex-1"><b class="block">{albums.home.t}</b><span class="dim">Album · {albums.home.a}</span></span><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="var(--w-line)" stroke-width="3"></circle><circle class="pr" cx="16" cy="16" r="14"></circle><path class="ck" d="m10.5 16.5 4 4 7-8"></path></svg></div>
         )}
         {h.icon === 'expand' && (
-          <div class="fs"><div class="pgc">{art.slice(2, 10).map((src) => <img src={src} alt="" loading="lazy" decoding="async" />)}</div><div class="mb"><i></i><i></i><i></i>ytms&ensp;File&ensp;Edit&ensp;View&ensp;Window</div></div>
+          <div class="fs"><div class="pgc">{art.slice(2, 10).map((src) => <Image src={src} alt="" />)}</div><div class="mb"><i></i><i></i><i></i>ytms&ensp;File&ensp;Edit&ensp;View&ensp;Window</div></div>
         )}
         {h.icon === 'refresh' && latest && prev && (
           <div class="nt"><img src="/apple-touch-icon.png" alt="" loading="lazy" decoding="async" /><span><b class="block">ytms v{latest.version} is available</b><span class="dim">You have v{prev.version}. Click to see what’s new.</span></span></div>

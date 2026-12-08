@@ -4,6 +4,7 @@
 // checkmark on those that have it, New Playlist…), and the banner under the page says what changed, with Undo.
 // "Several songs": four rows chosen as in Finder, and their right-click menu with Add 4 Songs to Playlist open.
 // The segmented control under it sets data-mode. Playlist names are made up. 1em = 10 design px at 600 wide.
+import { Image } from 'astro:assets';
 import Icon from './Icon.astro';
 import { albums as A, nowPlaying as now } from '../data/site';
 
@@ -32,7 +33,7 @@ const plusIcon = 'M4 6h12M4 11h9M4 16h6M17.5 13v8M13.5 17h8';   // text.badge.pl
 
 <div class="scene relative w-full overflow-hidden rounded-2xl sm:rounded-3xl">
   <div id="save-demo" class="mac stage" data-mode="one" role="img" aria-label={`The ytms window on Liked songs. With one song: the Save to Playlist popover open from the + beside Like, for ${now.t} by ${now.a}, with a checkmark on Night drive and Late night coding, and a banner saying Added to Night drive, with Undo. With several songs: four songs chosen in the list and their right-click menu open at Add 4 Songs to Playlist, listing the playlists, recent ones first, and New Playlist.`}>
-    <img class="wash" src={A.home.src} alt="" />
+    <Image class="wash" src={A.home.src} alt="" />
     <div class="win">
       <div class="side">
         <div class="dots"><i></i><i></i><i></i></div>
@@ -45,7 +46,7 @@ const plusIcon = 'M4 6h12M4 11h9M4 16h6M17.5 13v8M13.5 17h8';   // text.badge.pl
       </div>
       <div class="main">
         <div class="player g">
-          <img src={now.album.src} alt="" /><span class="lines"><b>{now.t}</b><span>{now.a} — {now.album.t}</span></span>
+          <Image src={now.album.src} alt="" /><span class="lines"><b>{now.t}</b><span>{now.a} — {now.album.t}</span></span>
           <Icon name="like" class="ic" /><span class="save"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={plusIcon} /></svg></span>
         </div>
         <p class="h">Liked songs</p>
@@ -53,7 +54,7 @@ const plusIcon = 'M4 6h12M4 11h9M4 16h6M17.5 13v8M13.5 17h8';   // text.badge.pl
           <div class="tr th"><span>Title</span><span>Artist</span><span>Album</span></div>
           {songs.map((s, i) => (
             <div class:list={['tr', { pick: s.pick, cur: i === 0 }]}>
-              <span class="tt"><img src={s.al.src} alt="" />{s.t}</span><span>{s.a}</span><span>{s.al.t}</span>
+              <span class="tt"><Image src={s.al.src} alt="" />{s.t}</span><span>{s.a}</span><span>{s.al.t}</span>
             </div>
           ))}
         </div>
@@ -62,12 +63,12 @@ const plusIcon = 'M4 6h12M4 11h9M4 16h6M17.5 13v8M13.5 17h8';   // text.badge.pl
       <!-- One song: the popover from the +, and the banner. -->
       <div class="pop one">
         <svg class="arr" viewBox="0 0 22 10" aria-hidden="true"><path d="M0 10C6 10 8 1 11 1s5 9 11 9z" /></svg>
-        <div class="song"><img src={now.album.src} alt="" /><span><b>{now.t}</b><small>{now.a}</small></span></div>
+        <div class="song"><Image src={now.album.src} alt="" /><span><b>{now.t}</b><small>{now.a}</small></span></div>
         <div class="find"><Icon name="search" />Find a playlist</div>
         <p class="ph">Recent</p>
         {recent.map((p) => (
           <div class="pr">
-            <span class="mos">{p.covers.map((c) => <img src={c} alt="" />)}</span>
+            <span class="mos">{p.covers.map((c) => <Image src={c} alt="" />)}</span>
             <span class="pn"><span>{p.t}</span><small>{p.n} songs</small></span>
             {p.on && <Icon name="check" class="ic ck" />}
           </div>
@@ -75,7 +76,7 @@ const plusIcon = 'M4 6h12M4 11h9M4 16h6M17.5 13v8M13.5 17h8';   // text.badge.pl
         <p class="ph">All Playlists</p>
         {all.map((p) => (
           <div class="pr">
-            <span class="mos one"><img src={p.covers[0]} alt="" /></span>
+            <span class="mos one"><Image src={p.covers[0]} alt="" /></span>
             <span class="pn"><span>{p.t}</span><small>{p.n} songs</small></span>
           </div>
         ))}
@@ -83,7 +84,7 @@ const plusIcon = 'M4 6h12M4 11h9M4 16h6M17.5 13v8M13.5 17h8';   // text.badge.pl
         <div class="pr"><span class="tile"><Icon name="plus" class="ic" /></span>New Playlist…</div>
       </div>
       <div class="toast g one">
-        <img src={now.album.src} alt="" /><span>Added to <b>Night drive</b></span><i></i><span class="undo">Undo<small>⌘Z</small></span>
+        <Image src={now.album.src} alt="" /><span>Added to <b>Night drive</b></span><i></i><span class="undo">Undo<small>⌘Z</small></span>
       </div>
 
       <!-- Several songs: the right-click menu on the rows chosen. -->
