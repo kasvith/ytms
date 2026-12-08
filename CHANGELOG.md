@@ -2,6 +2,33 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.12] - 2026-12-08
+
+### Features
+
+- Autoplay carries on with the radio it's on, a page at a time, as YouTube Music does, instead of starting a new radio from the last song
+- Build your own playlists: drag songs in from anywhere, reorder, sort, add, rename, edit and delete
+- An artist's latest video sits big beside Top songs, and a channel's page has its own head with its Latest episodes
+- A channel's video, a live performance or an episode plays on its own with Autoplay after it, as YouTube Music plays it
+- When YouTube Music has nothing related, Related shows what's similar from the song's radio, as its Autoplay plays
+
+### Bug Fixes
+
+- A long playlist's link plays, shuffles or queues all its songs, not only its first hundred
+- Artist, Explore and Related pages can't relay themselves out without end; Related's messages fill the panel again
+- A list row's artist comes from its byline when it isn't linked, without its plays or length
+- Clicking a seek bar no longer flicks the playhead back to where it was before it lands
+- A playlist's description shows: it's read from the header's description shelf, where YouTube Music puts it
+- A playlist, album or artist YouTube Music no longer has leaves Recently played and the sidebar, and a banner says so
+- A podcast's episodes are credited to its channel, as its page's head names it
+- A podcast's page names its channel under its title, and a table drops its Album column when no row has one
+- Playback asks for a longer audio cycle, so a busy Mac no longer drops sound when a page opens
+
+### Performance
+
+- The crossfade check asks whether AirPlay is on only once a fade could start, not on every tick
+- The desktop widgets' covers are made and written off the main thread
+
 ## [0.0.11] - 2026-12-08
 
 ### Features
