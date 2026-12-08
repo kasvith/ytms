@@ -27,7 +27,7 @@ struct PlaylistChangeBanner: View {
 
     private func banner(_ change: PlaylistChange) -> some View {
         HStack(spacing: 10) {
-            ArtworkView(url: change.songs.first?.artworkURL)
+            ArtworkView(url: change.art ?? change.songs.first?.artworkURL)
                 .frame(width: 28, height: 28)
                 .clipShape(.rect(cornerRadius: 5))
             message(change).lineLimit(1)
@@ -60,6 +60,7 @@ struct PlaylistChangeBanner: View {
         case .removed: Text("Removed from \(name)")
         case .alreadyIn: Text("Already in \(name)")
         case .saved: Text("Saved \(change.count) to \(name)")
+        case .gone: Text("\(name) is no longer on YouTube Music")
         }
     }
 }

@@ -188,6 +188,11 @@ final class PlaylistSaver {
         undoManager.setActionName(name)
     }
 
+    /// The banner for a page YouTube Music no longer has (`GonePage`).
+    func tellGone(_ name: String, art: URL?) {
+        show(PlaylistChange(kind: .gone, songs: [], playlist: name, art: art))
+    }
+
     private func show(_ change: PlaylistChange) {
         self.change = change
         AccessibilityNotification.Announcement(change.announcement).post()

@@ -84,6 +84,7 @@ public actor YTMClient {
     /// An album's (`MPREb_…`) or a playlist's (`VL…`) page, with its first songs.
     public func collection(_ browseID: String) async throws -> CollectionPage {
         let v = try await call("browse", ["browseId": .string(browseID)])
+        guard !Pages.isGone(v) else { throw YTMError.gone(browseID) }
         guard let page = Pages.collection(v, browseID: browseID) else {
             throw YTMError.badResponse("no album or playlist at \(browseID)")
         }
@@ -124,7 +125,9 @@ public actor YTMClient {
 
     /// An artist's page (`UC…`).
     public func artist(_ browseID: String) async throws -> ArtistPage {
-        guard let page = Pages.artist(try await call("browse", ["browseId": .string(browseID)])) else {
+        let v = try await call("browse", ["browseId": .string(browseID)])
+        guard !Pages.isGone(v) else { throw YTMError.gone(browseID) }
+        guard let page = Pages.artist(v) else {
             throw YTMError.badResponse("no artist at \(browseID)")
         }
         return page

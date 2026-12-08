@@ -2,6 +2,13 @@ import Foundation
 
 /// The pages a card or a button opens: albums, playlists, Explore's, artists.
 extension Pages {
+    /// What YouTube Music answers for a playlist, album or artist it no longer has: no page at all, only a note
+    /// not to index it.
+    static func isGone(_ v: JSON) -> Bool {
+        v["contents"].isNull && v["header"].isNull
+            && v["microformat"]["microformatDataRenderer"]["noindex"].bool == true
+    }
+
     /// An album's or a playlist's page: the head (`musicResponsiveHeaderRenderer`, wrapped in an
     /// editable header on the account's own playlists) and the first songs. An album's rows carry
     /// no cover or album of their own: they get the album's.

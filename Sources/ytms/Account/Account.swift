@@ -119,6 +119,11 @@ final class Account {
         }
     }
 
+    /// A playlist YouTube Music no longer has (deleted elsewhere): out of the sidebar.
+    func forgetPlaylist(_ browseID: String) {
+        playlists.removeAll { $0.browseID == browseID }
+    }
+
     /// Deletes one of the account's playlists, on YouTube Music too: it leaves the sidebar once YouTube Music says
     /// it's gone.
     func deletePlaylist(_ browseID: String) async -> Bool {

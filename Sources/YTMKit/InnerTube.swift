@@ -90,6 +90,8 @@ public enum YTMError: Error, Sendable, Hashable, LocalizedError {
     case premiumOnly(String)
     /// Removed, blocked where you are, or otherwise refused (`ERROR`, `UNPLAYABLE`).
     case unplayable(String)
+    /// YouTube Music has no page for it: a playlist deleted there, an album or artist taken down.
+    case gone(String)
     /// The player answered but listed nothing ytms can play.
     case noAudioStream
     /// Not signed in, or Google no longer takes the session (revoked, password changed, or
@@ -108,6 +110,7 @@ public enum YTMError: Error, Sendable, Hashable, LocalizedError {
         case .premiumOnly: "This song is for YouTube Music Premium members only."
         case .unplayable(let reason): "This song can't be played: \(reason)"
         case .noAudioStream: "YouTube didn't offer a playable audio stream for this song."
+        case .gone: "YouTube Music doesn't have this any more."
         case .signedOut: "You're signed out of YouTube. Sign in again."
         }
     }

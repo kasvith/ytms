@@ -9,6 +9,9 @@ struct ArtistView: View {
     @State private var artist: ArtistPage?
     @State private var error: String?
     @State private var columns = 6
+    @Environment(Player.self) private var player
+    @Environment(Account.self) private var account
+    @Environment(\.page) private var page
 
     var body: some View {
         ScrollView {
@@ -55,6 +58,8 @@ struct ArtistView: View {
         error = nil
         do {
             artist = try await ytm.artist(browseID)
+        } catch YTMError.gone {
+            GonePage(player: player, account: account, page: page).leave(browseID)
         } catch {
             self.error = error.localizedDescription
         }

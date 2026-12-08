@@ -41,6 +41,15 @@ final class RecentlyPlayed {
         }
     }
 
+    /// Takes out the item with that id (`ShelfItem.id`), if it's here; it comes back, for its name and cover.
+    @discardableResult
+    func remove(_ id: String) -> ShelfItem? {
+        guard let at = items.firstIndex(where: { $0.id == id }) else { return nil }
+        let item = items.remove(at: at)
+        do { try database?.removeRecentlyPlayed(id, for: scope) } catch { devLog("database: \(error)") }
+        return item
+    }
+
     private func reload() {
         guard let database else { return items = [] }
         do { items = try database.recentlyPlayed(for: scope, limit: Self.limit) } catch { devLog("database: \(error)") }

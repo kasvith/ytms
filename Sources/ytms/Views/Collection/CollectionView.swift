@@ -13,6 +13,8 @@ struct CollectionView: View {
     /// Set while songs are dragged over the empty playlist.
     @State private var dropTarget: String?
     @Environment(Account.self) private var account
+    @Environment(Player.self) private var player
+    @Environment(\.page) private var pageShown
 
     var body: some View {
         ScrollViewReader { scroller in
@@ -117,6 +119,8 @@ struct CollectionView: View {
                 songs.show(tracks, of: first, browseID: browseID, account: account, complete: token == nil)
             }
         } catch is CancellationError {
+        } catch YTMError.gone {
+            GonePage(player: player, account: account, page: pageShown).leave(browseID)
         } catch where page == nil {
             self.error = error.localizedDescription
         } catch {}   // the first songs show; the rest stay unloaded

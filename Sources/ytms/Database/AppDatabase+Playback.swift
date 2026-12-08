@@ -44,6 +44,10 @@ extension AppDatabase {
         }
     }
 
+    func removeRecentlyPlayed(_ id: String, for account: String) throws {
+        try run("DELETE FROM recently_played WHERE account = ? AND id = ?", [.text(account), .text(id)])
+    }
+
     private func json(_ value: some Encodable) throws -> Value {
         .text(String(bytes: try JSONEncoder().encode(value), encoding: .utf8) ?? "")
     }

@@ -3,13 +3,15 @@ import Foundation
 /// Songs saved to a playlist, taken out of one, or found there already, or a queue saved as a new one: what the
 /// main window's banner shows.
 struct PlaylistChange: Identifiable, Equatable {
-    enum Kind { case added, removed, alreadyIn, saved }
+    /// `gone`: a page YouTube Music no longer has, named by `playlist`, its cover `art`.
+    enum Kind { case added, removed, alreadyIn, saved, gone }
 
     let id = UUID()
     let kind: Kind
     /// Never empty; the banner shows the first one's cover.
     let songs: [QueueItem]
     let playlist: String
+    var art: URL?
 
     /// Only an add or a remove can be taken back: songs that were there already weren't one, and a saved queue
     /// is its own playlist.
@@ -29,6 +31,7 @@ struct PlaylistChange: Identifiable, Equatable {
         case .removed: String(localized: "Removed from \(playlist)")
         case .alreadyIn: String(localized: "Already in \(playlist)")
         case .saved: String(localized: "Saved \(count) to \(playlist)")
+        case .gone: String(localized: "\(playlist) is no longer on YouTube Music")
         }
     }
 }
