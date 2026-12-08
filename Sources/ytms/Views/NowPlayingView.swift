@@ -122,6 +122,7 @@ struct NowPlayingView: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 52)
+        .background { Color.clear.titleBarArea() }   // the window moves only by our drag (TitleBarArea)
         .followsMenuBar(reveal)
         .fadesWhenIdle()
     }
