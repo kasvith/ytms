@@ -1,13 +1,13 @@
 ---
 // Play any link (0.0.11), from the app canvas's Links page: a youtu.be link to Marsh's Anjunadeep Open Air set,
 // shared at 47:12, pasted into the sidebar's search field (the field scrolled to its end, as after a paste), and
-// the suggestions menu under it: From the Link, the set with its picture, kind and where it starts, then Play from
-// the Start, Play Next, Add to Queue, and a plain search for the text. 1em = 10 design px at 600 wide.
+// AppKit's suggestions menu under it: From the Link, the set with its picture, kind, channel and length (↩ plays it),
+// then Play from the Start, Play Next, Add to Queue, and a plain search for the text. 1em = 10 design px at 600 wide.
 import Icon from './Icon.astro';
 import { albums as A, nowPlaying as now } from '../data/site';
 
 const link = 'https://youtu.be/yr8bWnnkoDA?t=2832';
-const set = { t: 'Marsh | Anjunadeep Open Air: London 2025', s: 'Video · Anjunadeep · from 47:12 of 1:20:03', src: '/art/open-air-london.jpg' };
+const set = { t: 'Marsh | Anjunadeep Open Air: London 2025', s: 'Video • Anjunadeep • 1:20:03', src: '/art/open-air-london.jpg' };
 const shelf = [A.lailonie, A.surrender, A.breathing, A.goodbye];
 const more = [
   { l: 'Play from the Start', d: 'M5 5v14M9 12l10-7v14z' },
@@ -17,7 +17,7 @@ const more = [
 ---
 
 <div class="scene relative w-full overflow-hidden rounded-2xl sm:rounded-3xl">
-  <div class="mac stage" role="img" aria-label={`The ytms window with a YouTube link pasted into Search, ${link}. Under it, From the Link: ${set.t}, a video by Anjunadeep, playing from 47:12 of 1:20:03, with Play from the Start, Play Next, Add to Queue, and a search for the link's text.`}>
+  <div class="mac stage" role="img" aria-label={`The ytms window with a YouTube link pasted into Search, ${link}. Under it, From the Link: ${set.t}, a video by Anjunadeep, 1:20:03 long, with Play from the Start, Play Next, Add to Queue, and a search for the link's text.`}>
     <img class="wash" src={now.album.src} alt="" />
     <div class="win">
       <div class="side">
@@ -40,11 +40,10 @@ const more = [
     </div>
     <div class="menu">
       <span class="mh">From the Link</span>
-      <span class="hit"><img src={set.src} alt="" /><span class="lines"><b>{set.t}</b><span>{set.s}</span></span><span class="verb">Play ↩</span></span>
+      <span class="hit"><img src={set.src} alt="" /><span class="lines"><b>{set.t}</b><span>{set.s}</span></span></span>
       {more.map((m) => <span class="mi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={m.d} /></svg>{m.l}</span>)}
       <span class="sep"></span>
       <span class="mi"><Icon name="search" /><span class="cut">Search for “{link.replace('https://', '')}”</span></span>
-      <span class="hint">↩ plays from 47:12, where the link starts · ↑↓ to choose</span>
     </div>
   </div>
 </div>
@@ -86,12 +85,10 @@ const more = [
   .menu { position: absolute; left: 2.92em; top: 7.38em; width: 33.8em; display: flex; flex-direction: column; padding: 0.46em; border-radius: 1em; font-size: 1.3em; color: var(--w-fg); background: light-dark(rgb(246 246 248 / 0.92), rgb(44 44 52 / 0.94)); -webkit-backdrop-filter: blur(3em); backdrop-filter: blur(3em); box-shadow: 0 1.4em 4em var(--sh), 0 0 0 0.08em var(--rim); }
   .menu :global(.ic) { width: 1.08em; height: 1.08em; flex: none; stroke-width: 2; opacity: 0.75; }
   .mh { padding: 0.35em 0.77em 0.3em; font-size: 0.85em; font-weight: 600; color: var(--w-fg2); }
-  .hit { display: flex; align-items: center; gap: 0.77em; height: 4em; padding: 0 0.77em; border-radius: 0.54em; color: #fff; background: var(--ac); }
+  .hit { display: flex; align-items: center; gap: 0.77em; height: 4em; padding: 0 0.77em; border-radius: 0.54em; color: #fff; background: #0a64d6; }
   .hit img { width: 4.9em; height: 2.77em; flex: none; object-fit: cover; border-radius: 0.38em; }
   .hit .lines span { color: rgb(255 255 255 / 0.85); font-size: 0.92em; }
-  .verb { flex: none; margin-left: 0.4em; font-size: 0.92em; color: rgb(255 255 255 / 0.85); }
   .mi { display: flex; align-items: center; gap: 0.6em; height: 2.15em; padding: 0 0.77em; border-radius: 0.4em; white-space: nowrap; }
   .cut { overflow: hidden; text-overflow: ellipsis; }
   .sep { height: 0.08em; margin: 0.3em 0.6em; background: var(--w-line); }
-  .hint { padding: 0.45em 0.77em 0.15em; font-size: 0.85em; color: var(--w-fg2); }
 </style>
