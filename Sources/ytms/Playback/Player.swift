@@ -26,6 +26,9 @@ final class Player {
     private(set) var index: Int?
     private(set) var isPlaying = false
     private(set) var position: Double = 0
+    /// Seeks not yet done: until they are, the deck's clock still tells the old time, which would pull the
+    /// playhead back from where it was let go, then forward again.
+    @ObservationIgnored private var seeking = 0
     private(set) var duration: Double = 0
     private(set) var fade: Fade?
     private(set) var lastError: String?
@@ -183,8 +186,11 @@ final class Player {
     func seek(to seconds: Double) {
         if fade != nil { finishFade() }
         // Exact: by default AVFoundation lands on the playlist segment's start, up to 10 s early.
+        seeking += 1
         decks[active].seek(to: CMTime(seconds: seconds, preferredTimescale: 600),
-                           toleranceBefore: .zero, toleranceAfter: .zero)
+                           toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            Task { @MainActor in self?.seeking -= 1 }   // superseded or done, either way over
+        }
         position = seconds
         publishNowPlaying()
     }
@@ -238,7 +244,7 @@ final class Player {
     // MARK: - Decks
 
     private func tick(deck n: Int, at time: CMTime) {
-        guard n == active, let item = decks[n].currentItem else { return }
+        guard n == active, seeking == 0, let item = decks[n].currentItem else { return }
         position = time.seconds
         reportIfDue(deck: n)
         if let askedAt, position > 0 {
