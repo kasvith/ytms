@@ -28,8 +28,13 @@ struct PlaylistRowDrop: DropDelegate {
         return takes
     }
 
+    /// The gap nearest `y` down the rows: 0 above the first, `rows` below the last.
+    static func gap(atY y: CGFloat, rowHeight: CGFloat, rows: Int) -> Int {
+        min(rows, max(0, Int((y / rowHeight).rounded())))
+    }
+
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        if ordered { gap = min(rows, max(0, Int((info.location.y / rowHeight).rounded()))) }
+        if ordered { gap = Self.gap(atY: info.location.y, rowHeight: rowHeight, rows: rows) }
         return DropProposal(operation: moving(info) ? .move : .copy)
     }
 

@@ -72,54 +72,49 @@ import Testing
         #expect(throws: EditRefused.self) { try YTMClient.confirm(["status": "STATUS_FAILED"]) }
     }
 
-    /// The account's own playlist has an edit header: who sees it, its description, and its suggestions' token.
+    /// The account's own playlist (`own_playlist`: a real one, cut to three songs, every name and id a placeholder)
+    /// has an edit header: who sees it, YouTube Music's Sort menu, and its suggestions' token.
     @Test func ownPlaylistPage() throws {
-        let page = try #require(Pages.collection(try JSON(data: Data(#"""
-        {"contents": {"twoColumnBrowseResultsRenderer": {
-          "tabs": [{"tabRenderer": {"content": {"sectionListRenderer": {"contents": [
-            {"musicEditablePlaylistDetailHeaderRenderer": {
-              "header": {"musicResponsiveHeaderRenderer": {"title": {"runs": [{"text": "Night Drive"}]}}},
-              "editHeader": {"musicPlaylistEditHeaderRenderer": {
-                "privacy": "UNLISTED", "description": {"runs": [{"text": "After dark"}]}}}}}]}}}}],
-          "secondaryContents": {"sectionListRenderer": {"contents": [{"musicPlaylistShelfRenderer": {
-            "header": {"musicSideAlignedItemRenderer": {"startItems": [{"sortFilterSubMenuRenderer": {
-              "subMenuItems": [
-                {"title": "Manual ordering", "selected": true, "serviceEndpoint": {"playlistEditEndpoint": {
-                  "playlistId": "PLabc", "params": "CAE%3D",
-                  "actions": [{"action": "ACTION_SET_PLAYLIST_VIDEO_ORDER", "playlistVideoOrder": 0}]}}},
-                {"title": "Newest first", "selected": false, "serviceEndpoint": {"playlistEditEndpoint": {
-                  "playlistId": "PLabc", "params": "CAE%3D",
-                  "actions": [{"action": "ACTION_SET_PLAYLIST_VIDEO_ORDER", "playlistVideoOrder": 1}]}}},
-                {"title": "Title", "selected": false, "serviceEndpoint": {"playlistEditEndpoint": {
-                  "playlistId": "PLabc",
-                  "actions": [{"action": "ACTION_SET_PLAYLIST_DYNAMIC_SORT_PREFERENCE",
-                               "playlistDynamicSortPreference": 1}]}}}]}}]}}}}],
-            "continuations": [{"nextContinuationData": {"continuation": "SUGGESTIONS"}}]}}}}}
-        """#.utf8)), browseID: "VLPLabc"))
+        let page = try #require(Pages.collection(try fixture("own_playlist"), browseID: "VLPLplaylist0001"))
         #expect(page.title == "Night Drive")
-        #expect(page.isEditable && page.privacy == .unlisted && page.description == "After dark")
-        #expect(page.suggestions == "SUGGESTIONS")
-        #expect(page.sorts.map(\.title) == ["Manual ordering", "Newest first", "Title"])
-        #expect(page.sorts.map(\.isSelected) == [true, false, false] && page.sorts.map(\.isManual) == [true, false, false])
-        #expect(page.sorts[2].edit["actions"]?[0]["playlistDynamicSortPreference"].int == 1)
+        #expect(page.isEditable && page.privacy == .private && page.description == nil)
+        #expect(page.suggestions == "SCRUBBED_TOKEN_13")
+        #expect(page.tracks.map(\.title) == ["Song 1", "Song 2", "Song 3"])
+        #expect(page.tracks.allSatisfy { $0.setVideoID != nil }, "each row is an entry, to move or take out")
+        #expect(page.sorts.map(\.title) == ["Top voted", "Manual ordering", "Newest first", "Oldest first", "Title",
+                                             "Artist", "Album"])
+        #expect(page.sorts.filter(\.isSelected).map(\.title) == ["Manual ordering"])
+        #expect(page.sorts.filter(\.isManual).map(\.title) == ["Manual ordering"], "not Top voted, order 6")
+        let artist = try #require(page.sorts.first { $0.title == "Artist" })
+        #expect(artist.edit["actions"]?[0]["action"].string == "ACTION_SET_PLAYLIST_DYNAMIC_SORT_PREFERENCE")
+        #expect(artist.edit["actions"]?[0]["playlistDynamicSortPreference"].int == 2)
     }
 
-    /// Suggestions come first in the page's second column, then on their own after each Refresh.
+    /// Someone else's playlist (`playlist_described`: YouTube Music's own, cut to three songs) isn't editable, and
+    /// its description is the header's description shelf.
+    @Test func describedPlaylist() throws {
+        let page = try #require(Pages.collection(try fixture("playlist_described"), browseID: "VLRDCLAK5uy_x"))
+        #expect(!page.isEditable && page.sorts.isEmpty && page.suggestions == nil)
+        #expect(page.description?.hasPrefix("Stress-free tunes.") == true)
+    }
+
+    /// Suggestions come first in the page's second column, then on their own after each Refresh: both real ones, cut
+    /// to three songs, with placeholders for names and ids.
     @Test func suggestions() throws {
-        let row = #"""
-        {"musicResponsiveListItemRenderer": {"flexColumns": [
-          {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Samothraki"}]}}}],
-         "playlistItemData": {"videoId": "v1"}}}
-        """#
-        let refresh = #"[{"reloadContinuationData": {"continuation": "NEXT"}}]"#
-        let first = Pages.suggestions(try JSON(data: Data(#"""
-        {"continuationContents": {"sectionListContinuation": {"contents": [
-          {"musicShelfRenderer": {"contents": [\#(row)], "continuations": \#(refresh)}}]}}}
-        """#.utf8)))
-        #expect(first.tracks.map(\.title) == ["Samothraki"] && first.refresh == "NEXT")
-        let again = Pages.suggestions(try JSON(data: Data(#"""
-        {"continuationContents": {"musicShelfContinuation": {"contents": [\#(row)], "continuations": \#(refresh)}}}
-        """#.utf8)))
-        #expect(again.tracks.map(\.videoID) == ["v1"] && again.refresh == "NEXT")
+        let first = Pages.suggestions(try fixture("playlist_suggestions"))
+        #expect(first.tracks.count == 3 && first.tracks.allSatisfy { !$0.videoID.isEmpty && !$0.artists.isEmpty })
+        #expect(first.refresh == "SCRUBBED_TOKEN_26")
+        let again = Pages.suggestions(try fixture("playlist_suggestions_refresh"))
+        #expect(again.tracks.count == 3 && again.refresh == "SCRUBBED_TOKEN_40")
+        #expect(Set(again.tracks.map(\.videoID)).isDisjoint(with: first.tracks.map(\.videoID)), "a new handful")
+    }
+
+    /// A playlist deleted on YouTube Music (`gone`: the real answer for one, its tracking token left out) has no page,
+    /// only a note not to index it; a real page is never taken for that.
+    @Test func gonePage() throws {
+        #expect(Pages.isGone(try fixture("gone")))
+        for page in ["own_playlist", "playlist_described", "artist", "album"] {
+            #expect(!Pages.isGone(try fixture(page)), "\(page) is there")
+        }
     }
 }
