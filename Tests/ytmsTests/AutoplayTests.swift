@@ -8,7 +8,7 @@ import Testing
 struct AutoplayTests {
     @Test func topsUpNearTheEndAndStepsAsideForTheListener() async throws {
         let player = Player(resolve: { _ in throw CancellationError() },
-                            radio: { _ in ["y", "a", "b"].map(Self.item) })
+                            radio: { _ in Self.songs("y", "a", "b") })
         player.volume = 0
         player.play(["x", "y"].map(Self.item))
         player.autoplay = true   // down to its last two songs: Autoplay fetches more
@@ -24,10 +24,30 @@ struct AutoplayTests {
         player.autoplay = true
     }
 
+    /// A video's radio can start with three songs; YouTube Music's goes on with its next pages, and so does this.
+    @Test func aThinRadioGoesOnToItsNextPagesAndKeepsItsPlace() async throws {
+        let player = Player(resolve: { _ in throw CancellationError() }, radio: { from in
+            switch from {
+            case .song: Player.RadioSongs(items: [Self.item("a")], more: "p2")
+            case .more("p2"): Player.RadioSongs(items: "bcdefghijk".map { Self.item(String($0)) }, more: "p3")
+            case .more: Self.songs("m")
+            }
+        })
+        player.volume = 0
+        player.play([Self.item("x")])
+        player.autoplay = true
+        try await waitUntil(5) { player.queue.count == 12 }
+        #expect(player.queue.map(\.videoID).joined() == "xabcdefghijk", "a thin first page brings the next")
+        player.start(11)
+        player.topUp()
+        try await waitUntil(5) { player.queue.count == 13 }
+        #expect(player.queue.last?.videoID == "m", "the radio goes on from its next page, not a new one")
+    }
+
     @Test func aNewQueueDropsAFetchForTheOldOne() async throws {
-        let player = Player(resolve: { _ in throw CancellationError() }, radio: { seed in
+        let player = Player(resolve: { _ in throw CancellationError() }, radio: { _ in
             try await Task.sleep(for: .milliseconds(300))
-            return [Self.item(seed + "-like")]
+            return Self.songs("like")
         })
         player.play(["x"].map(Self.item))
         player.autoplay = true
@@ -38,7 +58,7 @@ struct AutoplayTests {
 
     @Test func aRadioForThePlayingSongFollowsItWithoutStartingOver() async throws {
         let player = Player(resolve: { _ in throw CancellationError() },
-                            radio: { _ in ["x", "a", "b"].map(Self.item) })
+                            radio: { _ in Self.songs("x", "a", "b") })
         player.play(["x", "y"].map(Self.item))
         let playing = try #require(player.current)
         await player.playRadio(from: playing)
@@ -60,6 +80,11 @@ struct AutoplayTests {
         #expect(player.queue.map(\.videoID) == ["x", "a", "b"] && player.current?.id == playing?.id,
                 "the song goes on, the mix after it in place of the rest")
         #expect(player.source == "Q Radio")
+    }
+
+    /// A radio's page that ends: no more after it.
+    nonisolated private static func songs(_ ids: String...) -> Player.RadioSongs {
+        Player.RadioSongs(items: ids.map(item), more: nil)
     }
 
     nonisolated private static func item(_ id: String) -> QueueItem {

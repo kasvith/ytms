@@ -9,8 +9,8 @@ final class Player {
     typealias Resolver = @Sendable (String) async throws -> ResolvedStream
     /// Smart crossfade: seconds into a stream where its music ends (`atEnd`) or starts, if it can tell.
     typealias MusicEdge = @Sendable (ResolvedStream, _ atEnd: Bool) async -> Double?
-    /// Songs like a video id, it first (its radio).
-    typealias Radio = @Sendable (String) async throws -> [QueueItem]
+    /// Songs like a video id, it first (its radio), or that radio's next page.
+    typealias Radio = @Sendable (RadioFrom) async throws -> RadioSongs
     /// Tells YouTube a song played (its stats URLs, the seconds heard), for the account's History.
     typealias Report = @Sendable (PlaybackTracking, TimeInterval) async -> Void
 
@@ -56,9 +56,11 @@ final class Player {
     @ObservationIgnored private let report: Report?
     /// Each deck's song's stats URLs, until its play is reported.
     @ObservationIgnored private var tracking: [PlaybackTracking?] = [nil, nil]
-    /// Autoplay fetching more songs, and the song it fetched them for (so it asks once per song).
+    /// Autoplay fetching more songs, and what it fetched them from (so it asks once for each).
     @ObservationIgnored private var toppingUp: Task<Void, Never>?
-    @ObservationIgnored private var toppedUpFrom: String?
+    @ObservationIgnored private var toppedUpFrom: RadioFrom?
+    /// The next page of the radio Autoplay is on, so it goes on rather than starting a new one each time.
+    @ObservationIgnored private var station: String?
     /// The queue ran out while Autoplay was still fetching: play on when its songs arrive.
     @ObservationIgnored private var resumeAfterTopUp = false
     /// The two players. Emptying one swaps in a new one (`clear(deck:)`), so don't hold on to them.
@@ -489,16 +491,20 @@ extension Player {
     /// that's playing keeps playing, with its radio after it, rather than starting over.
     func playRadio(from seed: QueueItem) async {
         guard let radio else { return }
-        let items: [QueueItem]
+        let songs: RadioSongs
         do {
-            items = try await radio(seed.videoID)
+            songs = try await radio(.song(seed.videoID))
         } catch {
             lastError = "Couldn't start \(seed.title) Radio. \(error.localizedDescription)"
             return
         }
-        guard !items.isEmpty else { return }
-        guard current?.videoID == seed.videoID else { return play(items, from: "\(seed.title) Radio") }
-        playAfterCurrent(items, from: "\(seed.title) Radio")
+        guard !songs.items.isEmpty else { return }
+        if current?.videoID == seed.videoID {
+            playAfterCurrent(songs.items, from: "\(seed.title) Radio")
+        } else {
+            play(songs.items, from: "\(seed.title) Radio")
+        }
+        station = songs.more   // Autoplay carries on with this radio
     }
 
     /// Keeps the current song, with `items` after it in place of what was coming (a radio started
@@ -513,23 +519,33 @@ extension Player {
         if isShuffled { reshuffle() }
     }
 
-    /// With Autoplay on and the queue down to its last song or two, fetches songs like its last
-    /// one and adds the ones not queued already, marked as Autoplay's.
+    /// With Autoplay on and the queue down to its last song or two, adds songs not queued already, marked
+    /// as Autoplay's: the next page of the radio it's on, or else the radio of the last song. A thin page
+    /// (a DJ set's radio can start with three songs) brings the next ones too, as YouTube Music's does.
     func topUp() {
         guard autoplay, !repeatAll, toppingUp == nil, let radio, let i = index, queue.count - i <= 2,
-              let seed = queue.last?.videoID, seed != toppedUpFrom else { return }
-        toppedUpFrom = seed
+              let last = queue.last?.videoID else { return }
+        let from = station.map(RadioFrom.more) ?? .song(last)
+        guard from != toppedUpFrom else { return }
+        toppedUpFrom = from
         toppingUp = Task { [weak self] in
-            let found = (try? await radio(seed)) ?? []
+            var page = (try? await radio(from)) ?? RadioSongs(items: [], more: nil)
             guard let self, !Task.isCancelled else { return }
-            self.toppingUp = nil
-            let queued = Set(self.queue.map(\.videoID))
-            let more = found.filter { !queued.contains($0.videoID) }.prefix(25).map { item in
-                var item = item
-                item.isAutoplay = true
-                return item
+            var queued = Set(self.queue.map(\.videoID))
+            var more: [QueueItem] = []
+            for _ in 0..<3 {
+                more += page.items.filter { queued.insert($0.videoID).inserted }.map { item in
+                    var item = item
+                    item.isAutoplay = true
+                    return item
+                }
+                guard more.count < 10, let next = page.more, let nextPage = try? await radio(.more(next)) else { break }
+                page = nextPage
             }
-            devLog("autoplay: \(more.count) songs like \(seed)")
+            guard !Task.isCancelled else { return }
+            self.toppingUp = nil
+            self.station = page.more
+            devLog("autoplay: \(more.count) songs from \(from)")
             guard !more.isEmpty else { return }
             self.queue.append(contentsOf: more)
             if self.resumeAfterTopUp, let i = self.index {
@@ -555,6 +571,7 @@ extension Player {
         toppingUp?.cancel()
         toppingUp = nil
         toppedUpFrom = nil
+        station = nil
         resumeAfterTopUp = false
     }
 

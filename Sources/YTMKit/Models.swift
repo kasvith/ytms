@@ -164,6 +164,18 @@ public struct HomePage: Sendable, Hashable {
     public let continuation: String?
 }
 
+/// A page of a radio's songs, and the way to its next page: a radio goes on as long as you listen.
+public struct RadioPage: Sendable, Hashable {
+    public let tracks: [Track]
+    /// Pass to `radio(continuation:)` for more; nil at the end.
+    public let continuation: String?
+
+    public init(tracks: [Track], continuation: String?) {
+        self.tracks = tracks
+        self.continuation = continuation
+    }
+}
+
 /// An album's or a playlist's page: what it is, who made it, and its songs, a page at a time.
 public struct CollectionPage: Sendable, Hashable {
     public let title: String

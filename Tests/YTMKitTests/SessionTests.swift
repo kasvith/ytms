@@ -208,6 +208,16 @@ final class Changes: @unchecked Sendable {
         #expect(tracks[1].duration == 185)
         #expect(tracks.allSatisfy { !$0.thumbnails.isEmpty })
         #expect(Pages.radio(try fixture("home")).isEmpty)
+        #expect(Pages.radioPage(try fixture("radio")).continuation == "SCRUBBED_CONTINUATION_TOKEN", "it goes on")
+    }
+
+    /// A radio's next page (`radio_continuation`: a real one, cut to three songs).
+    @Test func radioGoesOn() throws {
+        let page = Pages.radioContinued(try fixture("radio_continuation"))
+        #expect(page.tracks.map(\.title) == ["Crazy Train", "Shadows in the Flame", "More Than a Feeling"])
+        #expect(page.tracks.allSatisfy { !$0.artists.isEmpty && !$0.thumbnails.isEmpty })
+        #expect(page.continuation == "SCRUBBED_NEXT_PAGE")
+        #expect(Pages.radioContinued(try fixture("radio")).tracks.isEmpty, "a first page isn't a continuation")
     }
 
     @Test func notACollection() throws {

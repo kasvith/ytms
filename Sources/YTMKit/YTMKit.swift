@@ -98,11 +98,19 @@ public actor YTMClient {
         return Pages.browse(try await call("browse", body))
     }
 
-    /// Songs like `videoID`, it first: its radio (`RDAMVM…`), about fifty songs.
-    public func radio(videoID: String) async throws -> [Track] {
-        Pages.radio(try await call("next", [
+    /// Songs like `videoID`, it first: its radio (`RDAMVM…`), about fifty songs, then more with
+    /// `radio(continuation:)`. A video's can start with only a few.
+    public func radio(videoID: String) async throws -> RadioPage {
+        Pages.radioPage(try await call("next", [
             "videoId": .string(videoID), "playlistId": .string("RDAMVM" + videoID), "params": "wAEB8gECeAE%3D",
             "enablePersistentPlaylistPanel": true, "isAudioOnly": true, "tunerSettingValue": "AUTOMIX_SETTING_NORMAL",
+        ]))
+    }
+
+    /// A radio's next page, from `RadioPage.continuation`: it goes on as long as you listen.
+    public func radio(continuation: String) async throws -> RadioPage {
+        Pages.radioContinued(try await call("next", [
+            "continuation": .string(continuation), "enablePersistentPlaylistPanel": true, "isAudioOnly": true,
         ]))
     }
 

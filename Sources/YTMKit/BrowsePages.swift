@@ -61,10 +61,22 @@ extension Pages {
 
     /// A radio's songs: `next`'s queue panel (an item may come wrapped with its other version),
     /// without its videos when it has songs too, as YouTube Music plays it audio-only.
-    static func radio(_ v: JSON) -> [Track] {
+    static func radio(_ v: JSON) -> [Track] { radioPage(v).tracks }
+
+    /// A radio's first page, and the way to its next (`nextRadioContinuationData`).
+    static func radioPage(_ v: JSON) -> RadioPage {
         let tabbed = v["contents"]["singleColumnMusicWatchNextResultsRenderer"]["tabbedRenderer"]
         let tab = tabbed["watchNextTabbedResultsRenderer"]["tabs"][0]["tabRenderer"]
-        let tracks = tab["content"]["musicQueueRenderer"]["content"]["playlistPanelRenderer"]["contents"].array
+        return radioPanel(tab["content"]["musicQueueRenderer"]["content"]["playlistPanelRenderer"])
+    }
+
+    /// A radio's next page: `next` with its continuation.
+    static func radioContinued(_ v: JSON) -> RadioPage {
+        radioPanel(v["continuationContents"]["playlistPanelContinuation"])
+    }
+
+    private static func radioPanel(_ panel: JSON) -> RadioPage {
+        let tracks = panel["contents"].array
             .compactMap { item -> Track? in
                 let wrapped = item["playlistPanelVideoWrapperRenderer"]["primaryRenderer"]["playlistPanelVideoRenderer"]
                 let r = wrapped.isNull ? item["playlistPanelVideoRenderer"] : wrapped
@@ -74,6 +86,7 @@ extension Pages {
                              explicit: isExplicit(r["badges"]), watch: r["navigationEndpoint"]["watchEndpoint"])
             }
         let songs = tracks.filter { !$0.isVideo }
-        return songs.isEmpty ? tracks : songs
+        return RadioPage(tracks: songs.isEmpty ? tracks : songs,
+                         continuation: panel["continuations"][0]["nextRadioContinuationData"]["continuation"].string)
     }
 }

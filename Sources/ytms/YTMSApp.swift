@@ -45,8 +45,12 @@ struct YTMSApp: App {
         }
     }
 
-    nonisolated private static func radio(_ videoID: String) async throws -> [QueueItem] {
-        try await ytm.radio(videoID: videoID).map(QueueItem.init)
+    nonisolated private static func radio(_ from: Player.RadioFrom) async throws -> Player.RadioSongs {
+        let page = switch from {
+        case .song(let videoID): try await ytm.radio(videoID: videoID)
+        case .more(let continuation): try await ytm.radio(continuation: continuation)
+        }
+        return Player.RadioSongs(items: page.tracks.map(QueueItem.init), more: page.continuation)
     }
 
     init() {
