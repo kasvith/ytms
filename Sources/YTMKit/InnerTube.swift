@@ -191,7 +191,12 @@ extension YTMClient {
     /// Send, hand a signed request's response to its session (for `Set-Cookie`, errors
     /// included), and turn a non-2xx answer into `YTMError.http` with InnerTube's message.
     func send(_ request: URLRequest, signedBy auth: (any InnerTubeAuth)? = nil) async throws -> JSON {
-        let (data, response) = try await session.data(for: request)
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()   // a cancelled task's request: so callers can tell it from a failure
+        }
         guard let http = response as? HTTPURLResponse else { throw YTMError.badResponse("not HTTP") }
         if let auth {
             await auth.received(http)

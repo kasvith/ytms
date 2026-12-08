@@ -56,6 +56,7 @@ struct CollectionView: View {
         do {
             let first = try await ytm.collection(browseID)
             page = first
+            error = nil   // a load that failed before, now fine
             tracks = first.tracks
             var token = first.continuation
             // ponytail: up to 50 more pages (~5,000 songs), one after another; load on scroll if
