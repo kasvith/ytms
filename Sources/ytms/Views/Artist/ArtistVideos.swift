@@ -25,7 +25,8 @@ struct ArtistVideos: View {
             }
         } else {
             HStack(alignment: .top, spacing: 24) {
-                LatestVideo(videos: videos, source: source, heading: .system(size: 22, weight: .bold))
+                LatestVideo(videos: videos, source: source, startsRadio: shelf.playsAlone,
+                            heading: .system(size: 22, weight: .bold))
                     .frame(maxWidth: .infinity)
                 if !next.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
@@ -42,7 +43,7 @@ struct ArtistVideos: View {
         HStack {
             Text(title).font(.system(size: 22, weight: .bold))
             Spacer()
-            if allVideos != nil {
+            if shelf.fullList != nil {
                 Button(action: seeAll) {
                     Text("See all").font(.callout.weight(.semibold)).padding(.horizontal, 12)
                 }
@@ -72,17 +73,15 @@ struct ArtistVideos: View {
         }
     }
 
-    /// The playlist (`VL…`) of all their videos.
-    private var allVideos: String? {
-        guard let id = shelf.seeAll?.browseID, id.hasPrefix("VL") else { return nil }
-        return id
-    }
-
     private func seeAll() {
-        if let allVideos { page?.wrappedValue = .collection(allVideos) }
+        if let all = shelf.fullList { page?.wrappedValue = .collection(all) }
     }
 
     private func play(_ video: Track, in videos: [Track]) {
-        TrackActions.play(videos, from: video, on: player, source: source, origin: origin)
+        if shelf.playsAlone {
+            TrackActions.playRadio(from: video, on: player)
+        } else {
+            TrackActions.play(videos, from: video, on: player, source: source, origin: origin)
+        }
     }
 }

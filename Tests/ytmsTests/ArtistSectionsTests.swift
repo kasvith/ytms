@@ -38,6 +38,16 @@ struct ArtistSectionsTests {
         #expect(channel.sections.map(\.title) == ["Latest episodes", "Videos", "Podcasts", "Playlists"])
     }
 
+    /// As YouTube Music: a channel's Videos (links without a list) play one at a time with their radio; an artist's,
+    /// with a playlist of them all, play as that list.
+    @Test func videosWithoutAListPlayAlone() {
+        let channel = shelf("Videos", [track("v", video: true)])
+        let artist = Shelf(title: "Videos", items: [track("v", video: true)],
+                           seeAll: SeeAll(browseID: "VLOLAK5uy_videos", params: nil))
+        #expect(channel.playsAlone)
+        #expect(!artist.playsAlone)
+    }
+
     @Test func aChannelWithOnlyVideosLeadsWithThem() {
         let channel = page([shelf("Videos", [track("v", video: true)])], channel: true)
         #expect(channel.sections.map(\.title) == ["Videos"])

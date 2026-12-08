@@ -2,10 +2,12 @@ import SwiftUI
 import YTMKit
 
 /// The newest of their videos, big: its 16:9 picture with its title and who it's by on it, and Play over it under the
-/// pointer. Clicking plays it with the rest of `videos` after it.
+/// pointer. Clicking plays it with the rest of `videos` after it, or with its radio (`startsRadio`).
 struct LatestVideo: View {
     let videos: [Track]
     let source: String
+    /// It plays on its own with its radio after, as YouTube Music plays a video whose link has no list.
+    var startsRadio = false
     var heading: Font = .system(size: 17, weight: .bold)
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
@@ -16,13 +18,19 @@ struct LatestVideo: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Latest video").font(heading)
                     .frame(minHeight: 28)   // level with the headings beside it, which have See all
-                Button { TrackActions.play(videos, from: video, on: player, source: source, origin: origin) } label: {
-                    picture(video)
-                }
+                Button(action: { play(video) }) { picture(video) }
                 .buttonStyle(.plain)
                 .modifier(TrackActions(tracks: videos, start: video))
                 .onHover { hovering = $0 }
             }
+        }
+    }
+
+    private func play(_ video: Track) {
+        if startsRadio {
+            TrackActions.playRadio(from: video, on: player)
+        } else {
+            TrackActions.play(videos, from: video, on: player, source: source, origin: origin)
         }
     }
 

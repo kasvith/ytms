@@ -268,6 +268,21 @@ struct TrackRow: View {
     }
 }
 
+extension Shelf {
+    /// The playlist (`VL…`) of everything the shelf has, which its See all opens; nil where it only
+    /// unfolds what's here. YouTube Music's discography and grid pages aren't supported yet.
+    var fullList: String? {
+        guard let id = seeAll?.browseID, id.hasPrefix("VL") else { return nil }
+        return id
+    }
+
+    // ponytail: told by See all, not by each link's playlistId; read the links if a shelf ever disagrees.
+    /// Videos that YouTube Music plays one at a time, with their radio after (Autoplay), as their links carry no
+    /// list: a channel's Videos, Live performances, Latest episodes. An artist's Videos, with a playlist of all of
+    /// them, play as that list.
+    var playsAlone: Bool { fullList == nil }
+}
+
 /// A Home shelf in one of three looks: songs as rows three across (Quick picks) with Play All,
 /// mixes as wide cards, anything else as one row of square cards that See All opens out, or opens
 /// as the playlist of all of them (an artist's Videos).
@@ -315,7 +330,7 @@ struct ShelfView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
-                } else if !isMixes, fullList != nil || shelf.items.count > perRow {
+                } else if !isMixes, shelf.fullList != nil || shelf.items.count > perRow {
                     Button(action: seeAll) {
                         Text(expanded ? "Show less" : "See all")
                             .font(.callout.weight(.semibold))
@@ -335,15 +350,8 @@ struct ShelfView: View {
         }
     }
 
-    /// The playlist (`VL…`) of everything the shelf has, which its See all opens; nil where it only
-    /// unfolds what's here. YouTube Music's discography and grid pages aren't supported yet.
-    private var fullList: String? {
-        guard let id = shelf.seeAll?.browseID, id.hasPrefix("VL") else { return nil }
-        return id
-    }
-
     private func seeAll() {
-        if let fullList {
+        if let fullList = shelf.fullList {
             page?.wrappedValue = .collection(fullList)
         } else {
             withAnimation(.smooth) { expanded.toggle() }

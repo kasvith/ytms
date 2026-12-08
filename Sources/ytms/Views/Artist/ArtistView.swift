@@ -27,8 +27,10 @@ struct ArtistView: View {
                     if let top = artist.topSongs {
                         HStack(alignment: .top, spacing: 28) {
                             ArtistTopSongs(tracks: top, allSongs: artist.songsPlaylist, source: artist.name)
-                            if let videos = artist.videos?.items.compactMap(\.track) {
-                                LatestVideo(videos: videos, source: artist.name).frame(width: 400)
+                            if let shelf = artist.videos {
+                                LatestVideo(videos: shelf.items.compactMap(\.track), source: artist.name,
+                                            startsRadio: shelf.playsAlone)
+                                    .frame(width: 400)
                             }
                         }
                     }
@@ -36,8 +38,9 @@ struct ArtistView: View {
                         if shelf.id == artist.videos?.id {
                             ArtistVideos(shelf: shelf, source: artist.name, besideSongs: artist.topSongs != nil)
                         } else {
-                            ShelfView(shelf: shelf, columns: columns,
-                                      wide: shelf.items.allSatisfy { $0.track?.isVideo == true })
+                            let videos = shelf.items.allSatisfy { $0.track?.isVideo == true }
+                            ShelfView(shelf: shelf, columns: columns, startsRadio: videos && shelf.playsAlone,
+                                      wide: videos)
                         }
                     }
                 }
