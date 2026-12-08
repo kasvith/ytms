@@ -13,7 +13,9 @@ struct ArtistView: View {
     var body: some View {
         ScrollView {
             if let artist {
-                LazyVStack(alignment: .leading, spacing: 28) {
+                // Not lazy: a page of a few shelves, as Search's. A lazy stack round the shelves' lazy grids can
+                // relay itself out without end (Search did, for "argy").
+                VStack(alignment: .leading, spacing: 28) {
                     ArtistHero(artist: artist, browseID: browseID)
                     HStack(alignment: .top, spacing: 28) {
                         if let top = artist.topSongs {
@@ -27,6 +29,7 @@ struct ArtistView: View {
                         ShelfView(shelf: shelf, columns: columns)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)   // the width a lazy stack took: the columns go by it
                 .padding(.horizontal, 4)
                 .padding(.bottom, 24)
                 .onGeometryChange(for: Int.self) { ShelfView.columns(across: $0.size.width) } action: { columns = $0 }

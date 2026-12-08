@@ -11,7 +11,7 @@ struct RelatedPanel: View {
         let related = extras.related(for: videoID)
         ScrollView {
             if case .success(let page?)? = related {
-                LazyVStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 24) {   // not lazy round the shelves' lazy grids, as Search
                     ForEach(page.shelves) { RelatedShelf(shelf: $0) }
                     if let about = page.about {
                         VStack(alignment: .leading, spacing: 6) {
@@ -20,9 +20,11 @@ struct RelatedPanel: View {
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)   // the width a lazy stack took
                 .padding(14)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)   // the whole panel, so its messages are too
         .overlay {
             switch related {
             case .success(let page?)? where !page.shelves.isEmpty || page.about != nil:

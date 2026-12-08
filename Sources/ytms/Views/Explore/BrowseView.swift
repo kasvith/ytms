@@ -15,12 +15,14 @@ struct BrowseView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 24) {
+            // Not lazy: a page of a few shelves, as Search's. A lazy stack round the shelves' lazy grids can
+            // relay itself out without end (Search did, for "argy").
+            VStack(alignment: .leading, spacing: 24) {
                 if let heading = title ?? page?.title {
                     Text(heading).font(.system(size: 28, weight: .heavy))
                 }
                 ForEach(page?.shelves ?? []) { shelf in
-                    VStack(alignment: .leading) {   // one view per shelf: keeps the lazy stack's fast path
+                    VStack(alignment: .leading) {
                         switch shelf.look {
                         case .buttons: ButtonShelf(shelf: shelf)
                         case .chart: ChartShelf(shelf: shelf)
@@ -29,6 +31,7 @@ struct BrowseView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)   // the width a lazy stack took: the columns go by it
             .padding(.horizontal, 4)
             .padding(.bottom, 24)
             .onGeometryChange(for: Int.self) { ShelfView.columns(across: $0.size.width) } action: { columns = $0 }
