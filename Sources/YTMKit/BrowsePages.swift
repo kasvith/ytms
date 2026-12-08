@@ -80,15 +80,24 @@ extension Pages {
             .compactMap { $0["musicShelfRenderer"]["bottomEndpoint"]["browseEndpoint"]["browseId"].string }.first
         let subscribe = h["subscriptionButton"]["subscribeButtonRenderer"]
         let about = contents.array.lazy.map { $0["musicDescriptionShelfRenderer"] }.first { !$0.isNull }
+        // Episodes don't say whose they are: this page's.
+        let own = [BrowseLink(name: name, browseID: subscribe["channelId"].string)]
+        let shelves = shelves(contents).map { shelf in
+            Shelf(title: shelf.title, items: shelf.items.map { item in
+                guard case .track(var track) = item, track.artists.isEmpty else { return item }
+                track.artists = own
+                return .track(track)
+            }, seeAll: shelf.seeAll)
+        }
         return ArtistPage(name: name, banner: thumbnails(h["thumbnail"]),
                           portrait: square.isEmpty ? thumbnails(h["foregroundThumbnail"]) : square,
-                          shelves: shelves(contents), songsPlaylist: songs,
+                          shelves: shelves, songsPlaylist: songs,
                           radio: h["startRadioButton"]["buttonRenderer"]["navigationEndpoint"]["watchEndpoint"]["playlistId"].string,
                           audience: text(h["monthlyListenerCount"]), channelID: subscribe["channelId"].string,
                           subscribers: text(subscribe["subscriberCountText"]),
                           isSubscribed: subscribe["subscribed"].bool ?? false,
                           bio: text(h["description"]) ?? about.flatMap { text($0["description"]) },
-                          views: about.flatMap { text($0["subheader"]) })
+                          views: about.flatMap { text($0["subheader"]) }, isChannel: immersive.isNull)
     }
 
     /// A radio's songs: `next`'s queue panel (an item may come wrapped with its other version),

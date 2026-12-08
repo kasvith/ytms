@@ -66,7 +66,7 @@ extension ShelfItem: Identifiable {
 
     var subtitle: String {
         switch self {
-        case .track(let t): t.artists.map(\.name).joined(separator: ", ")
+        case .track(let t): t.note ?? t.artists.map(\.name).joined(separator: ", ")
         case .album(let a): a.subtitle
         case .playlist(let p): p.subtitle
         case .artist(let a): a.subtitle
@@ -170,7 +170,8 @@ struct CardView: View {
                 .aspectRatio(aspectRatio, contentMode: .fit)
                 .overlay { art }
                 .clipShape(item.isArtist ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 8)))
-            Text(item.title).fontWeight(.semibold).lineLimit(1)
+            // A wide card's title has two lines: episodes differ only at its end ("… 621 with Anyasa").
+            Text(item.title).fontWeight(.semibold).lineLimit(aspectRatio > 1 ? 2 : 1)
             Text(item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1).padding(.top, -3)
         }
         .frame(width: size)
@@ -279,10 +280,14 @@ struct ShelfView: View {
     var cardsOnly = false
     /// A song clicked here plays with its radio after it, not with the shelf's other songs (Home's).
     var startsRadio = false
+    /// Videos as 16:9 cards, fewer across (an artist's Live performances, a channel's Latest episodes).
+    var wide = false
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
     @Environment(\.page) private var page
     @State private var expanded = false
+
+    private var perRow: Int { wide ? max(2, columns * 2 / 3) : columns }
 
     /// Cards across a page `width` wide: one per 160 pt, but no more than the 10 a shelf mostly holds,
     /// so on a wide screen they grow instead of leaving the row's end empty.
@@ -310,7 +315,7 @@ struct ShelfView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
-                } else if !isMixes, fullList != nil || shelf.items.count > columns {
+                } else if !isMixes, fullList != nil || shelf.items.count > perRow {
                     Button(action: seeAll) {
                         Text(expanded ? "Show less" : "See all")
                             .font(.callout.weight(.semibold))
@@ -392,15 +397,15 @@ struct ShelfView: View {
     }
 
     private func cards(_ tracks: [Track]) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 18), count: columns),
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 18), count: perRow),
                   alignment: .leading, spacing: 18) {
-            ForEach(expanded ? shelf.items : Array(shelf.items.prefix(columns))) { item in
+            ForEach(expanded ? shelf.items : Array(shelf.items.prefix(perRow))) { item in
                 VStack {   // one view per item, whichever kind: keeps the lazy grid's fast path
                     if let track = item.track {
                         Button {
                             play(track, in: tracks)
                         } label: {
-                            CardView(item: item)
+                            CardView(item: item, aspectRatio: wide ? 16 / 9 : 1)
                         }
                         .buttonStyle(.plain)
                         .modifier(TrackActions(tracks: tracks, start: track))

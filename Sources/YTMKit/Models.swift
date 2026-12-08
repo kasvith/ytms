@@ -29,7 +29,7 @@ public struct Track: Sendable, Hashable, Identifiable, Codable {
     public var id: String { videoID }
     public let videoID: String
     public let title: String
-    public let artists: [BrowseLink]
+    public var artists: [BrowseLink]
     public let album: BrowseLink?
     /// Seconds; nil where the list doesn't show it (home's song rows, cards).
     public let duration: TimeInterval?
@@ -41,6 +41,8 @@ public struct Track: Sendable, Hashable, Identifiable, Codable {
     /// Its entry in the playlist it was listed in (`playlistSetVideoId`): what moving or removing that one
     /// takes, a playlist being able to hold a song twice. Nil anywhere else.
     public var setVideoID: String?
+    /// What a card shows under it in place of who it's by: a podcast episode's "11K views • Nov 26".
+    public var note: String?
 
     public init(videoID: String, title: String, artists: [BrowseLink], album: BrowseLink?, duration: TimeInterval?,
                 thumbnails: [Thumbnail], isExplicit: Bool, isVideo: Bool = false) {
@@ -246,6 +248,9 @@ public struct ArtistPage: Sendable, Hashable {
     /// About them, when YouTube Music has something to say; and their total views ("11,628,404,989 views").
     public let bio: String?
     public let views: String?
+    /// A channel's page (a label's, a podcaster's, a YouTuber's), not an artist's: a banner across the top and no
+    /// songs list of theirs.
+    public var isChannel = false
 }
 
 public enum SearchFilter: String, Sendable, Hashable, CaseIterable {

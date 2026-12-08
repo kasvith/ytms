@@ -128,6 +128,7 @@ enum Pages {
         }
         if !v["musicTwoRowItemRenderer"].isNull { return twoRowItem(v["musicTwoRowItemRenderer"]) }
         if !v["musicNavigationButtonRenderer"].isNull { return button(v["musicNavigationButtonRenderer"]) }
+        if !v["musicMultiRowListItemRenderer"].isNull { return episode(v["musicMultiRowListItemRenderer"]) }
         return nil
     }
 
@@ -314,5 +315,35 @@ enum Pages {
         items.lazy.compactMap {
             $0["continuationItemRenderer"]["continuationEndpoint"]["continuationCommand"]["token"].string
         }.first
+    }
+}
+
+// MARK: Podcast episodes
+
+extension Pages {
+    /// A podcast episode (Latest episodes): it plays from `onTap`, its length is under it ("1 hr 2 min"), and its
+    /// "11K views • Nov 26" is shown in place of who it's by, which it doesn't say. A 16:9 picture is a video's.
+    static func episode(_ r: JSON) -> ShelfItem? {
+        guard let videoID = r["onTap"]["watchEndpoint"]["videoId"].string, let title = text(r["title"]) else {
+            return nil
+        }
+        let thumbs = thumbnails(r["thumbnail"])
+        let length = text(r["playbackProgress"]["musicPlaybackProgressRenderer"]["durationText"])
+        var episode = Track(videoID: videoID, title: title, artists: [], album: nil,
+                            duration: length.flatMap(parseSpokenDuration), thumbnails: thumbs, isExplicit: false,
+                            isVideo: thumbs.last.map { $0.width > $0.height } ?? false)
+        episode.note = text(r["subtitle"])
+        return .track(episode)
+    }
+
+    /// "1 hr 2 min", "45 min", "1 hr": an episode's length in words.
+    static func parseSpokenDuration(_ s: String) -> TimeInterval? {
+        let words = s.split(separator: " ")
+        let seconds = zip(words, words.dropFirst()).compactMap { number, unit -> Double? in
+            guard let n = Double(number) else { return nil }
+            return unit.hasPrefix("hr") || unit.hasPrefix("hour") ? n * 3600 : unit.hasPrefix("min") ? n * 60
+                : unit.hasPrefix("sec") ? n : nil
+        }
+        return seconds.isEmpty ? nil : seconds.reduce(0, +)
     }
 }

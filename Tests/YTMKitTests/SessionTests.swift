@@ -196,6 +196,29 @@ final class Changes: @unchecked Sendable {
         #expect(videos.seeAll?.browseID == "VLOLAK5uy_nFWSox8t-k2hfaje-z548hiENz58GJYmk", "every video, as a playlist")
         #expect(page.shelves.first { $0.title == "Fans might also like" }?.seeAll == nil)
         #expect(Pages.artist(try fixture("album")) == nil)
+        #expect(!page.isChannel)
+    }
+
+    /// A channel's page (Anjunadeep's, a label with a podcast): a banner header, Latest episodes first. An episode
+    /// plays from its `onTap`, its length is in words, and it's credited to the channel, which it doesn't name.
+    @Test func channel() throws {
+        let page = try #require(Pages.artist(try fixture("channel")))
+        #expect(page.name == "Anjunadeep")
+        #expect(page.isChannel)
+        #expect(page.banner.last?.width == 2560)
+        #expect(page.subscribers == "1.13M")
+        #expect(page.songsPlaylist == nil && page.radio == nil)
+        #expect(page.shelves.map(\.title) == ["Latest episodes", "Podcasts", "Videos", "Playlists"])
+        guard case .track(let episode)? = page.shelves.first?.items.first else { Issue.record("no episode"); return }
+        #expect(episode.videoID == "5gEf7JqogHg")
+        #expect(episode.title == "The Anjunadeep Edition 621 with Anyasa")
+        #expect(episode.duration == 3720)
+        #expect(episode.note == "11K views • Nov 26")
+        #expect(episode.isVideo, "a 16:9 picture")
+        #expect(episode.artists == [BrowseLink(name: "Anjunadeep", browseID: "UCbDgBFAketcO26wz-pR6OKA")])
+        #expect(Pages.parseSpokenDuration("1 hr") == 3600)
+        #expect(Pages.parseSpokenDuration("45 min") == 2700)
+        #expect(Pages.parseSpokenDuration("Nov 26") == nil)
     }
 
     @Test func explore() throws {
