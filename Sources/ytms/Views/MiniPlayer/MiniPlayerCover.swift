@@ -5,6 +5,7 @@ import SwiftUI
 /// and the song, Like and the scrubber along the bottom. With VoiceOver or Switch Control on, they stay.
 struct MiniPlayerCover: View {
     @Environment(Player.self) private var player
+    @Environment(\.colorScheme) private var systemColorScheme
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -12,6 +13,8 @@ struct MiniPlayerCover: View {
     @State private var hovering = false
     /// Save to Playlist is open: the controls stay, or the + it hangs from would go with them.
     @State private var saving = false
+    @State private var showsInfo = false
+    @State private var extras = SongExtras()
 
     var body: some View {
         let song = player.current
@@ -21,7 +24,13 @@ struct MiniPlayerCover: View {
             .frame(width: 280, height: 280)
             .background { ArtworkView(url: song?.artworkURL?.artwork(size: 560), fallback: song?.artworkURL) }
             .overlay {
-                if showsControls {
+                if showsInfo && song != nil {
+                    ArtworkInfoSheet(extras: extras, systemColorScheme: systemColorScheme,
+                                     isPresented: showsInfo, compact: true, cornerRadius: 0) {
+                        showsInfo = false
+                    }
+                    .transition(.opacity)
+                } else if showsControls {
                     controls.transition(.opacity)
                 } else {
                     ProgressLine(thickness: 3)
@@ -33,6 +42,7 @@ struct MiniPlayerCover: View {
         .contentShape(.rect)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.2), value: showsControls)
+        .animation(.easeInOut(duration: 0.2), value: showsInfo)
         .environment(\.colorScheme, .dark)
     }
 
@@ -41,6 +51,10 @@ struct MiniPlayerCover: View {
             HStack(spacing: 6) {
                 Button("Close Mini Player", systemImage: "xmark") { dismissWindow(id: MiniPlayer.id) }
                 Spacer()
+                if player.current != nil {
+                    Button("Track Info", systemImage: "info") { showsInfo = true }
+                        .help("Show track, album, and artist details")
+                }
                 Button("Open ytms", systemImage: "arrow.up.left.and.arrow.down.right") {
                     MainWindow.show(openWindow)
                 }

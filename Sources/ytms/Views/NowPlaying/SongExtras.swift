@@ -11,6 +11,12 @@ final class SongExtras {
     private(set) var lyrics: Result<Lyrics?, any Error>?
     /// Nil while loading; `.success(nil)` when it has no Related tab.
     private(set) var related: Result<RelatedPage?, any Error>?
+    /// Nil while loading; `.success(nil)` when the track has no description/credits.
+    private(set) var trackDescription: Result<String?, any Error>?
+    /// Nil while loading; `.success(nil)` when the track has no linked album.
+    private(set) var albumDetails: Result<CollectionPage?, any Error>?
+    /// Nil while loading; `.success(nil)` when the artist has no details page.
+    private(set) var artistDetails: Result<ArtistPage?, any Error>?
     @ObservationIgnored private var ids: (lyricsID: String?, relatedID: String?)?
     /// The source order `lyrics` was asked for: Settings › Lyrics › Source changing loads them again.
     @ObservationIgnored private var lyricsPreference: LyricsPreference?
@@ -22,6 +28,18 @@ final class SongExtras {
 
     func related(for videoID: String?) -> Result<RelatedPage?, any Error>? {
         videoID == self.videoID ? related : nil
+    }
+
+    func trackDescription(for videoID: String?) -> Result<String?, any Error>? {
+        videoID == self.videoID ? trackDescription : nil
+    }
+
+    func albumDetails(for videoID: String?) -> Result<CollectionPage?, any Error>? {
+        videoID == self.videoID ? albumDetails : nil
+    }
+
+    func artistDetails(for videoID: String?) -> Result<ArtistPage?, any Error>? {
+        videoID == self.videoID ? artistDetails : nil
     }
 
     /// The song's lyrics from the sources in the order `preference` gives (see `YTMClient.lyrics`).
@@ -65,6 +83,55 @@ final class SongExtras {
         } catch {}
     }
 
+    func loadTrackDescription(for videoID: String?) async {
+        guard let videoID else { return }
+        begin(videoID)
+        if case .success = trackDescription { return }
+        trackDescription = nil
+        do {
+            let value = try await ytm.trackDescription(videoID: videoID)
+            if videoID == self.videoID { trackDescription = .success(value) }
+        } catch where !Task.isCancelled && videoID == self.videoID {
+            trackDescription = .failure(error)
+        } catch {}
+    }
+
+    func loadAlbumDetails(for song: QueueItem?) async {
+        guard let song else { return }
+        let videoID = song.videoID
+        begin(videoID)
+        if case .success = albumDetails { return }
+        guard let albumID = song.albumID else {
+            albumDetails = .success(nil)
+            return
+        }
+        albumDetails = nil
+        do {
+            let value = try await ytm.collection(albumID)
+            if videoID == self.videoID { albumDetails = .success(value) }
+        } catch where !Task.isCancelled && videoID == self.videoID {
+            albumDetails = .failure(error)
+        } catch {}
+    }
+
+    func loadArtistDetails(for song: QueueItem?) async {
+        guard let song else { return }
+        let videoID = song.videoID
+        begin(videoID)
+        if case .success = artistDetails { return }
+        guard let artistID = song.artistID else {
+            artistDetails = .success(nil)
+            return
+        }
+        artistDetails = nil
+        do {
+            let value = try await ytm.artist(artistID)
+            if videoID == self.videoID { artistDetails = .success(value) }
+        } catch where !Task.isCancelled && videoID == self.videoID {
+            artistDetails = .failure(error)
+        } catch {}
+    }
+
     /// Starts over when another song plays.
     private func begin(_ videoID: String) {
         guard videoID != self.videoID else { return }
@@ -72,6 +139,9 @@ final class SongExtras {
         ids = nil
         lyrics = nil
         related = nil
+        trackDescription = nil
+        albumDetails = nil
+        artistDetails = nil
     }
 
     private func tabIDs(_ videoID: String) async throws -> (lyricsID: String?, relatedID: String?) {
