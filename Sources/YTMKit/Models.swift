@@ -193,6 +193,26 @@ public struct CollectionPage: Sendable, Hashable {
     public let tracks: [Track]
     /// Pass to `collection(continuation:)` for more songs; nil at the end.
     public let continuation: String?
+    /// One of the account's own playlists: its songs can be moved and taken out, it can be renamed.
+    public var isEditable = false
+    /// Who sees it, on the account's own playlists.
+    public var privacy: PlaylistPrivacy?
+    public var description: String?
+    /// For `playlistSuggestions(_:)`: songs YouTube Music suggests for the account's own playlist.
+    public var suggestions: String?
+    /// How the account's own playlist can be ordered, as YouTube Music's Sort menu offers it; one is `isSelected`.
+    public var sorts: [PlaylistSort] = []
+}
+
+/// One of YouTube Music's orders for the account's own playlist (Manual ordering, Newest first, Title, …): a
+/// setting of the playlist, kept by YouTube Music, which sends the songs in that order. Set it with `sortPlaylist`.
+public struct PlaylistSort: Sendable, Hashable {
+    public let title: String
+    public let isSelected: Bool
+    /// The playlist's own order, the one its songs move in.
+    public let isManual: Bool
+    /// The menu item's `playlistEditEndpoint`: what sets it.
+    let edit: [String: JSON]
 }
 
 /// A page of shelves: Explore, New releases, Charts, Moods & genres, one mood or genre.

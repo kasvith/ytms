@@ -1,5 +1,6 @@
 import Testing
 @testable import ytms
+import YTMKit
 
 /// Choosing rows in a song table, as Finder and Music do.
 struct RowSelectionTests {
@@ -62,13 +63,18 @@ struct RowSelectionTests {
         #expect(chosen.ids == ["d"])
     }
 
-    /// Rows are told apart by place and song: the same song twice is two rows, and a row's id survives the
-    /// playlist loading more below it.
+    /// A playlist's row is its entry, which stays with the song as it moves. Elsewhere rows are told apart by place
+    /// and song: the same song twice is two rows, and a row's id survives the list loading more below it.
     @Test func rowsWithTheSameSong() {
-        let one = SongRow.Place(index: 0, videoID: "v"), again = SongRow.Place(index: 3, videoID: "v")
+        let song = Track(videoID: "v", title: "", artists: [], album: nil, duration: nil, thumbnails: [],
+                         isExplicit: false)
+        let one = SongRow(index: 0, track: song).id, again = SongRow(index: 3, track: song).id
         var chosen = RowSelection<SongRow.ID>()
         chosen.click(again)
         #expect(!chosen.contains(one))
-        #expect(chosen.contains(SongRow.Place(index: 3, videoID: "v")))
+        #expect(chosen.contains(SongRow(index: 3, track: song).id))
+        var entry = song
+        entry.setVideoID = "e1"
+        #expect(SongRow(index: 0, track: entry).id == SongRow(index: 7, track: entry).id, "an entry moved is one row")
     }
 }

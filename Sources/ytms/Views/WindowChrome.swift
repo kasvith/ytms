@@ -18,6 +18,13 @@ struct Sidebar: View {
     /// Bumped by ⌘F to put the cursor in the search field.
     @State private var searchFocusRequest = 0
     @State private var searchClearRequest = 0
+    /// The playlist whose name is being changed in its row.
+    @State private var renaming: String?
+    /// The playlist songs are being dragged over.
+    @State private var dropTarget: String?
+    /// The playlist Delete Playlist… asks about.
+    @State private var doomed: PlaylistCard?
+    @State private var confirmingDelete = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -37,8 +44,19 @@ struct Sidebar: View {
                         row(.history, "History", "clock")
                         row(.downloads, "Downloads", "arrow.down.to.line")
                         PlaylistsHeading(newPlaylist: newPlaylist)
+                        if account.playlists.isEmpty && account.isLoadingLibrary { PlaylistRowsLoading() }
                         ForEach(account.playlists, id: \.browseID) { playlist in
-                            row(.collection(playlist.browseID), Text(verbatim: playlist.title), "music.note.list")
+                            if renaming == playlist.browseID {
+                                PlaylistRenameField(playlist: playlist) { renaming = nil }
+                            } else {
+                                row(.collection(playlist.browseID), Text(verbatim: playlist.title), "music.note.list",
+                                    takesSongs: dropTarget == playlist.browseID)
+                                    .contextMenu { playlistMenu(playlist) }
+                                    .onDrop(of: [SongDrag.type],
+                                            delegate: PlaylistSongDrop(playlist: playlist, target: $dropTarget) {
+                                                save($0, to: playlist)
+                                            })
+                            }
                         }
                     } else {
                         signInOffer.padding(.top, 14)
@@ -52,6 +70,9 @@ struct Sidebar: View {
         .padding(.vertical, 14)
         .frame(maxHeight: .infinity, alignment: .top)
         .modifier(PlayerSurface(cornerRadius: 22))
+        .confirmsDeletion(of: doomed, isPresented: $confirmingDelete) { gone in
+            if selection == .collection(gone.browseID) { selection = .home }
+        }
         .sheet(isPresented: $signingIn) {
             SignInView { cookies in Task { await account.signIn(cookies: cookies) } }
         }
@@ -113,19 +134,47 @@ struct Sidebar: View {
     }
 
     /// A page's row; a playlist's, whose name isn't ours to localise, comes as `Text(verbatim:)`.
-    private func row(_ item: SidebarItem, _ title: Text, _ icon: String) -> some View {
+    /// `takesSongs`: songs are being dragged over it, as Finder's sidebar shows a folder about to take files.
+    private func row(_ item: SidebarItem, _ title: Text, _ icon: String, takesSongs: Bool = false) -> some View {
         let selected = selection == item
         return Button { selection = item } label: {
             HStack(spacing: 10) {
-                Image(systemName: icon).foregroundStyle(.tint).frame(width: 18).accessibilityHidden(true)
-                title.fontWeight(selected ? .semibold : .regular).lineLimit(1)
+                Image(systemName: icon)
+                    .foregroundStyle(takesSongs ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
+                    .frame(width: 18)
+                    .accessibilityHidden(true)
+                title.fontWeight(selected || takesSongs ? .semibold : .regular).lineLimit(1)
             }
+            .foregroundStyle(takesSongs ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+            .background(.tint.opacity(takesSongs ? 1 : 0), in: .rect(cornerRadius: 10))
             .contentShape(.rect)
         }
         .buttonStyle(RowButtonStyle(isSelected: selected))
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// Songs let go on a playlist's row.
+    private func save(_ songs: [Track], to playlist: PlaylistCard) {
+        let saver = account.saver
+        Task { await saver.add(songs.map(QueueItem.init), to: playlist) }
+    }
+
+    /// A playlist row's right-click menu: Rename for the account's own, then its link.
+    @ViewBuilder private func playlistMenu(_ playlist: PlaylistCard) -> some View {
+        if playlist.isEditable {
+            Button("Rename", systemImage: "pencil") { renaming = playlist.browseID }
+            Divider()
+        }
+        if let link = playlist.link { PlaylistLinkItems(link: link) }
+        if playlist.isEditable {
+            Divider()
+            Button("Delete Playlist…", systemImage: "trash", role: .destructive) {
+                doomed = playlist
+                confirmingDelete = true
+            }
+        }
     }
 
     private var signInOffer: some View {

@@ -9,17 +9,26 @@ struct SongsMenu: View {
     @Environment(Player.self) private var player
     @Environment(Account.self) private var account
     @Environment(Downloads.self) private var downloads
+    @Environment(\.playlistRowShaping) private var shaping
 
     var body: some View {
         Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward", action: playNext)
         Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward", action: addToQueue)
         Divider()
+        if let shaping {
+            PlaylistMoveItems(shaping: shaping)
+            Divider()
+        }
         if account.isSignedIn { AddToPlaylistMenu(tracks: tracks) }
         let downloaded = tracks.allSatisfy { downloads.contains($0.videoID) }
         Button(downloaded ? "Remove Downloads" : "Download",
                systemImage: downloaded ? "trash" : "arrow.down.circle", action: toggleDownloads)
         Divider()
         Button("Copy Links", systemImage: "link", action: copyLinks)
+        if let shaping {
+            Divider()
+            PlaylistRemoveItem(shaping: shaping)
+        }
     }
 
     private func playNext() { player.playNext(tracks.map(QueueItem.init)) }

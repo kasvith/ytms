@@ -23,9 +23,33 @@ extension Pages {
                       isVideo: t.isVideo)
             }
         }
-        return CollectionPage(title: title, subtitle: text(h["subtitle"]) ?? "", artists: artists,
-                              summary: text(h["secondSubtitle"]), thumbnails: thumbs, isAlbum: isAlbum,
-                              tracks: tracks, continuation: token)
+        var page = CollectionPage(title: title, subtitle: text(h["subtitle"]) ?? "", artists: artists,
+                                  summary: text(h["secondSubtitle"]), thumbnails: thumbs, isAlbum: isAlbum,
+                                  tracks: tracks, continuation: token)
+        // The account's own: an edit header, with who sees it. Its suggestions are the second column's next part.
+        let own = head["musicEditablePlaylistDetailHeaderRenderer"]["editHeader"]["musicPlaylistEditHeaderRenderer"]
+        if !own.isNull {
+            page.isEditable = true
+            page.privacy = own["privacy"].string.flatMap(PlaylistPrivacy.init)
+            page.description = text(own["description"])
+            let second = v["contents"]["twoColumnBrowseResultsRenderer"]["secondaryContents"]["sectionListRenderer"]
+            page.suggestions = second["continuations"][0]["nextContinuationData"]["continuation"].string
+            let shelf = second["contents"][0]["musicPlaylistShelfRenderer"]
+            let menu = shelf["header"]["musicSideAlignedItemRenderer"]["startItems"][0]["sortFilterSubMenuRenderer"]
+            page.sorts = menu["subMenuItems"].array.compactMap(playlistSort)
+        }
+        return page
+    }
+
+    /// A Sort menu item: Manual ordering is the playlist's video order 0.
+    static func playlistSort(_ item: JSON) -> PlaylistSort? {
+        guard let title = item["title"].string,
+              let edit = item["serviceEndpoint"]["playlistEditEndpoint"].object else { return nil }
+        let action = item["serviceEndpoint"]["playlistEditEndpoint"]["actions"][0]
+        return PlaylistSort(title: title, isSelected: item["selected"].bool == true,
+                            isManual: action["action"].string == "ACTION_SET_PLAYLIST_VIDEO_ORDER"
+                                && action["playlistVideoOrder"].int == 0,
+                            edit: edit)
     }
 
     /// Explore and the pages its buttons open: shelves under an optional heading.

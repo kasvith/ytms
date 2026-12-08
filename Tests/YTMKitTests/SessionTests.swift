@@ -170,6 +170,8 @@ final class Changes: @unchecked Sendable {
         #expect(page.tracks.map(\.title).first == "September")
         #expect(page.tracks[0].artists.map(\.name) == ["Earth, Wind & Fire"])
         #expect(page.continuation == "SCRUBBED_CONTINUATION_TOKEN")
+        #expect(page.tracks.allSatisfy { $0.setVideoID != nil }, "each row is an entry, to move or take out")
+        #expect(!page.isEditable && page.suggestions == nil, "YouTube Music's own playlist, not the account's")
     }
 
     @Test func artist() throws {

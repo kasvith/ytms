@@ -43,6 +43,7 @@ struct HistoryRow: View {
             .modifier(RowHighlight(isCurrent: isCurrent))
         }
         .buttonStyle(.plain)
+        .songDrag { [track] }
         .contextMenu {
             SongMenu(track: track)
             if item.feedbackToken != nil {

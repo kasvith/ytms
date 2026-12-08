@@ -101,6 +101,21 @@ final class PlaylistSaver {
         return playlist
     }
 
+    /// Songs the playlist's own page took out itself (`PlaylistSongs`): the checkmarks and count keep up, and the
+    /// banner shows it. Undo is the page's.
+    func took(_ songs: [QueueItem], outOf playlist: PlaylistCard) {
+        mark(songs, in: playlist, held: false)
+        countChanges[playlist.playlistID, default: 0] -= songs.count
+        show(PlaylistChange(kind: .removed, songs: songs, playlist: playlist.title))
+    }
+
+    /// Those songs put back by Undo: no banner.
+    func put(_ songs: [QueueItem], backInto playlist: PlaylistCard) {
+        mark(songs, in: playlist, held: true)
+        countChanges[playlist.playlistID, default: 0] += songs.count
+        change = nil
+    }
+
     /// The banner's Undo: the same as Edit ▸ Undo.
     func undo() {
         change = nil

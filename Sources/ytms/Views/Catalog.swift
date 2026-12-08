@@ -24,6 +24,17 @@ extension QueueItem {
     }
 }
 
+extension Track {
+    /// A queued song as a track, as far as the queue knows it: for dragging the one that's playing.
+    init(_ item: QueueItem) {
+        self.init(videoID: item.videoID, title: item.title,
+                  artists: [BrowseLink(name: item.artist, browseID: item.artistID)],
+                  album: item.album.map { BrowseLink(name: $0, browseID: item.albumID) }, duration: item.duration,
+                  thumbnails: item.artworkURL.map { [Thumbnail(url: $0, width: 120, height: 120)] } ?? [],
+                  isExplicit: false, isVideo: item.isVideo)
+    }
+}
+
 extension ShelfItem: Identifiable {
     public var id: String {
         switch self {
@@ -112,13 +123,15 @@ extension EnvironmentValues {
     @Entry var playOrigin: ShelfItem?
 }
 
-/// Plays `tracks` from `start`, and puts the song menu on right-click.
+/// Plays `tracks` from `start`, and puts the song menu on right-click; `start` drags, onto a playlist.
 struct TrackActions: ViewModifier {
     let tracks: [Track]
     let start: Track
 
     func body(content: Content) -> some View {
-        content.contextMenu { SongMenu(track: start) }
+        content
+            .contextMenu { SongMenu(track: start) }
+            .songDrag { [start] }
     }
 
     /// Clicking the song that's playing pauses or resumes it, as its bars show; it doesn't start over.

@@ -1,4 +1,5 @@
 import SwiftUI
+import YTMKit
 
 extension EnvironmentValues {
     /// Whether Now Playing covers the window. Anything showing the artwork can open it.
@@ -175,6 +176,7 @@ private struct PlayerColumn: View {
                 // Before the frame, so the cover takes the size it's flying through.
                 .matchedGeometryEffect(id: "cover", in: cover, properties: reduceMotion ? [] : .frame)
                 .frame(width: width, height: isVideo ? 338 : 380)
+                .songDrag { player.current.map { [Track($0)] } ?? [] }
                 .shadow(color: .black.opacity(0.5), radius: 30, y: 24)
                 .scaleEffect(player.isPlaying ? 1 : 0.94)
                 .animation(.spring(duration: 0.5, bounce: 0.3), value: player.isPlaying)

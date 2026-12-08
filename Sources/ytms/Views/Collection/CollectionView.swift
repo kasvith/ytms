@@ -6,27 +6,46 @@ import YTMKit
 struct CollectionView: View {
     let browseID: String
     @State private var page: CollectionPage?
-    @State private var tracks: [Track] = []
+    @State private var songs = PlaylistSongs()
     @State private var error: String?
     @State private var selection = RowSelection<SongRow.ID>()
+    @FocusState private var searchingSongs: Bool
+    /// Set while songs are dragged over the empty playlist.
+    @State private var dropTarget: String?
     @Environment(Account.self) private var account
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                if let page {
-                    CollectionHeader(kicker: dotted(page.subtitle), title: page.title,
-                                     by: page.isAlbum ? page.artists : [],
-                                     art: page.thumbnails.url(atLeast: 400),
-                                     summary: dotted(page.summary ?? ""), tracks: tracks, source: page.title,
-                                     download: downloadItem(page))
-                        .padding(.bottom, 16)
-                    SongTable(tracks: tracks, source: page.title, numbered: page.isAlbum, selection: $selection)
+        ScrollViewReader { scroller in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if let page {
+                        CollectionHeader(kicker: kicker(page), title: page.title,
+                                         by: page.isAlbum ? page.artists : [],
+                                         art: page.thumbnails.url(atLeast: 400),
+                                         summary: songs.canShape ? songs.tracks.summary : dotted(page.summary ?? ""),
+                                         tracks: songs.tracks, source: page.title,
+                                         download: downloadItem(page), own: songs.canShape ? songs : nil,
+                                         addSongs: songs.card == nil ? nil : { addSongs(scroller) })
+                            .padding(.bottom, 16)
+                        if songs.tracks.isEmpty && songs.card != nil {
+                            noSongs
+                        } else {
+                            SongTable(tracks: songs.tracks, source: page.title, numbered: page.isAlbum,
+                                      selection: $selection, shaping: songs.canShape ? songs : nil)
+                        }
+                        if let card = songs.card {
+                            PlaylistAddSongs(songs: songs, playlist: card, suggestions: page.suggestions,
+                                             focus: $searchingSongs)
+                                .padding(.top, songs.tracks.isEmpty ? 28 : 4)   // the table keeps room for drops
+                                .id(Self.addSongsID)
+                        }
+                    }
                 }
+                .padding(.horizontal, 4)
+                .padding(.bottom, 24)
             }
-            .padding(.horizontal, 4)
-            .padding(.bottom, 24)
         }
+
         .contentShape(.rect)
         .onTapGesture { selection.clear() }   // the page around the table, as in Finder
         .overlay {
@@ -39,8 +58,34 @@ struct CollectionView: View {
         }
         .navigationTitle(page?.title ?? "")
         .environment(\.playOrigin, page.map(card))
-        // Again after a song is saved to it or taken out here; the old page stays up meanwhile.
-        .task(id: "\(browseID) \(account.saver.revision(of: browseID))") { await load() }
+        // Again after a song is saved to it or taken out from Save to Playlist, it's sorted, or a change here was
+        // refused; the old page stays up meanwhile.
+        .task(id: "\(browseID) \(account.saver.revision(of: browseID)) \(songs.reloads)") { await load() }
+    }
+
+    private static let addSongsID = "add songs"
+
+    /// The account's own playlist with nothing in it yet.
+    private var noSongs: some View {
+        ContentUnavailableView {
+            Label("No songs yet", systemImage: "music.note.list")
+        } description: {
+            Text("""
+                Search below, add a suggestion, or drag songs here from anywhere in ytms. \
+                ⇧⌘S saves the song that’s playing.
+                """)
+        }
+        .padding(.vertical, -12)
+        .background(.tint.opacity(dropTarget == nil ? 0 : 0.12), in: .rect(cornerRadius: 12))
+        .onDrop(of: [SongDrag.type], delegate: PlaylistSongDrop(playlist: songs.card, target: $dropTarget) {
+            songs.add($0, before: nil)
+        })
+    }
+
+    /// Add Songs: down to the search, ready to type in.
+    private func addSongs(_ scroller: ScrollViewProxy) {
+        withAnimation { scroller.scrollTo(Self.addSongsID, anchor: .top) }
+        searchingSongs = true
     }
 
     /// Its card in Recently played: "Album • Marsh", "Playlist • its owner".
@@ -60,8 +105,8 @@ struct CollectionView: View {
             let first = try await ytm.collection(browseID)
             page = first
             error = nil   // a load that failed before, now fine
-            tracks = first.tracks
-            var token = first.continuation
+            var tracks = first.tracks, token = first.continuation
+            songs.show(tracks, of: first, browseID: browseID, account: account, complete: token == nil)
             // ponytail: up to 50 more pages (~5,000 songs), one after another; load on scroll if
             // bigger playlists show up.
             for _ in 0..<50 {
@@ -69,6 +114,7 @@ struct CollectionView: View {
                 let more = try await ytm.collection(continuation: next)
                 tracks += more.tracks
                 token = more.continuation
+                songs.show(tracks, of: first, browseID: browseID, account: account, complete: token == nil)
             }
         } catch is CancellationError {
         } catch where page == nil {
@@ -84,6 +130,11 @@ struct CollectionView: View {
     }
 
     /// YouTube Music's "Album • 2018" as the design writes it: "Album · 2018".
+    /// The account's own playlist says whose it is; who sees it is beside its count, not here again.
+    private func kicker(_ page: CollectionPage) -> String {
+        page.isEditable ? String(localized: "Playlist · by you") : dotted(page.subtitle)
+    }
+
     private func dotted(_ s: String) -> String {
         s.replacingOccurrences(of: " • ", with: " · ")
     }

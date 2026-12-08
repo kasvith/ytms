@@ -18,6 +18,13 @@ struct SongTableRow: View {
     let click: () -> Void
     /// Chooses the row, or not, leaving the others: VoiceOver's Select.
     let toggle: () -> Void
+    /// On the account's own playlist: the rows its menus move and take out. The row has a handle then, and drags.
+    var shaping: PlaylistRowShaping?
+    /// The row picked up: the songs that go with it.
+    let drag: () -> [Track]
+    /// The account's own playlist it's in, and whether its rows move (Manual ordering).
+    var playlist: String?
+    var moves = false
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
     @Environment(\.page) private var page
@@ -26,7 +33,14 @@ struct SongTableRow: View {
     var body: some View {
         let isCurrent = player.current?.videoID == track.videoID
         HStack(spacing: 12) {
-            Columns(widths: SongTable.columns(numbered: number != nil)) {
+            Columns(widths: SongTable.columns(numbered: number != nil, handles: shaping != nil)) {
+                if let shaping {
+                    Image(systemName: "line.3.horizontal")
+                        .foregroundStyle(.tertiary)
+                        .opacity(shaping.songs.canMove ? 1 : 0)   // sorted: no handles, their column kept
+                        .help("Drag to reorder")
+                        .accessibilityHidden(true)
+                }
                 if let number {
                     ZStack(alignment: .trailing) {
                         Text(number, format: .number).monospacedDigit().foregroundStyle(.secondary)
@@ -53,7 +67,7 @@ struct SongTableRow: View {
             }
             .lineLimit(1)
             Menu {
-                menu
+                menu.environment(\.playlistRowShaping, shaping)
             } label: {
                 Label("More", systemImage: "ellipsis")
             }
@@ -72,7 +86,10 @@ struct SongTableRow: View {
         .contentShape(.rect)
         .onTapGesture(perform: click)
         .onHover { hovering = $0 }
-        .contextMenu { menu }
+        .contextMenu { menu.environment(\.playlistRowShaping, shaping.map { PlaylistRowShaping(songs: $0.songs,
+                                                                                              chosen: $0.chosen,
+                                                                                              showsKeys: true) }) }
+        .songDrag(from: playlist, moves: moves, drag)
     }
 
     /// Several rows chosen, this among them: theirs; otherwise this song's.
@@ -127,6 +144,13 @@ struct SongTableRow: View {
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction(.default, play)
             .accessibilityAction(named: isSelected ? "Deselect" : "Select", toggle)
+            .accessibilityActions {
+                if let shaping {
+                    Button("Move Up") { shaping.songs.moveUp(shaping.chosen) }
+                    Button("Move Down") { shaping.songs.moveDown(shaping.chosen) }
+                    Button("Remove from Playlist") { shaping.songs.remove(shaping.chosen) }
+                }
+            }
     }
 
     /// The playing song's title is in the accent, except on the selection's blue, where all is white.

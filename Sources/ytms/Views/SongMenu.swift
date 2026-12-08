@@ -11,12 +11,17 @@ struct SongMenu: View {
     @Environment(Downloads.self) private var downloads
     @Environment(\.page) private var page
     @Environment(\.showsNowPlaying) private var showsNowPlaying
+    @Environment(\.playlistRowShaping) private var shaping
 
     var body: some View {
         Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward", action: playNext)
         Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward", action: addToQueue)
         Button("Start Radio", systemImage: "dot.radiowaves.left.and.right", action: startRadio)
         Divider()
+        if let shaping {
+            PlaylistMoveItems(shaping: shaping)
+            Divider()
+        }
         if account.isSignedIn {
             let liked = account.likedIDs.contains(track.videoID)
             Button(liked ? "Remove from Liked Songs" : "Like",
@@ -37,6 +42,10 @@ struct SongMenu: View {
         Divider()
         Button("Copy Link", systemImage: "link", action: copyLink)
         ShareLink(item: link)
+        if let shaping {
+            Divider()
+            PlaylistRemoveItem(shaping: shaping)
+        }
     }
 
     private var link: URL { URL(string: "https://music.youtube.com/watch?v=\(track.videoID)")! }

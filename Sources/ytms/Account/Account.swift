@@ -15,6 +15,8 @@ final class Account {
     private(set) var likedIDs: Set<String> = []
     /// The sidebar's playlists, as YouTube Music lists them; Liked Music aside (that's Liked Songs).
     private(set) var playlists: [PlaylistCard] = []
+    /// Signing in, the library still on its way: the sidebar shimmers where the playlists go.
+    private(set) var isLoadingLibrary = false
     /// Restricted Mode as requests carry it (Settings › Account): Home reloads on it, as on signing in.
     private(set) var restrictedMode = UserDefaults.standard.bool(forKey: "restrictedMode")
 
@@ -63,6 +65,8 @@ final class Account {
         await ytm.setAuth(session)
         await session.startRotating()
         isSignedIn = true
+        isLoadingLibrary = true
+        defer { isLoadingLibrary = false }
         do {
             info = try await ytm.account()
             async let loadingPlaylists: Void = loadPlaylists()
@@ -92,6 +96,41 @@ final class Account {
     /// Reads the account's playlists, every page: on sign-in.
     func loadPlaylists() async throws {
         playlists = try await ytm.playlists().filter { $0.browseID != "VLLM" }
+    }
+
+    /// Renames one of the account's playlists: the sidebar and its page show the new name at once, and the old one
+    /// again if YouTube Music says no.
+    @discardableResult
+    func renamePlaylist(_ browseID: String, to title: String) async -> Bool {
+        let before = playlists
+        playlists = playlists.map { card in
+            card.browseID != browseID ? card : PlaylistCard(browseID: card.browseID, title: title,
+                                                            subtitle: card.subtitle, thumbnails: card.thumbnails,
+                                                            isEditable: card.isEditable)
+        }
+        do {
+            try await ytm.editPlaylist(browseID, title: title)
+            devLog("renamed \(browseID)")
+            return true
+        } catch {
+            playlists = before
+            fail("rename \(browseID)", error)
+            return false
+        }
+    }
+
+    /// Deletes one of the account's playlists, on YouTube Music too: it leaves the sidebar once YouTube Music says
+    /// it's gone.
+    func deletePlaylist(_ browseID: String) async -> Bool {
+        do {
+            try await ytm.deletePlaylist(browseID)
+            playlists.removeAll { $0.browseID == browseID }
+            devLog("deleted \(browseID)")
+            return true
+        } catch {
+            fail("delete \(browseID)", error)
+            return false
+        }
     }
 
     /// Likes or unlikes a song: the button changes at once, and changes back if YouTube says no.

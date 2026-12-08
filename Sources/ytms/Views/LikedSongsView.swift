@@ -14,7 +14,7 @@ struct LikedSongsView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 CollectionHeader(kicker: "Auto playlist", title: "Liked Songs",
                                  art: tracks.first?.thumbnails.url(atLeast: 400),
-                                 summary: summary(tracks), tracks: tracks, source: "Liked Songs")
+                                 summary: tracks.summary, tracks: tracks, source: "Liked Songs")
                     .padding(.bottom, 16)
                 SongTable(tracks: tracks, source: "Liked Songs", selection: $selection)
             }
@@ -46,12 +46,15 @@ struct LikedSongsView: View {
             do { try await account.loadLiked() } catch { self.error = error.localizedDescription }
         }
     }
+}
 
-    /// "212 songs · 13 hr, 4 min"
-    private func summary(_ tracks: [Track]) -> String {
-        let seconds = tracks.compactMap(\.duration).reduce(0, +)
+extension [Track] {
+    /// "212 songs · 13 hr, 4 min": Liked Songs', and the account's own playlist's as it changes here.
+    var summary: String {
+        let seconds = compactMap(\.duration).reduce(0, +)
         let length = Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
-        return "\(tracks.count) songs · \(length)"
+        // Inflection is an attributed string's: a plain String(localized:) keeps the markdown as it is.
+        return String(AttributedString(localized: "^[\(count) song](inflect: true) · \(length)").characters)
     }
 }
 
@@ -68,10 +71,18 @@ struct CollectionHeader: View {
     let source: String
     /// An album's or playlist's row in Downloads, for More › Download; nil where it can't be downloaded.
     var download: DownloadItem?
+    /// The account's own playlist: who sees it, a pencil for Edit Details beside "…" (whose menu has it too, with
+    /// Copy Link and Share), and YouTube Music's Sort menu at the row's end.
+    var own: PlaylistSongs?
+    /// The account's own playlist: Add Songs goes to the search under its songs.
+    var addSongs: (() -> Void)?
     @Environment(Player.self) private var player
     @Environment(Downloads.self) private var downloads
     @Environment(\.page) private var page
     @Environment(\.playOrigin) private var origin
+    /// Edit Details is open, from the pencil or the "…" menu.
+    @State private var editingDetails = false
+    @State private var confirmingDelete = false
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 24) {
@@ -81,20 +92,44 @@ struct CollectionHeader: View {
                 .shadow(color: .black.opacity(0.3), radius: 20, y: 16)
             VStack(alignment: .leading, spacing: 4) {
                 Text(kicker).font(.callout.weight(.semibold)).foregroundStyle(.secondary)
-                Text(title).font(.system(size: 32, weight: .heavy))
+                if let own {
+                    PlaylistDetails(songs: own, summary: summary)
+                } else {
+                    Text(title).font(.system(size: 32, weight: .heavy))
+                }
                 if !by.isEmpty {
                     Button(by.map(\.name).joined(separator: ", "), action: openArtist)
                         .buttonStyle(.plain)
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.tint)
                 }
-                Text(summary).foregroundStyle(.secondary)
+                if own == nil {
+                    Text(summary).foregroundStyle(.secondary)
+                }
                 HStack(spacing: 8) {
                     Button("Play", systemImage: "play.fill", action: playAll)
                     .buttonStyle(.borderedProminent)
+                    .disabled(tracks.isEmpty)
                     Button("Shuffle", systemImage: "shuffle", action: shuffleAll)
                     .buttonStyle(.bordered)
                     .tint(.primary)   // a plain pill, as in the design; the accent is Play's
+                    .disabled(tracks.isEmpty)
+                    if let addSongs {
+                        Button("Add Songs", systemImage: "plus", action: addSongs)
+                            .buttonStyle(.bordered)
+                            .tint(.primary)
+                    }
+                    if let own {
+                        Button("Edit Details", systemImage: "pencil") { editingDetails = true }
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.circle)
+                            .tint(.primary)
+                            .labelStyle(.iconOnly)
+                            .help("Edit Details")
+                            .popover(isPresented: $editingDetails, arrowEdge: .bottom) {
+                                PlaylistDetailsForm(songs: own)
+                            }
+                    }
                     Menu {
                         Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
                             player.playNext(tracks.map(QueueItem.init))
@@ -107,6 +142,16 @@ struct CollectionHeader: View {
                             Button(downloaded ? "Remove Download" : "Download",
                                    systemImage: downloaded ? "trash" : "arrow.down.circle", action: toggleDownload)
                         }
+                        if let own, let link = own.link {
+                            Divider()
+                            Button("Edit Details…", systemImage: "pencil") { editingDetails = true }
+                            Divider()
+                            PlaylistLinkItems(link: link)
+                            Divider()
+                            Button("Delete Playlist…", systemImage: "trash", role: .destructive) {
+                                confirmingDelete = true
+                            }
+                        }
                     } label: {
                         Label("More", systemImage: "ellipsis")
                     }
@@ -115,6 +160,20 @@ struct CollectionHeader: View {
                     .buttonBorderShape(.circle)
                     .menuIndicator(.hidden)
                     .labelStyle(.iconOnly)
+                    .confirmsDeletion(of: own?.playlist, isPresented: $confirmingDelete) { _ in
+                        page?.wrappedValue = .home
+                    }
+                    if let own, !own.sorts.isEmpty {
+                        Spacer()
+                        Picker("Sort", selection: Bindable(own).sort) {
+                            ForEach(own.sorts, id: \.self) { Text($0.title).tag(Optional($0)) }
+                        }
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                        .controlSize(.regular)
+                        .fontWeight(.regular)
+                        .foregroundStyle(.secondary)
+                    }
                 }
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
@@ -123,6 +182,7 @@ struct CollectionHeader: View {
                 .padding(.top, 10)
             }
             .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
