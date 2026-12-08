@@ -1,0 +1,43 @@
+---
+// Live streams (0.0.13) in the app's own window (AppWindow, `live`), as the app canvas's board "A live stream,
+// everywhere it shows" was approved: Above & Beyond's Anjunabeats Radio, live 24/7. The stage frames 640 × 480 of
+// the 1280 × 800 window, big enough to read the 15 pt LIVE tag, and pans to the player in the style chosen below:
+// the toolbar (a red dot before the artist), the floating bar or the sidebar card (LIVE where the time played goes).
+import { Image } from 'astro:assets';
+import AppWindow from './AppWindow.astro';
+import { pic } from '../data/site';
+---
+
+<div class="scene relative w-full overflow-hidden rounded-2xl sm:rounded-3xl">
+  <div class="stage">
+    <Image class="wash" src={pic('anjunabeats-radio')} alt="" />
+    <AppWindow
+      id="live-window"
+      class="pw"
+      live
+      player="bar"
+      label="The ytms window playing Anjunabeats Radio, a live stream by Above & Beyond. In the floating bar and the sidebar player a red LIVE stands where the time played goes, with no time left and the bar full; in the toolbar's song display a red dot sits before the artist."
+    />
+  </div>
+</div>
+<div role="group" aria-label="Player style" class="seg mt-4 w-max">
+  <button type="button" data-set="style=toolbar" data-target="live-window" aria-pressed="false">Toolbar</button>
+  <button type="button" data-set="style=bar" data-target="live-window" aria-pressed="true">Floating bar</button>
+  <button type="button" data-set="style=sidebar" data-target="live-window" aria-pressed="false">Sidebar</button>
+</div>
+
+<style>
+  /* 1em = 1 design px of the window. */
+  .stage { position: relative; aspect-ratio: 640 / 480; font-size: calc(100cqw / 640); overflow: hidden; }
+  .wash { position: absolute; inset: -25%; width: 150%; height: 150%; max-width: none; object-fit: cover; filter: blur(60em) saturate(1.2); opacity: 0.6; }
+  .stage :global(.pw) {
+    --x: 260; --y: 336;
+    position: absolute; left: 0; top: 0; width: 1280em;
+    translate: calc(var(--x) * -1em) calc(var(--y) * -1em);
+    transition: translate 0.6s cubic-bezier(0.3, 1, 0.4, 1);
+  }
+  /* The toolbar's song display, the window's top edge in sight; the sidebar card, its bottom-left corner. */
+  .stage:has(:global(.win[data-style='toolbar'])) :global(.pw) { --x: 380; --y: -16; }
+  .stage:has(:global(.win[data-style='sidebar'])) :global(.pw) { --x: -16; }
+  @media (prefers-reduced-motion: reduce) { .stage :global(.pw) { transition: none; } }
+</style>

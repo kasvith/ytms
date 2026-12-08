@@ -165,6 +165,13 @@ export const features = ([
     points: ['Top songs beside the latest video, shown big', 'A channel’s banner, Latest episodes and videos', 'Podcast episodes play like songs, credited to their channel'],
   },
   {
+    id: 'live',
+    since: '0.0.13',
+    title: 'Live streams, shown live',
+    body: 'A live stream, a 24/7 radio or a set as it’s broadcast, shows a red LIVE where a song shows its times: in Now Playing, the floating bar and the sidebar player, the mini player and the desktop widgets. In the toolbar and the menu bar, where there’s less room, it’s a red dot before the artist. Its bar sits full, as there’s nothing to seek, and Control Center shows it as live.',
+    points: ['LIVE where a song shows its times', 'A red dot before the artist where room is short', 'Control Center shows it as live'],
+  },
+  {
     id: 'links',
     since: '0.0.11',
     title: 'Play any YouTube link',

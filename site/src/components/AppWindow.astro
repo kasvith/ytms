@@ -4,7 +4,8 @@
 // (on | off) swaps Liquid Glass for solid fills, as Settings › Appearance does. Sized in em off the
 // scene's width (1em = 10 design px at 1280 wide), so the whole window scales as one picture.
 import Icon from './Icon.astro';
-import { albums as A, nowPlaying, likedArt } from '../data/site';
+import { getImage } from 'astro:assets';
+import { albums as A, nowPlaying, likedArt, pic } from '../data/site';
 
 interface Props {
   id?: string;
@@ -15,15 +16,19 @@ interface Props {
   current?: string;
   /** For another page in the window (the default slot in place of Home): what the picture shows. */
   label?: string;
+  /** The player style it opens on. */
+  player?: 'toolbar' | 'bar' | 'sidebar';
+  /** Playing a live stream (0.0.13): LIVE where the times go, a red dot before the artist in the toolbar, the bar full. */
+  live?: boolean;
 }
-const { id, class: cls, motion = false, current = 'Home', label } = Astro.props;
+const { id, class: cls, motion = false, current = 'Home', label, player = 'toolbar', live = false } = Astro.props;
 
 type Album = (typeof A)[keyof typeof A];
 const card = (x: Album, kind = 'Album') => ({ t: x.t, s: `${kind} · ${x.a}`, art: x.art, round: false });
 const moods = ['Energize', 'Relax', 'Feel good', 'Workout', 'Focus', 'Commute', 'Party', 'Sleep'];
 const again = [card(A.home), card(A.surrender), card(A.house), { t: 'Liked songs', s: 'Auto playlist', art: likedArt, round: true }, card(A.breathing), card(A.slowRush)];
 const picks = ([['Home', A.home, true], ['Next to Me', A.surrender], ['As It Was', A.house], ['Florence', A.lailonie], ['Borderline', A.slowRush], ['Watermelon Sugar', A.fineLine], ['New Sky', A.solace], ['Wide Awake', A.goodbye], ['Black Hole', A.breathing]] as [string, Album, boolean?][]).map(
-  ([t, x, cur]) => ({ t, s: `${x.a} · ${x.t}`, art: x.art, cur }),
+  ([t, x, cur]) => ({ t, s: `${x.a} · ${x.t}`, art: x.art, cur: cur && !live }),
 );
 const mixes: [string, string][] = [['My Supermix', A.lailonie.art], ['Discover Mix', A.goodbye.art], ['New Release Mix', A.home.art], ['Replay Mix', A.surrender.art], ['Chill Mix', A.solace.art]];
 const forYou = [card(A.fineLine), card(A.solace), card(A.lailonie), card(A.bloom), card(A.harry), card(A.actualLife, 'EP')];
@@ -40,14 +45,19 @@ const nav: ({ head: string } | { label: string; icon: Parameters<typeof Icon>[0]
   { label: 'Sunday slow', icon: 'playlist' },
   { label: 'Roadtrip 2026', icon: 'playlist' },
 ];
-const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, art: nowPlaying.album.art, pos: nowPlaying.pos, rem: nowPlaying.rem, pct: nowPlaying.pct };
+const now = live
+  ? { t: 'Anjunabeats Radio ⦁ Live 24/7 ⦁ Best of Trance and Progressive ⦁ Work From Home', s: 'Above & Beyond',
+      art: `url(${(await getImage({ src: pic('anjunabeats-radio') })).src}) center/cover`, pos: '', rem: '', pct: '100%' }
+  : { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, art: nowPlaying.album.art, pos: nowPlaying.pos, rem: nowPlaying.rem, pct: nowPlaying.pct };
+// Where a song shows its times: a live stream has LIVE in place of the time played, no time left, and its bar full.
+const played = live ? '100%' : `var(--played, ${now.pct})`;
 ---
 
 <div class:list={['scene', cls, { motion }]}>
   <div
     id={id}
     class="mac win"
-    data-style="toolbar"
+    data-style={player}
     data-glass="on"
     role="img"
     aria-label={label ?? "Mock-up of the ytms main window playing Home by Marsh: a glass sidebar with Home, Explore, Library and Playlists, a Home page of mood chips, albums, quick picks, mixes and albums for you, and the player in the style chosen below."}
@@ -134,7 +144,7 @@ const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, a
           <span class="lines"><span class="t125 w6 ell">{now.t}</span><span class="t115 dim ell">{now.s}</span></span>
           <span class="b sm liked"><Icon name="like" /></span>
         </div>
-        <div class="progress t105 dim"><span data-pos>{now.pos}</span><span class="track"><i style={`width:var(--played, ${now.pct})`}></i></span><span data-rem>{now.rem}</span></div>
+        <div class="progress t105 dim">{live ? <span class="live">LIVE</span> : <span data-pos>{now.pos}</span>}<span class="track"><i style={`width:${played}`}></i></span>{!live && <span data-rem>{now.rem}</span>}</div>
         <div class="row between">
           <span class="b"><Icon name="shuffle" /></span><span class="b"><Icon name="prev" /></span>
           <span class="b tint play"><Icon name="pause" /></span>
@@ -156,9 +166,9 @@ const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, a
       </div>
       <div class="p-toolbar lcd g">
         <span class="art-xs beat" style={`background:${now.art}`}></span>
-        <span class="lines center"><span class="t125 w6 ell">{now.t}</span><span class="t115 dim ell">{now.s}</span></span>
+        <span class="lines center"><span class="t125 w6 ell">{now.t}</span><span class="t115 dim ell">{live && <span class="dot"></span>}{now.s}</span></span>
         <span class="b sm liked"><Icon name="like" /></span>
-        <span class="lcd-track"><i style={`width:var(--played, ${now.pct})`}></i></span>
+        <span class="lcd-track"><i style={`width:${played}`}></i></span>
       </div>
       <div class="p-toolbar capsule g">
         <span class="b"><Icon name="lyrics" /></span><span class="b"><Icon name="queue" /></span><span class="b"><Icon name="airplay" /></span><span class="b"><Icon name="volume" /></span>
@@ -180,7 +190,7 @@ const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, a
           <span class="b tint play"><Icon name="pause" /></span>
           <span class="b"><Icon name="next" /></span><span class="b"><Icon name="repeat" /></span>
         </div>
-        <div class="progress t105 dim"><span data-pos>{now.pos}</span><span class="track"><i style={`width:var(--played, ${now.pct})`}></i></span><span data-rem>{now.rem}</span></div>
+        <div class="progress t105 dim">{live ? <span class="live">LIVE</span> : <span data-pos>{now.pos}</span>}<span class="track"><i style={`width:${played}`}></i></span>{!live && <span data-rem>{now.rem}</span>}</div>
       </div>
       <div class="row end">
         <span class="b"><Icon name="lyrics" /></span><span class="b"><Icon name="queue" /></span><span class="b"><Icon name="airplay" /></span>
@@ -221,6 +231,9 @@ const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, a
   .thumb .eq { padding: 0.4em; border-radius: 0.4em; background: rgb(0 0 0 / 0.45); box-sizing: content-box; }
   .lines { display: flex; flex-direction: column; gap: 0.1em; flex: 1; min-width: 0; }
   .lines.center { align-items: center; }
+  /* A live stream's marks, as LiveTag and LiveDot draw them: 9.5 pt bold LIVE, 15 pt tall, radius 4; a 6 pt dot. */
+  .live { flex: none; display: inline-flex; align-items: center; height: calc(15em / 9.5); padding: 0 calc(5em / 9.5); border-radius: calc(4em / 9.5); font-size: calc(9.5em / 10.5); font-weight: 700; letter-spacing: 0.05em; color: #fff; background: #ff3b30; }
+  .dot { display: inline-block; width: calc(6em / 11.5); height: calc(6em / 11.5); margin-right: calc(5em / 11.5); border-radius: 50%; vertical-align: 0.1em; background: #ff3b30; }
   .mixes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.6em; }
   .mix { display: flex; align-items: flex-end; height: 12em; padding: 1.2em; border-radius: 1.4em; color: #fff; box-shadow: inset 0 0.1em 0 rgb(255 255 255 / 0.35), 0 1em 2.4em var(--sh); }
 
