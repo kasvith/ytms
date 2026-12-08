@@ -54,7 +54,9 @@ struct NowPlayingView: View {
     let cover: Namespace.ID
     @Environment(Player.self) private var player
     @AppStorage("nowPlayingTab") private var tab = NowPlayingTab.upNext
+    @AppStorage("nowPlayingShowsPanel") private var showsPanel = true
     @Environment(\.isFullScreen) private var isFullScreen
+    @Environment(\.colorScheme) private var systemColorScheme
     @Environment(FullScreenReveal.self) private var reveal: FullScreenReveal?
     @Environment(\.showsNowPlaying) private var showsNowPlaying
     @State private var extras = SongExtras()
@@ -63,21 +65,32 @@ struct NowPlayingView: View {
     @FocusState private var hasFocus: Bool
 
     var body: some View {
+        let isVideo = player.current?.isVideo ?? false
         let art = player.current.flatMap { $0.isVideo ? $0.videoArtwork : $0.artworkURL?.artwork(size: 1200) }
         VStack(spacing: 0) {
             header
-            HStack(spacing: 48) {
-                PlayerColumn(art: art, cover: cover)
-                    .frame(maxWidth: .infinity)
-                panel
-                    .frame(width: 380)
-                    .frame(maxHeight: .infinity)
-                    .background(.black.opacity(0.24), in: .rect(cornerRadius: 18))
+            GeometryReader { geo in
+                let layout = NowPlayingLayout.fit(in: geo.size, isVideo: isVideo)
+                HStack(spacing: showsPanel ? layout.columnSpacing : 0) {
+                    PlayerColumn(art: art, cover: cover, layout: layout, extras: extras,
+                                 systemColorScheme: systemColorScheme)
+                        .frame(maxWidth: .infinity)
+                    if showsPanel {
+                        panel
+                            .frame(width: layout.panelWidth)
+                            .frame(maxHeight: .infinity)
+                            .background(.black.opacity(0.24), in: .rect(cornerRadius: WindowChrome.panelCornerRadius))
+                            .clipShape(.rect(cornerRadius: WindowChrome.panelCornerRadius))
+                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                    }
+                }
+                .animation(.spring(duration: 0.35, bounce: 0.15), value: showsPanel)
+                .padding(.top, layout.topPadding)
+                .padding(.leading, layout.leadingPadding)
+                .padding(.trailing, layout.trailingPadding)
+                .padding(.bottom, layout.bottomPadding)
+                .frame(width: geo.size.width, height: geo.size.height)
             }
-            .padding(.top, 6)
-            .padding(.leading, 56)
-            .padding(.trailing, 40)
-            .padding(.bottom, 36)
         }
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
@@ -92,20 +105,13 @@ struct NowPlayingView: View {
         .modifier(IdleFade(isOn: isFullScreen))
     }
 
-    /// In the title bar: the panel's tabs, AirPlay, Mini Player. Close is the window toolbar's one
-    /// button, just after the window's own (RootView): the toolbar takes clicks there. In full screen,
-    /// where the toolbar only comes down with the menu bar, Close is here too, stepping back while the
-    /// menu bar brings the toolbar's down beside the window's buttons.
+    /// In the title bar: Close (at the exact same position as the collapsed sidebar button),
+    /// the panel's tabs, AirPlay, and Mini Player.
     private var header: some View {
         HStack(spacing: 10) {
-            if isFullScreen {
-                Button("Close Now Playing", systemImage: "chevron.down") { showsNowPlaying?.wrappedValue = false }
-                    .keyboardShortcut(.cancelAction)
-                    .opacity(reveal?.isShown == true ? 0 : 1)
-                    .allowsHitTesting(reveal?.isShown != true)
-                    .accessibilityHidden(reveal?.isShown == true)
-                    .animation(.easeOut(duration: 0.12), value: reveal?.isShown)
-            }
+            Button("Close Now Playing", systemImage: "chevron.down") { showsNowPlaying?.wrappedValue = false }
+                .keyboardShortcut(.cancelAction)
+                .padding(.leading, isFullScreen ? 0 : TopBar.hiddenSidebarLeadingInset - SidebarToggle.size - 10)
             Spacer()
             AirPlayButton(size: 36, onGlass: true)
             MiniPlayerButton()
@@ -113,18 +119,37 @@ struct NowPlayingView: View {
         .labelStyle(.iconOnly)
         .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))   // plain glass: .glass takes the accent
         .overlay {
-            Picker("Show", selection: $tab) {
-                ForEach(NowPlayingTab.allCases) { Text($0.title).tag($0) }
+            HStack(spacing: 2) {
+                ForEach(NowPlayingTab.allCases) { item in
+                    let selected = showsPanel && tab == item
+                    Button {
+                        withAnimation(.spring(duration: 0.35, bounce: 0.15)) {
+                            if selected {
+                                showsPanel = false
+                            } else {
+                                tab = item
+                                showsPanel = true
+                            }
+                        }
+                    } label: {
+                        Text(item.title)
+                            .font(.system(size: 13, weight: selected ? .semibold : .medium))
+                            .foregroundStyle(selected ? .white : .white.opacity(0.75))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .background(selected ? .white.opacity(0.22) : .clear, in: .capsule)
+                            .contentShape(.capsule)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .controlSize(.large)
-            .fixedSize()
-            .tint(.white.opacity(0.22))   // the chosen tab a soft chip, not the accent
+            .padding(3)
+            .background(.white.opacity(0.1), in: .capsule)
         }
-        .padding(.horizontal, 14)
-        .frame(height: 52)
+        .padding(.horizontal, WindowChrome.sideInset)
+        .frame(height: WindowChrome.toolbarHeight)
         .background { Color.clear.titleBarArea() }   // the window moves only by our drag (TitleBarArea)
+        .padding(.top, WindowChrome.topInset)
         .followsMenuBar(reveal)
         .fadesWhenIdle()
     }
@@ -158,29 +183,21 @@ struct NowPlayingView: View {
 }
 
 /// The cover (16:9 for a video), then title and artist with Like and More, the seek bar, the
-/// transport and the volume, all as wide as the cover.
+/// transport and the volume.
 private struct PlayerColumn: View {
     let art: URL?
     let cover: Namespace.ID
+    let layout: NowPlayingLayout
+    let extras: SongExtras
+    let systemColorScheme: ColorScheme
     @Environment(Player.self) private var player
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.page) private var page
     @Environment(\.showsNowPlaying) private var showsNowPlaying
 
     var body: some View {
-        let isVideo = player.current?.isVideo ?? false
-        let width: CGFloat = isVideo ? 600 : 380
-        VStack(spacing: 16) {
-            Color.clear   // bounds the filled picture, whatever size it flies through
-                .overlay { ArtworkView(url: art, fallback: player.current?.artworkURL) }
-                .clipShape(.rect(cornerRadius: 12))
-                // Before the frame, so the cover takes the size it's flying through.
-                .matchedGeometryEffect(id: "cover", in: cover, properties: reduceMotion ? [] : .frame)
-                .frame(width: width, height: isVideo ? 338 : 380)
-                .songDrag { player.current.map { [Track($0)] } ?? [] }
-                .shadow(color: .black.opacity(0.5), radius: 30, y: 24)
-                .scaleEffect(player.isPlaying ? 1 : 0.94)
-                .animation(.spring(duration: 0.5, bounce: 0.3), value: player.isPlaying)
+        VStack(spacing: layout.stackSpacing) {
+            FlippableArtwork(art: art, cover: cover, size: layout.coverSize, extras: extras,
+                             systemColorScheme: systemColorScheme)
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(player.current?.title ?? "Nothing playing")
@@ -200,8 +217,8 @@ private struct PlayerColumn: View {
                     .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))
                 MoreMenu(item: player.current)
             }
-            .padding(.top, 6)
-            .frame(width: width)
+            .padding(.top, layout.titleTopPadding)
+            .frame(width: layout.controlsWidth)
             VStack(spacing: 3) {
                 SeekBar(thickness: 6, height: 14)
                 HStack {
@@ -218,13 +235,13 @@ private struct PlayerColumn: View {
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(.secondary)
             }
-            .frame(width: width)
+            .frame(width: layout.controlsWidth)
             .fadesWhenIdle()
-            Transport()
+            Transport(spacing: layout.transportSpacing)
                 .fadesWhenIdle()
             VolumeSlider()
                 .tint(.white)
-                .frame(width: isVideo ? 300 : 240)
+                .frame(width: layout.volumeWidth)
                 .fadesWhenIdle()
         }
     }
@@ -238,32 +255,47 @@ private struct PlayerColumn: View {
 
 /// Now Playing's transport: big Previous, Play/Pause on glass, Next; Shuffle and Repeat at the ends.
 private struct Transport: View {
+    var spacing: CGFloat = 22
     @Environment(Player.self) private var player
 
     var body: some View {
         @Bindable var player = player
-        HStack(spacing: 22) {
-            Toggle("Shuffle", systemImage: "shuffle", isOn: $player.isShuffled)
-                .font(.system(size: 18))
-                .frame(width: 38, height: 38)
-                .foregroundStyle(player.isShuffled ? AnyShapeStyle(.tint) : AnyShapeStyle(.white))
-            Button("Previous", systemImage: "backward.fill", action: player.previous)
-                .font(.system(size: 26))
-                .frame(width: 48, height: 48)
-            Button(player.isPlaying ? "Pause" : "Play",
-                   systemImage: player.isPlaying ? "pause.fill" : "play.fill",
-                   action: player.togglePlay)
-                .font(.system(size: 28))
-                .frame(width: 62, height: 62)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .contentTransition(.symbolEffect(.replace))
-            Button("Next", systemImage: "forward.fill", action: player.next)
-                .font(.system(size: 26))
-                .frame(width: 48, height: 48)
-            Toggle("Repeat", systemImage: "repeat", isOn: $player.repeatAll)
-                .font(.system(size: 18))
-                .frame(width: 38, height: 38)
-                .foregroundStyle(player.repeatAll ? AnyShapeStyle(.tint) : AnyShapeStyle(.white))
+        HStack(spacing: spacing) {
+            Toggle(isOn: $player.isShuffled) {
+                Label("Shuffle", systemImage: "shuffle")
+                    .font(.system(size: 18))
+                    .frame(width: 38, height: 38)
+                    .contentShape(.circle)
+            }
+            .foregroundStyle(player.isShuffled ? AnyShapeStyle(.tint) : AnyShapeStyle(.white))
+            Button(action: player.previous) {
+                Label("Previous", systemImage: "backward.fill")
+                    .font(.system(size: 26))
+                    .frame(width: 48, height: 48)
+                    .contentShape(.circle)
+            }
+            Button(action: player.togglePlay) {
+                Label(player.isPlaying ? "Pause" : "Play",
+                      systemImage: player.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 28))
+                    .frame(width: 62, height: 62)
+                    .contentShape(.circle)
+            }
+            .glassEffect(.regular.interactive(), in: .circle)
+            .contentTransition(.symbolEffect(.replace))
+            Button(action: player.next) {
+                Label("Next", systemImage: "forward.fill")
+                    .font(.system(size: 26))
+                    .frame(width: 48, height: 48)
+                    .contentShape(.circle)
+            }
+            Toggle(isOn: $player.repeatAll) {
+                Label("Repeat", systemImage: "repeat")
+                    .font(.system(size: 18))
+                    .frame(width: 38, height: 38)
+                    .contentShape(.circle)
+            }
+            .foregroundStyle(player.repeatAll ? AnyShapeStyle(.tint) : AnyShapeStyle(.white))
         }
         .toggleStyle(.button)
         .labelStyle(.iconOnly)
@@ -275,13 +307,29 @@ private struct Transport: View {
 private struct MoreMenu: View {
     let item: QueueItem?
     @Environment(Player.self) private var player
+    @Environment(Account.self) private var account
+    @Environment(Downloads.self) private var downloads
     @Environment(\.page) private var page
     @Environment(\.showsNowPlaying) private var showsNowPlaying
 
     var body: some View {
         Menu {
             if let item, let url = URL(string: "https://music.youtube.com/watch?v=\(item.videoID)") {
+                let track = Track(item)
                 Button("Start Radio", systemImage: "dot.radiowaves.left.and.right", action: startRadio)
+                Divider()
+                if account.isSignedIn {
+                    Button("Dislike", systemImage: "hand.thumbsdown") {
+                        player.next()
+                        Task { await account.rate(item.videoID, .dislike) }
+                    }
+                    AddToPlaylistMenu(tracks: [track])
+                }
+                let downloaded = downloads.contains(item.videoID)
+                Button(downloaded ? "Remove Download" : "Download",
+                       systemImage: downloaded ? "trash" : "arrow.down.circle") {
+                    if downloaded { downloads.remove(videoID: item.videoID) } else { downloads.download(track) }
+                }
                 Divider()
                 if let artistID = item.artistID {
                     Button("Go to Artist", systemImage: "music.microphone") { open(.artist(artistID)) }
@@ -291,15 +339,19 @@ private struct MoreMenu: View {
                 }
                 Divider()
                 Button("Copy Link", systemImage: "link") { copy(url) }
-                ShareLink(item: url)
+                ShareLink(item: url) { Text("Share…") }
             }
         } label: {
             Label("More", systemImage: "ellipsis")
+                .frame(width: 36, height: 36)
+                .contentShape(.circle)
         }
         .labelStyle(.iconOnly)
         .menuStyle(.button)
         .menuIndicator(.hidden)
-        .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .opacity(item == nil ? 0.4 : 1)
         .disabled(item == nil)
     }
 
@@ -325,45 +377,108 @@ private struct UpNextList: View {
     @Environment(Player.self) private var player
 
     var body: some View {
+        let currentIndex = player.index ?? 0
+        let previous = currentIndex > 0 ? Array(player.queue.enumerated().prefix(currentIndex)) : []
         let base = (player.index ?? -1) + 1
-        ScrollView {
-            LazyVStack(spacing: 0) {
-                ForEach(player.queue.enumerated().dropFirst(base), id: \.element.id) { i, item in
-                    Button { player.start(i) } label: {
-                        HStack(spacing: 10) {
-                            ArtworkView(url: item.artworkURL)
-                                .frame(width: 38, height: 38)
-                                .clipShape(.rect(cornerRadius: 5))
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(item.title).fontWeight(.semibold)
-                                Text(item.isAutoplay ? "\(item.artist) · Autoplay" : item.artist)
-                                    .font(.callout)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .lineLimit(1)
-                            Spacer(minLength: 4)
-                            if let duration = item.duration {
-                                Text(timeText(duration))
-                                    .font(.subheadline.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(6)
-                        .opacity(item.isAutoplay ? 0.6 : 1)
-                        .contentShape(.rect)
-                        .modifier(RowHighlight())
+        let upcoming = Array(player.queue.enumerated().dropFirst(base))
+        ScrollViewReader { scroller in
+            List {
+                if !previous.isEmpty {
+                    Text("History")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                    ForEach(previous, id: \.element.id) { i, item in
+                        row(i: i, item: item, dimmed: true, removable: false)
                     }
-                    .buttonStyle(.plain)
+                }
+                if !upcoming.isEmpty {
+                    if !previous.isEmpty {
+                        Divider()
+                            .overlay(.white.opacity(0.15))
+                            .padding(.vertical, 6)
+                            .padding(.horizontal, 6)
+                            .listRowInsets(EdgeInsets())
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                    }
+                    Text("Up Next")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.bottom, 2)
+                        .id("np-up-next-anchor")
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                    ForEach(upcoming, id: \.element.id) { i, item in
+                        row(i: i, item: item, dimmed: false, removable: true)
+                    }
                 }
             }
-            .padding(8)
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .padding(.horizontal, 4)
+            .onAppear {
+                if !upcoming.isEmpty { scroller.scrollTo("np-up-next-anchor", anchor: .top) }
+            }
+            .onChange(of: player.index) { _, _ in
+                if !upcoming.isEmpty { scroller.scrollTo("np-up-next-anchor", anchor: .top) }
+            }
         }
         .overlay {
-            if base >= player.queue.count {
+            if base >= player.queue.count && previous.isEmpty {
                 ContentUnavailableView("Nothing next", systemImage: "list.bullet",
                                        description: Text("Songs you queue show up here."))
             }
         }
+    }
+
+    private func row(i: Int, item: QueueItem, dimmed: Bool, removable: Bool) -> some View {
+        Button { player.start(i) } label: {
+            HStack(spacing: 10) {
+                ArtworkView(url: item.artworkURL)
+                    .frame(width: 38, height: 38)
+                    .clipShape(.rect(cornerRadius: 5))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.title).fontWeight(.semibold)
+                    Text(item.isAutoplay ? "\(item.artist) · Autoplay" : item.artist)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 4)
+                if let duration = item.duration {
+                    Text(timeText(duration))
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(6)
+            .opacity(dimmed ? 0.55 : 1)
+            .contentShape(.rect)
+            .modifier(RowHighlight())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .contextMenu {
+            if removable {
+                Button("Remove from Queue", role: .destructive) { player.remove(atOffsets: [i]) }
+                Divider()
+            }
+            SongMenu(track: Track(item), showsAddToQueue: false, showsRating: !removable)
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            if removable {
+                Button("Remove", role: .destructive) { player.remove(atOffsets: [i]) }
+            }
+        }
+        .listRowInsets(EdgeInsets())
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
     }
 }
 

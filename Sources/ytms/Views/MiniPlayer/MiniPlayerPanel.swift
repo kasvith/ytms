@@ -1,4 +1,5 @@
 import SwiftUI
+import YTMKit
 
 /// Under the cover in the mini player's tall form: Up Next or the lyrics, picked with a segmented
 /// control. It sits on the cover blurred and darkened, so it draws dark and has no ground of its own.
@@ -30,20 +31,42 @@ struct MiniPlayerPanel: View {
 
     /// The songs after the playing one; a click plays one.
     @ViewBuilder private var upNext: some View {
-        let upcoming = player.queue.enumerated().dropFirst((player.index ?? -1) + 1)
+        let upcoming = Array(player.queue.enumerated().dropFirst((player.index ?? -1) + 1))
         if upcoming.isEmpty {
             Text("Nothing up next")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
-                LazyVStack(spacing: 0) {
+            VStack(spacing: 4) {
+                HStack {
+                    Spacer()
+                    Button("Clear") { player.clearUpcoming() }
+                        .buttonStyle(.plain)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 4)
+                List {
                     ForEach(upcoming, id: \.element.id) { i, item in
                         Button { player.start(i) } label: { MiniUpNextRow(item: item) }
                             .buttonStyle(.plain)
+                            .focusEffectDisabled()
+                            .contextMenu {
+                                Button("Remove from Queue", role: .destructive) { player.remove(atOffsets: [i]) }
+                                Divider()
+                                SongMenu(track: Track(item), showsAddToQueue: false, showsRating: false)
+                            }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button("Remove", role: .destructive) { player.remove(atOffsets: [i]) }
+                            }
+                            .listRowInsets(EdgeInsets())
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
                     }
                 }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
             }
         }
     }
