@@ -40,6 +40,7 @@ struct MenuBarPlayer: View {
         }
         .padding(12)
         .frame(width: 320)
+        .background(MenuBarPanelPlacement())
         .onAppear(perform: updates.markSeen)
     }
 
