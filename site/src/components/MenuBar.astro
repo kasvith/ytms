@@ -19,7 +19,7 @@ import { albums as A, nowPlaying as now } from '../data/site';
         <span class="art" style={`background:${now.album.art}`}></span>
         <span class="lines"><span class="t13 w6 ell">{now.t}</span><span class="t12 dim ell">{now.a} — {now.album.t}</span></span>
       </div>
-      <div class="progress t105 dim"><span data-pos>{now.pos}</span><span class="track"><i></i></span><span data-rem>{now.rem}</span></div>
+      <div class="progress t105 dim"><span data-pos>{now.pos}</span><span class="track"><i data-played></i></span><span data-rem>{now.rem}</span></div>
       <div class="row around">
         <Icon name="shuffle" /><Icon name="prev" /><span class="play tint"><Icon name="pause" /></span><Icon name="next" /><Icon name="airplay" />
       </div>

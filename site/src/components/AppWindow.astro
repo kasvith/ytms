@@ -144,7 +144,7 @@ const played = live ? '100%' : `var(--played, ${now.pct})`;
           <span class="lines"><span class="t125 w6 ell">{now.t}</span><span class="t115 dim ell">{now.s}</span></span>
           <span class="b sm liked"><Icon name="like" /></span>
         </div>
-        <div class="progress t105 dim">{live ? <span class="live">LIVE</span> : <span data-pos>{now.pos}</span>}<span class="track"><i style={`width:${played}`}></i></span>{!live && <span data-rem>{now.rem}</span>}</div>
+        <div class="progress t105 dim">{live ? <span class="live">LIVE</span> : <span data-pos>{now.pos}</span>}<span class="track"><i data-played style={`width:${played}`}></i></span>{!live && <span data-rem>{now.rem}</span>}</div>
         <div class="row between">
           <span class="b"><Icon name="shuffle" /></span><span class="b"><Icon name="prev" /></span>
           <span class="b tint play"><Icon name="pause" /></span>
@@ -168,7 +168,7 @@ const played = live ? '100%' : `var(--played, ${now.pct})`;
         <span class="art-xs beat" style={`background:${now.art}`}></span>
         <span class="lines center"><span class="t125 w6 ell">{now.t}</span><span class="t115 dim ell">{live && <span class="dot"></span>}{now.s}</span></span>
         <span class="b sm liked"><Icon name="like" /></span>
-        <span class="lcd-track"><i style={`width:${played}`}></i></span>
+        <span class="lcd-track"><i data-played style={`width:${played}`}></i></span>
       </div>
       <div class="p-toolbar capsule g">
         <span class="b"><Icon name="lyrics" /></span><span class="b"><Icon name="queue" /></span><span class="b"><Icon name="airplay" /></span><span class="b"><Icon name="volume" /></span>
@@ -190,7 +190,7 @@ const played = live ? '100%' : `var(--played, ${now.pct})`;
           <span class="b tint play"><Icon name="pause" /></span>
           <span class="b"><Icon name="next" /></span><span class="b"><Icon name="repeat" /></span>
         </div>
-        <div class="progress t105 dim">{live ? <span class="live">LIVE</span> : <span data-pos>{now.pos}</span>}<span class="track"><i style={`width:${played}`}></i></span>{!live && <span data-rem>{now.rem}</span>}</div>
+        <div class="progress t105 dim">{live ? <span class="live">LIVE</span> : <span data-pos>{now.pos}</span>}<span class="track"><i data-played style={`width:${played}`}></i></span>{!live && <span data-rem>{now.rem}</span>}</div>
       </div>
       <div class="row end">
         <span class="b"><Icon name="lyrics" /></span><span class="b"><Icon name="queue" /></span><span class="b"><Icon name="airplay" /></span>

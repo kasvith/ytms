@@ -15,19 +15,19 @@ const next = [
 
 <div class="scene relative w-full overflow-hidden rounded-2xl sm:rounded-3xl">
   <div class="mac desk" role="img" aria-label={`Three mini players on a Mac desktop, playing ${now.t} by ${now.a}: the album cover alone, a strip with the song, Pause and Next, and the cover with Up Next under it.`}>
-    <div class="mp cover"><Image src={now.album.src} alt="" /><span class="hair"><i></i></span></div>
+    <div class="mp cover"><Image src={now.album.src} alt="" /><span class="hair"><i data-played></i></span></div>
     <span class="lbl" style="left:2.5em;top:19.5em">The cover</span>
 
     <div class="mp strip g">
       <Image src={now.album.src} alt="" />
       <span class="lines"><b>{now.t}</b><span>{now.a}</span></span>
       <Icon name="pause" class="ic fill" /><Icon name="next" class="ic fill" />
-      <span class="hair"><i></i></span>
+      <span class="hair"><i data-played></i></span>
     </div>
     <span class="lbl" style="left:2.5em;top:30.7em">A strip for a corner</span>
 
     <div class="mp tall">
-      <div class="art"><Image src={now.album.src} alt="" /><span class="hair"><i></i></span></div>
+      <div class="art"><Image src={now.album.src} alt="" /><span class="hair"><i data-played></i></span></div>
       <div class="panel">
         <Image class="blur" src={now.album.src} alt="" />
         <div class="seg"><span class="on">Up Next</span><span>Lyrics</span></div>

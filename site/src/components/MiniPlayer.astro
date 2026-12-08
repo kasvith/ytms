@@ -14,7 +14,7 @@ import { nowPlaying as now } from '../data/site';
   <span class="lines">
     <span class="t13 w6 ell">{now.t}</span>
     <span class="t12 dim ell">{now.a}</span>
-    <span class="track" aria-hidden="true"><i></i></span>
+    <span class="track" aria-hidden="true"><i data-played></i></span>
   </span>
   <button type="button" id="mini-pause" class="play tint" aria-pressed="false" aria-label="Pause the demo song">
     <Icon name="pause" class="ic fill on-play" /><Icon name="play" class="ic fill on-pause" />
@@ -50,6 +50,9 @@ import { nowPlaying as now } from '../data/site';
   const footer = document.querySelector('footer')!;
   const styles = [...document.querySelectorAll<HTMLElement>('[data-set^="style="][data-target="hero-window"]')];
   const still = matchMedia('(prefers-reduced-motion: reduce)');
+  // The bars that show the time played get --played themselves: set on <html> it restyles the whole page each frame.
+  const bars = [...document.querySelectorAll<HTMLElement>('[data-played]')];
+  const pos = [...document.querySelectorAll('[data-pos]')], rem = [...document.querySelectorAll('[data-rem]')];
 
   // Home is 4:31; from the top of the page to the bottom it plays 1:43 to 4:22.
   const length = 271, start = 103, end = 262;
@@ -60,14 +63,17 @@ import { nowPlaying as now } from '../data/site';
 
   function update() {
     queued = false;
+    // Every read before any write, so the frame lays out once.
+    const head = header.offsetHeight, s = stage.getBoundingClientRect();
+    const away = win.getBoundingClientRect().bottom < 0 && footer.getBoundingClientRect().top > innerHeight;
     if (!paused) t = Math.min(length, Math.max(0, atScroll() + offset));
-    root.style.setProperty('--played', `${(t / length) * 100}%`);
-    document.querySelectorAll('[data-pos]').forEach((e) => (e.textContent = fmt(t)));
-    document.querySelectorAll('[data-rem]').forEach((e) => (e.textContent = `-${fmt(length - t)}`));
+    const played = `${(t / length) * 100}%`;
+    bars.forEach((e) => e.style.setProperty('--played', played));
+    pos.forEach((e) => (e.textContent = fmt(t)));
+    rem.forEach((e) => (e.textContent = `-${fmt(length - t)}`));
 
     // The stage pins the window for its own height less the viewport's: `enter` runs as it comes up to the
     // header, `p` while it's pinned. Home scrolls in the first 40% of the pin; the player changes at 40% and 70%.
-    const head = header.offsetHeight, s = stage.getBoundingClientRect();
     if (!still.matches) {
       const enter = clamp((innerHeight - s.top) / (innerHeight - head));
       const p = clamp((head - s.top) / (s.height - innerHeight + head));
@@ -80,7 +86,7 @@ import { nowPlaying as now } from '../data/site';
       }
     }
     stage.dataset.show = win.dataset.style;
-    mini.dataset.show = String(win.getBoundingClientRect().bottom < 0 && footer.getBoundingClientRect().top > innerHeight);
+    mini.dataset.show = String(away);
   }
 
   addEventListener('scroll', () => {
