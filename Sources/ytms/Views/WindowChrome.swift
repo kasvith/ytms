@@ -17,6 +17,7 @@ struct Sidebar: View {
     @Environment(\.newPlaylist) private var newPlaylistSheet
     /// Bumped by ⌘F to put the cursor in the search field.
     @State private var searchFocusRequest = 0
+    @State private var searchClearRequest = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -61,10 +62,18 @@ struct Sidebar: View {
     private var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-            SearchField(text: $query, focusRequest: searchFocusRequest, search: search, open: open,
+            SearchField(text: $query, focusRequest: searchFocusRequest, clearRequest: searchClearRequest,
+                        search: search, open: open,
                         link: { target, action in target.perform(action, on: player) { selection = $0 } },
                         recent: account.searches)
-            Text("⌘F").font(.system(size: 11)).foregroundStyle(.secondary).accessibilityHidden(true)
+            if query.isEmpty {
+                Text("⌘F").font(.system(size: 11)).foregroundStyle(.secondary).accessibilityHidden(true)
+            } else {   // as in any macOS search field
+                Button("Clear Search", systemImage: "xmark.circle.fill", action: clearSearch)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(.horizontal, 10)
         .frame(height: 32)
@@ -77,6 +86,8 @@ struct Sidebar: View {
                 .accessibilityHidden(true)
         }
     }
+
+    private func clearSearch() { searchClearRequest += 1 }
 
     private func newPlaylist() { newPlaylistSheet?.wrappedValue = NewPlaylistRequest() }
 

@@ -13,6 +13,7 @@ import YTMKit
 
     var parent: SearchField?
     var focusRequest = 0
+    var clearRequest = 0
     private var lookup: Task<Void, Never>?
     /// The last link looked up, for Return with no row chosen.
     private var lastLink: (text: String, target: LinkTarget)?
@@ -26,11 +27,11 @@ import YTMKit
         let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         if let link = YouTubeLink(text) {
             if let last = lastLink, last.text == text, let first = last.target.actions.first {
-                return parent?.link(last.target, first) ?? ()
+                return follow(last.target, first, in: field)
             }
             Task {
                 if let target = try? await ytm.open(link), let first = target.actions.first {
-                    parent?.link(target, first)
+                    follow(target, first, in: field)
                 } else {
                     search(text)
                 }
@@ -82,8 +83,28 @@ import YTMKit
         case .hit(let hit):
             parent?.open(hit)
         case .link(let target, let action):
-            parent?.link(target, action)
+            follow(target, action, in: field)
         }
+    }
+
+    /// A link plays or opens, and leaves the field empty: its address has done its job.
+    private func follow(_ target: LinkTarget, _ action: LinkAction, in field: NSTextField) {
+        parent?.link(target, action)
+        clear(field)
+    }
+
+    /// Empties the field (its ⓧ, Escape, a link followed); the cursor stays in it.
+    func clear(_ field: NSTextField) {
+        field.stringValue = ""
+        parent?.text = ""
+    }
+
+    /// Escape with text in the field empties it, as in any macOS search field; with none, it goes on as usual.
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        guard selector == #selector(NSResponder.cancelOperation(_:)), let field = control as? NSTextField,
+              !field.stringValue.isEmpty else { return false }
+        clear(field)
+        return true
     }
 
     /// A pasted link: what it is, under From the Link, with what it offers, then a search for its text. One
