@@ -250,6 +250,7 @@ final class Player {
         if let askedAt, position > 0 {
             devLog(String(format: "playing after %.2fs", Date.now.timeIntervalSince(askedAt)))
             self.askedAt = nil
+            if let was = OutputBuffer.lengthen() { devLog("audio cycle \(was) → \(OutputBuffer.frames) frames") }
         }
         let end = item.forwardPlaybackEndTime
         let total = end.isNumeric ? end.seconds : item.duration.seconds
