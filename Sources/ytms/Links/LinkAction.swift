@@ -47,7 +47,7 @@ extension LinkTarget {
     }
 
     /// A song plays as clicking one does, replacing the queue: among the list the link names, if any. An album
-    /// or playlist plays, shuffles or joins Up Next with the songs looked up with it.
+    /// or playlist plays, shuffles or joins Up Next with all its songs: a long playlist's other pages first.
     @MainActor func perform(_ action: LinkAction, on player: Player, open: (SidebarItem) -> Void) {
         if case .track(let track) = item {
             switch action {
@@ -61,14 +61,39 @@ extension LinkTarget {
             return
         }
         guard action != .open, !queue.isEmpty else { return item.page.map(open) ?? () }
+        let item = item, tracks = queue, more = continuation
         switch action {
-        case .addToQueue: player.addToQueue(queue.map(QueueItem.init))
+        case .shuffle, .addToQueue:   // every page first: a shuffle draws from all of it
+            Task {
+                let songs = await tracks + Self.songs(after: more)
+                guard action == .shuffle else { return player.addToQueue(songs.map(QueueItem.init)) }
+                let start = Int.random(in: songs.indices)
+                player.isShuffled = true
+                player.play(songs.map(QueueItem.init), startingAt: start, from: item.title,
+                            recording: item.played(starting: songs[start]))
+            }
         default:
-            let start = action == .shuffle ? Int.random(in: queue.indices) : 0
-            if action == .shuffle { player.isShuffled = true }
-            player.play(queue.map(QueueItem.init), startingAt: start, from: item.title,
-                        recording: item.played(starting: queue[start]))
+            let first = tracks.map(QueueItem.init)
+            player.play(first, from: item.title, recording: item.played(starting: tracks[0]))
+            guard more != nil else { return }
+            Task {   // a long playlist's other pages join it as they come, unless something else plays by then
+                let rest = await Self.songs(after: more)
+                guard player.queue.contains(where: { $0.id == first[0].id }) else { return }
+                player.addToQueue(rest.map(QueueItem.init))
+            }
         }
+    }
+
+    /// A playlist's songs after its first page: up to 50 more pages (~5,000 songs), as its page loads them.
+    /// A page that fails ends it, with what came.
+    @MainActor private static func songs(after token: String?) async -> [Track] {
+        var songs: [Track] = [], token = token
+        for _ in 0..<50 {
+            guard let next = token, let page = try? await ytm.collection(continuation: next) else { break }
+            songs += page.tracks
+            token = page.continuation
+        }
+        return songs
     }
 }
 

@@ -86,6 +86,8 @@ public struct LinkTarget: Sendable, Hashable {
     /// A song's: the playlist or mix it plays among, itself one; empty when the link names none. An album's or
     /// playlist's: its songs (a playlist's first page).
     public let queue: [Track]
+    /// A playlist's next page of songs, for `collection(continuation:)`; nil when `queue` is all of them.
+    public var continuation: String?
 }
 
 extension YTMClient {
@@ -116,7 +118,7 @@ extension YTMClient {
             let page = try await collection("VL" + id)
             let card = PlaylistCard(browseID: "VL" + id, title: page.title, subtitle: page.subtitle,
                                     thumbnails: page.thumbnails)
-            return LinkTarget(item: .playlist(card), start: nil, queue: page.tracks)
+            return LinkTarget(item: .playlist(card), start: nil, queue: page.tracks, continuation: page.continuation)
         case .album(let id):
             let page = try await collection(id)
             let card = AlbumCard(browseID: id, title: page.title, subtitle: page.subtitle, artists: page.artists,
