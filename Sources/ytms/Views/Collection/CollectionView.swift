@@ -22,7 +22,7 @@ struct CollectionView: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if let page {
                         CollectionHeader(kicker: kicker(page), title: page.title,
-                                         by: page.isAlbum ? page.artists : [],
+                                         by: page.isAlbum || isPodcast ? page.artists : [],
                                          art: page.thumbnails.url(atLeast: 400),
                                          summary: songs.canShape ? songs.tracks.summary : dotted(page.summary ?? ""),
                                          tracks: songs.tracks, source: page.title,
@@ -136,8 +136,12 @@ struct CollectionView: View {
     /// YouTube Music's "Album • 2018" as the design writes it: "Album · 2018".
     /// The account's own playlist says whose it is; who sees it is beside its count, not here again.
     private func kicker(_ page: CollectionPage) -> String {
-        page.isEditable ? String(localized: "Playlist · by you") : dotted(page.subtitle)
+        if page.isEditable { return String(localized: "Playlist · by you") }
+        return isPodcast && page.subtitle.isEmpty ? String(localized: "Podcast") : dotted(page.subtitle)
     }
+
+    /// A podcast's page (`MPSP…`): its head names its channel, as an album's names its artist.
+    private var isPodcast: Bool { browseID.hasPrefix("MPSP") }
 
     private func dotted(_ s: String) -> String {
         s.replacingOccurrences(of: " • ", with: " · ")

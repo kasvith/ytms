@@ -31,13 +31,16 @@ struct SongTable: View {
     /// Where they'd go: the gap above that row.
     @State private var gap: Int?
 
-    static func columns(numbered: Bool, handles: Bool = false) -> [Columns.Width] {
+    /// Without `albums` (no row has one: a podcast's episodes, a playlist of videos) there's no Album column.
+    static func columns(numbered: Bool, handles: Bool = false, albums: Bool = true) -> [Columns.Width] {
         let cells: [Columns.Width] = numbered ? [.fixed(28), .share(1), .fixed(56)]
-            : [.share(1.5), .share(1), .share(1), .fixed(56)]
+            : albums ? [.share(1.5), .share(1), .share(1), .fixed(56)] : [.share(1.5), .share(1), .fixed(56)]
         return handles ? [.fixed(14)] + cells : cells
     }
 
     private var rowHeight: CGFloat { numbered ? 38 : 46 }
+
+    private var albums: Bool { tracks.contains { $0.album != nil } }
 
     var body: some View {
         header
@@ -55,7 +58,7 @@ struct SongTable: View {
                              toggle: { selection.click(row.id, command: true) },
                              shaping: shaping.map { PlaylistRowShaping(songs: $0, chosen: group) },
                              drag: { pickUp(row, group) }, playlist: shaping?.playlist?.browseID,
-                             moves: shaping?.canMove == true)
+                             moves: shaping?.canMove == true, albums: albums)
             }
         }
         // A little room under the last row takes songs too, for the end. The types are always the same: a table that
@@ -102,7 +105,7 @@ struct SongTable: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Columns(widths: Self.columns(numbered: numbered, handles: shaping != nil)) {
+            Columns(widths: Self.columns(numbered: numbered, handles: shaping != nil, albums: albums)) {
                 if shaping != nil { Color.clear }
                 if numbered {
                     Text("#").frame(maxWidth: .infinity, alignment: .trailing)
@@ -110,7 +113,7 @@ struct SongTable: View {
                 } else {
                     Text("Title")
                     Text("Artist")
-                    Text("Album")
+                    if albums { Text("Album") }
                 }
                 Text("Time").frame(maxWidth: .infinity, alignment: .trailing)
             }

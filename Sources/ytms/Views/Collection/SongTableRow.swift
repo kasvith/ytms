@@ -25,6 +25,8 @@ struct SongTableRow: View {
     /// The account's own playlist it's in, and whether its rows move (Manual ordering).
     var playlist: String?
     var moves = false
+    /// The table has an Album column.
+    var albums = true
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
     @Environment(\.page) private var page
@@ -33,7 +35,7 @@ struct SongTableRow: View {
     var body: some View {
         let isCurrent = player.current?.videoID == track.videoID
         HStack(spacing: 12) {
-            Columns(widths: SongTable.columns(numbered: number != nil, handles: shaping != nil)) {
+            Columns(widths: SongTable.columns(numbered: number != nil, handles: shaping != nil, albums: albums)) {
                 if let shaping {
                     Image(systemName: "line.3.horizontal")
                         .foregroundStyle(.tertiary)
@@ -58,7 +60,7 @@ struct SongTableRow: View {
                         title(isCurrent)
                     })
                     artistLinks.foregroundStyle(.secondary)
-                    albumLink.foregroundStyle(.secondary)
+                    if albums { albumLink.foregroundStyle(.secondary) }
                 }
                 Text(track.duration.map(timeText) ?? "")
                     .monospacedDigit()
