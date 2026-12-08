@@ -23,6 +23,19 @@ struct SavedQueueTests {
         #expect(try database.savedQueue() == nil, "nothing playing at quit: nothing to open on")
     }
 
+    /// A stream on air opens showing LIVE, before Play loads it, and stays so through the next quit.
+    @Test func aLiveStreamOpensLive() throws {
+        let database = try AppDatabase()
+        var items = ["live", "song"].map { QueueItem(videoID: $0, title: $0, artist: "") }
+        items[0].isLive = true
+        try database.saveQueue(SavedQueue(items: items, index: 0, position: 1383, source: nil))
+
+        let player = Player(resolve: { _ in throw CancellationError() })
+        player.restore(try #require(try database.savedQueue()))
+        #expect(player.isLive)
+        #expect(player.saved?.items.map(\.isLive) == [true, nil])
+    }
+
     @Test func recentlyPlayedKeepsEachOnceNewestFirst() throws {
         let database = try AppDatabase()
         let recent = RecentlyPlayed()

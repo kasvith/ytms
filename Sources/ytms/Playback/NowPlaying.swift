@@ -43,7 +43,8 @@ extension Player {
             MPMediaItemPropertyPlaybackDuration: duration,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: position,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(sound.speed) : 0,
-            MPNowPlayingInfoPropertyDefaultPlaybackRate: Double(sound.speed)
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: Double(sound.speed),
+            MPNowPlayingInfoPropertyIsLiveStream: isLive   // Control Center shows it live, not a length
         ]
         if let album = item.album { info[MPMediaItemPropertyAlbumTitle] = album }
         if let cover = Self.nowPlayingArt, cover.videoID == item.videoID {

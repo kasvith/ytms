@@ -115,7 +115,8 @@ extension YTMClient {
     func stream(from player: JSON, client: ClientProfile) async throws -> ResolvedStream {
         let hls = Self.hlsStream(player)
         if Self.isLive(player) {
-            guard let hls else { throw YTMError.noAudioStream }
+            guard var hls else { throw YTMError.noAudioStream }
+            hls.isLive = true
             return hls
         }
         let file = Self.fileStream(player)

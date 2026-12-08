@@ -76,7 +76,8 @@ enum DesktopWidgets {
         }
         let snapshot = WidgetSnapshot(
             song: entries[0], isPlaying: player.isPlaying, position: player.position, duration: player.duration,
-            date: now, isLiked: account.isSignedIn ? account.likedIDs.contains(songs[0].videoID) : nil,
+            isLive: player.isLive, date: now,
+            isLiked: account.isSignedIn ? account.likedIDs.contains(songs[0].videoID) : nil,
             upNext: Array(entries.dropFirst()))
         return (snapshot, (i > 0 ? [player.queue[i - 1]] : []) + songs)
     }

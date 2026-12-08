@@ -15,9 +15,12 @@ struct MenuBarSong: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(song?.title ?? "Nothing playing")
                     .font(.system(size: 14, weight: .semibold))
-                Text(song?.artist ?? "Play something in ytms")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 5) {
+                    if player.isLive { LiveDot() }
+                    Text(song?.artist ?? "Play something in ytms")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
             }
             .lineLimit(1)
             Spacer(minLength: 0)

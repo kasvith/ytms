@@ -37,6 +37,16 @@ struct SegmentsTests {
         #expect(YTMClient.pick([], seconds: 30, atEnd: true) == nil)
     }
 
+    /// A stream on air plays its HLS (its file is only the live edge), marked live: no length, no seeking.
+    @Test func aLiveStreamPlaysItsHLSMarkedLive() async throws {
+        let player = try JSON(data: Data(#"""
+        {"videoDetails": {"isLive": true}, "streamingData": {"hlsManifestUrl": "https://manifest.googlevideo.com/live.m3u8",
+         "adaptiveFormats": [{"itag": 140, "url": "https://rr1.googlevideo.com/edge", "mimeType": "audio/mp4"}]}}
+        """#.utf8))
+        let stream = try await YTMClient(timeZone: .gmt).stream(from: player, client: .webRemix)
+        #expect(stream.isLive && stream.isHLS)
+    }
+
     @Test func refusesWhatIsNotAnIndex() {
         #expect(YTMClient.segments(sidx: Data(repeating: 0, count: 64), endingAt: 63) == nil)
         #expect(YTMClient.segments(sidx: Self.sidx.prefix(40), endingAt: 39) == nil)   // cut short

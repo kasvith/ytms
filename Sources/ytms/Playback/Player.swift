@@ -30,6 +30,10 @@ final class Player {
     /// playhead back from where it was let go, then forward again.
     @ObservationIgnored private var seeking = 0
     private(set) var duration: Double = 0
+    /// The song playing is a live stream: it has no length and nothing to seek to.
+    private(set) var isLive = false {
+        didSet { if isLive != oldValue { publishNowPlaying() } }   // known once the stream resolves
+    }
     private(set) var fade: Fade?
     private(set) var lastError: String?
     /// What the queue was played from ("Liked Songs", a shelf's title), for "Playing from …".
@@ -70,7 +74,9 @@ final class Player {
     @ObservationIgnored private(set) var decks: [AVPlayer] = []
     /// Each deck's periodic time observer, to take off its player when it's cleared.
     @ObservationIgnored private var tickers: [Any?] = [nil, nil]
-    @ObservationIgnored private var active = 0
+    @ObservationIgnored private var active = 0 { didSet { isLive = live[active] } }
+    /// Whether each deck's stream is live.
+    @ObservationIgnored private var live = [false, false]
     @ObservationIgnored private var gains: [Float] = [1, 0]
     /// Each deck's song's `loudnessDb`, for Match loudness: a loud song is turned down on its own deck.
     @ObservationIgnored private var loudness: [Double?] = [nil, nil]
@@ -179,11 +185,13 @@ final class Player {
     }
 
     func previous() {
-        if position > 3 || (index ?? 0) == 0 { return seek(to: 0) }
+        if (position > 3 && !isLive) || (index ?? 0) == 0 { return seek(to: 0) }
         skipBack(to: index! - 1)
     }
 
+    /// Not in a live stream: it has nothing to seek to.
     func seek(to seconds: Double) {
+        guard !isLive else { return }
         if fade != nil { finishFade() }
         // Exact: by default AVFoundation lands on the playlist segment's start, up to 10 s early.
         seeking += 1
@@ -221,7 +229,7 @@ final class Player {
                 guard gen == self.generation else { return }
                 devLog(String(format: "resolved in %.2fs: ", Date.now.timeIntervalSince(asked)) + stream.summary)
                 self.load(stream, on: deck)
-                if seconds > 0 {   // there before it's heard
+                if seconds > 0, !stream.isLive {   // there before it's heard
                     // Past the mark, it went into History when it got there last time.
                     if seconds >= min(30, self.duration / 2) { self.tracking[deck] = nil }
                     await self.decks[deck].seek(to: CMTime(seconds: seconds, preferredTimescale: 600),
@@ -319,6 +327,8 @@ final class Player {
             }
         }
         loudness[deck] = stream.loudnessDb
+        live[deck] = stream.isLive
+        if deck == active { isLive = stream.isLive }
         item.audioTimePitchAlgorithm = .spectral   // keeps the pitch at other speeds; the best for music
         tracking[deck] = stream.tracking
         let id = ObjectIdentifier(item)
@@ -450,6 +460,8 @@ extension Player {
     /// and let go off the main thread. AVFoundation can hold `replaceCurrentItem` and the item's release
     /// until a download that's slow to come lets go, which froze the app while a song was loading.
     private func clear(deck n: Int) {
+        live[n] = false
+        if n == active { isLive = false }
         let old = ClearedDeck(player: decks[n], ticker: tickers[n], failure: failures[n])
         failures[n] = nil
         install(deck: n)
@@ -599,7 +611,11 @@ extension Player {
 extension Player {
     /// What's playing, to save at quit.
     var saved: SavedQueue? {
-        index.map { SavedQueue(items: queue, index: $0, position: position, source: source) }
+        index.map { i in
+            var items = queue
+            items[i].isLive = isLive ? true : nil
+            return SavedQueue(items: items, index: i, position: position, source: source)
+        }
     }
 
     /// Opens on what was playing at the last quit, paused; nothing loads until Play.
@@ -610,6 +626,7 @@ extension Player {
         index = saved.index
         position = saved.position
         duration = saved.items[saved.index].duration ?? 0
+        isLive = saved.items[saved.index].isLive == true
         source = saved.source
         restored = true
         publishNowPlaying()

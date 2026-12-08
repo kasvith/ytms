@@ -27,6 +27,8 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// Seconds into the song at `date`; while it plays, the widget's bar and times run on from there.
     public var position: Double
     public var duration: Double
+    /// A live stream: no length; the bar sits full over LIVE. Nil, as older snapshots have it, means no.
+    public var isLive: Bool?
     public var date: Date
     /// Nil while signed out: there's no Like button then.
     public var isLiked: Bool?
@@ -34,8 +36,9 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public var upNext: [Song]
 
     public init(song: Song? = nil, isPlaying: Bool = false, position: Double = 0, duration: Double = 0,
-                date: Date = .now, isLiked: Bool? = nil, upNext: [Song] = []) {
+                isLive: Bool? = nil, date: Date = .now, isLiked: Bool? = nil, upNext: [Song] = []) {
         (self.song, self.isPlaying, self.position, self.duration) = (song, isPlaying, position, duration)
+        self.isLive = isLive
         (self.date, self.isLiked, self.upNext) = (date, isLiked, upNext)
     }
 

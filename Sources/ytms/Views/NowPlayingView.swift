@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetShared
 import YTMKit
 
 extension EnvironmentValues {
@@ -204,9 +205,15 @@ private struct PlayerColumn: View {
             VStack(spacing: 3) {
                 SeekBar(thickness: 6, height: 14)
                 HStack {
-                    Text(timeText(player.position))
+                    if player.isLive {
+                        LiveTag(large: true)
+                    } else {
+                        Text(timeText(player.position))
+                    }
                     Spacer()
-                    Text("−\(timeText(max(0, player.duration - player.position)))")
+                    if !player.isLive {
+                        Text("−\(timeText(max(0, player.duration - player.position)))")
+                    }
                 }
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(.secondary)

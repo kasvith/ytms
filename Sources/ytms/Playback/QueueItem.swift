@@ -17,10 +17,13 @@ struct QueueItem: Identifiable, Hashable, Sendable, Codable {
     var isVideo = false
     /// Added by Autoplay when the queue ran low, not by the listener.
     var isAutoplay = false
+    /// On air when ytms last quit on it, so it opens showing LIVE before its stream loads. Nil otherwise, and in
+    /// queues saved before there was such a thing.
+    var isLive: Bool?
 
     /// All but `id`, which is new each launch.
     private enum CodingKeys: String, CodingKey {
-        case videoID, title, artist, artistID, albumID, album, artworkURL, duration, isVideo, isAutoplay
+        case videoID, title, artist, artistID, albumID, album, artworkURL, duration, isVideo, isAutoplay, isLive
     }
 
     /// A video's own 16:9 picture at 1280×720, whatever crop the list it came from showed.

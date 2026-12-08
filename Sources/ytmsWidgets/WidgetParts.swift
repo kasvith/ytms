@@ -42,12 +42,20 @@ struct SongTitle: View {
 }
 
 /// The bar, with the time played and the time left under it. Playing, they run on their own between
-/// reloads; paused, they stand where it stopped. Left out for a song of unknown length.
+/// reloads; paused, they stand where it stopped. A live stream's sits full over LIVE. Left out for a song
+/// of unknown length.
 struct PlaybackBar: View {
     let snapshot: WidgetSnapshot
 
     var body: some View {
-        if snapshot.duration > 0 {
+        if snapshot.isLive == true {
+            VStack(alignment: .leading, spacing: 4) {
+                ProgressView(value: 1)
+                    .progressViewStyle(.linear)
+                    .tint(.white)
+                LiveTag()
+            }
+        } else if snapshot.duration > 0 {
             let range = snapshot.start...snapshot.start.addingTimeInterval(snapshot.duration)
             let stopped = snapshot.isPlaying ? nil : snapshot.date
             VStack(spacing: 4) {

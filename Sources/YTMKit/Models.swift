@@ -298,6 +298,8 @@ public struct AudioClip: Sendable {
 
 public struct ResolvedStream: Sendable, Hashable {
     public let url: URL
+    /// On air now (a 24/7 radio, a set as it's broadcast): no length, nothing to seek to.
+    public internal(set) var isLive = false
     /// An HLS master playlist rather than an AAC file (itag 140).
     public let isHLS: Bool
     public let mimeType: String

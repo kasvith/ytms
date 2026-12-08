@@ -7,7 +7,7 @@ struct ProgressLine: View {
     @Environment(Player.self) private var player
 
     var body: some View {
-        let fraction = player.duration > 0 ? min(1, player.position / player.duration) : 0
+        let fraction = player.isLive ? 1 : player.duration > 0 ? min(1, player.position / player.duration) : 0
         Rectangle()
             .fill(.white.opacity(0.92))
             .scaleEffect(x: fraction, anchor: .leading)
