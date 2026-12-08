@@ -21,6 +21,6 @@ export default defineConfig({
   site: 'https://ytms.kasvith.me',
   trailingSlash: 'ignore',
   vite: { plugins: [tailwindcss()] },
-  // /og/ only exists to render public/og.png.
-  integrations: [sitemap({ filter: (page) => !page.includes('/og/') }), singleSitemap],
+  // /og/ and /reddit/ only exist to render public/og.png and promo/ytms-reddit.png.
+  integrations: [sitemap({ filter: (page) => !/\/(og|reddit)\//.test(page) }), singleSitemap],
 });

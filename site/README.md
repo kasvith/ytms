@@ -40,6 +40,8 @@ pnpm deploy       # build + wrangler deploy (needs `pnpm exec wrangler login` on
 - Social card: `public/og.png` is a screenshot of `/og/`. After changing it, run `pnpm build`, serve
   `dist/` (`python3 -m http.server 4322 --directory dist`), then:
   `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --window-size=1200,630 --screenshot=public/og.png http://localhost:4322/og/`
+- Reddit post image: `promo/ytms-reddit.png` (not served) is a screenshot of `/reddit/`, made the same way with
+  `--force-device-scale-factor=2 --window-size=1920,1080 --virtual-time-budget=4000 --screenshot=promo/ytms-reddit.png http://localhost:4322/reddit/`.
 - Icon: `public/favicon.svg` is the app icon ("Two into one", Sunset; the app's masters are in `../Assets/AppIcon/`)
   cropped to its rounded square. `public/icon.png` is the same at
   512 px, made the same way with `--default-background-color=00000000 --window-size=512,512` and

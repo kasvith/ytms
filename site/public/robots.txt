@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /og/
+Disallow: /reddit/
 
 Sitemap: https://ytms.kasvith.me/sitemap.xml
 
