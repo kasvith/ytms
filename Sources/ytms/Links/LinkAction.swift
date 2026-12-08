@@ -84,6 +84,13 @@ extension LinkTarget {
         }
     }
 
+    /// What goes into a playlist it's let go on: a song's link, that song; an album's or playlist's, all its
+    /// songs (a long playlist's other pages too); an artist's, none.
+    @MainActor func songs() async -> [Track] {
+        if case .track(let track) = item { return [track] }
+        return await queue + Self.songs(after: continuation)
+    }
+
     /// A playlist's songs after its first page: up to 50 more pages (~5,000 songs), as its page loads them.
     /// A page that fails ends it, with what came.
     @MainActor private static func songs(after token: String?) async -> [Track] {

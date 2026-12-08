@@ -1,4 +1,5 @@
 import SwiftUI
+import YTMKit
 
 /// Up Next, a glass panel beside the page: where the queue came from, the playing song, then
 /// what plays next. Click a song to jump to it, drag to reorder.
@@ -27,6 +28,7 @@ struct UpNextView: View {
 
             if let current = player.current {
                 QueueRow(item: current, isCurrent: true)
+                    .songDrag { [Track(current)] }
             }
             UpcomingList()
             AutoplayToggle()

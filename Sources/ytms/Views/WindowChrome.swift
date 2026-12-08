@@ -15,6 +15,7 @@ struct Sidebar: View {
     @State private var signingIn = false
     /// The Playlists heading's +: the New Playlist sheet, for an empty one.
     @Environment(\.newPlaylist) private var newPlaylistSheet
+    @Environment(\.openLink) private var openLink
     /// Bumped by ⌘F to put the cursor in the search field.
     @State private var searchFocusRequest = 0
     @State private var searchClearRequest = 0
@@ -52,10 +53,10 @@ struct Sidebar: View {
                                 row(.collection(playlist.browseID), Text(verbatim: playlist.title), "music.note.list",
                                     takesSongs: dropTarget == playlist.browseID)
                                     .contextMenu { playlistMenu(playlist) }
-                                    .onDrop(of: [SongDrag.type],
+                                    .onDrop(of: [SongDrag.type, .url],
                                             delegate: PlaylistSongDrop(playlist: playlist, target: $dropTarget) {
                                                 save($0, to: playlist)
-                                            })
+                                            } link: { save($0, to: playlist) })
                             }
                         }
                     } else {
@@ -159,6 +160,20 @@ struct Sidebar: View {
     private func save(_ songs: [Track], to playlist: PlaylistCard) {
         let saver = account.saver
         Task { await saver.add(songs.map(QueueItem.init), to: playlist) }
+    }
+
+    /// A link let go on a playlist: its song goes in, or an album's or playlist's songs. One that won't play, or
+    /// isn't YouTube, opens the Open Link sheet, which says why.
+    private func save(_ url: URL, to playlist: PlaylistCard) {
+        let text = url.absoluteString
+        Task {
+            do {
+                guard let link = YouTubeLink(text) else { throw URLError(.unsupportedURL) }
+                save(try await ytm.open(link).songs(), to: playlist)
+            } catch {
+                openLink?.wrappedValue = OpenLinkRequest(text: text)
+            }
+        }
     }
 
     /// A playlist row's right-click menu: Rename for the account's own, then its link.
