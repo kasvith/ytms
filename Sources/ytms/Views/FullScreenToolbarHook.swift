@@ -63,12 +63,24 @@ struct FullScreenToolbarHook: NSViewRepresentable {
         @available(*, unavailable)
         required init?(coder: NSCoder) { nil }
 
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
         override func viewDidMoveToWindow() {
             if let observer { NotificationCenter.default.removeObserver(observer) }
             observer = nil
             guard let window else { return }
             guard NSStringFromClass(type(of: window)).contains("FullScreen") else {
                 mainWindow = window
+                // Hide the enclosing NSToolbarItemViewer so it keeps the tall toolbar height
+                // without intercepting left/right clicks over TopBar controls when the window shrinks.
+                var ancestor = superview
+                while let view = ancestor {
+                    if NSStringFromClass(type(of: view)).contains("ToolbarItemViewer") {
+                        view.isHidden = true
+                        break
+                    }
+                    ancestor = view.superview
+                }
                 // Back from full screen, mid AppKit's own resize: in place at once, no animation.
                 var still = Transaction()
                 still.disablesAnimations = true
