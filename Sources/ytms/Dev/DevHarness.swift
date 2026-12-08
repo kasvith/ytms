@@ -5,7 +5,9 @@ import YTMKit
 /// A line for the dev harness's log; a no-op in release builds.
 @MainActor func devLog(_ line: @autoclosure () -> String) {
     #if DEBUG
-    let entry = "\(Date.now.formatted(.dateTime.hour().minute().second())) \(line())"
+    let text = line()
+    DevTrace.note(text)
+    let entry = "\(Date.now.formatted(.dateTime.hour().minute().second())) \(text)"
     DevHarness.log.append(entry)
     if DevHarness.log.count > 300 { DevHarness.log.removeFirst(DevHarness.log.count - 300) }
     DevHarness.logFile?.write(Data((entry + "\n").utf8))
@@ -52,6 +54,7 @@ final class DevHarness {
             let parameters = NWParameters.tcp
             parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: port)
             running = DevHarness(player: player, account: account, listener: try NWListener(using: parameters))
+            DevTrace.shared.start()
         } catch {
             devLog("dev harness: \(error)")
         }
@@ -204,6 +207,8 @@ final class DevHarness {
             "page": ["type": "string",
                      "description": "home, explore, liked, albums, artists, history, downloads, search, or an album (MPREb_…), playlist (VL…) or artist (UC…) id"],
             "upNext": ["type": "boolean"], "nowPlaying": ["type": "boolean"],
+            "query": ["type": "string", "description": "Search for this, as typing it in the search field and Return"],
+            "zoom": ["type": "boolean", "description": "Zoom the main window as its green button does, or back"],
             "tab": ["type": "string", "enum": ["upNext", "lyrics", "related"], "description": "Now Playing's panel"],
             "menuBar": ["type": "boolean", "description": "Click the menu bar item: opens or closes its panel"],
             "fullScreen": ["type": "boolean", "description": "The main window in full screen, or not"],
@@ -260,6 +265,10 @@ final class DevHarness {
             return "playing \(items[0].title), \(items.count) queued"
         case "ui":
             if arguments["menuBar"] != nil { Self.clickStatusItem() }
+            if arguments["zoom"] as? Bool == true,   // as the green button or a double-click on the title bar
+               let main = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
+                main.zoom(nil)
+            }
             if let full = arguments["fullScreen"] as? Bool,
                let main = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }),
                main.styleMask.contains(.fullScreen) != full {
@@ -339,7 +348,20 @@ final class DevHarness {
             "account": ["signedIn": account.isSignedIn, "premium": account.info?.isPremium ?? NSNull(),
                         "problem": account.problem ?? NSNull()] as [String: Any],
             "log": Array(Self.log.suffix(60)),
+            // The main thread blocked (HangWatch): when, how long, and its busiest path, innermost last.
+            "hangs": HangWatch.shared.recent.suffix(6).map { hang in
+                ["at": Self.time(hang.at), "seconds": (hang.seconds * 100).rounded() / 100,
+                 "before": hang.before.map { "\(Self.time($0.at)) \($0.text)" }, "hot": hang.hot,
+                 "stack": hang.stack] as [String: Any]
+            },
+            // Input and what's on screen (DevTrace), with the log's lines, newest last.
+            "events": DevTrace.shared.recent(40).map { "\(Self.time($0.at)) \($0.text)" },
         ]
+    }
+
+    /// "10:46:05.123", to line events up with hangs.
+    private static func time(_ date: Date) -> String {
+        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().second().secondFraction(.fractional(3)))
     }
 
     private static func describe(_ item: ShelfItem) -> String {

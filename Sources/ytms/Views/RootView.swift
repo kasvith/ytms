@@ -180,7 +180,15 @@ struct RootView: View {
             if let open = ask["upNext"] as? Bool { showsUpNext = open }
             if let open = ask["nowPlaying"] as? Bool { showsNowPlaying = open }
             if let tab = ask["tab"] as? String { UserDefaults.standard.set(tab, forKey: "nowPlayingTab") }
+            if let typed = ask["query"] as? String {   // typed in the search field, then Return
+                query = typed
+                search()
+            }
         }
+        .onChange(of: selection, initial: true) { DevTrace.note("page: \(selection)") }
+        .onChange(of: submittedQuery) { DevTrace.note("search: \(submittedQuery)") }
+        .onChange(of: showsNowPlaying) { DevTrace.note("Now Playing \(showsNowPlaying ? "opened" : "closed")") }
+        .onChange(of: showsUpNext) { DevTrace.note("Up Next \(showsUpNext ? "opened" : "closed")") }
         #endif
     }
 

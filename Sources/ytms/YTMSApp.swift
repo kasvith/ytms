@@ -50,6 +50,9 @@ struct YTMSApp: App {
     }
 
     init() {
+        #if DEBUG
+        HangWatch.shared.start()   // from the first moment, so a slow launch shows too
+        #endif
         // Artwork comes through AsyncImage → URLSession.shared; give it room to stay cached.
         URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 512 << 20)
         let downloads = Downloads()
