@@ -221,6 +221,17 @@ final class Changes: @unchecked Sendable {
         #expect(Pages.parseSpokenDuration("Nov 26") == nil)
     }
 
+    /// A podcast's page (`MPSP…`, the channel's Podcasts card): its episodes as its rows, credited to the channel its
+    /// head names, as an album's songs to the album's artist.
+    @Test func podcast() throws {
+        let page = try #require(Pages.collection(try fixture("podcast"), browseID: "MPSPPLOftnzGIKwJB1h6ErEcFJTObuqqGNZPXI"))
+        #expect(page.title == "The Anjunadeep Edition")
+        #expect(page.tracks.map(\.videoID).first == "5gEf7JqogHg")
+        #expect(page.tracks.count == 2)
+        #expect(page.tracks.allSatisfy { $0.artists.map(\.name) == ["Anjunadeep"] })
+        #expect(page.tracks.first?.duration == 3720)
+    }
+
     @Test func explore() throws {
         let page = Pages.browse(try fixture("explore"))
         #expect(page.title == nil)

@@ -29,6 +29,12 @@ extension Pages {
                       thumbnails: t.thumbnails.isEmpty ? thumbs : t.thumbnails, isExplicit: t.isExplicit,
                       isVideo: t.isVideo)
             }
+        } else if browseID.hasPrefix("MPSP") {   // a podcast's episodes don't name its channel: its head does
+            tracks = tracks.map { episode in
+                var episode = episode
+                if episode.artists.isEmpty { episode.artists = artists }
+                return episode
+            }
         }
         var page = CollectionPage(title: title, subtitle: text(h["subtitle"]) ?? "", artists: artists,
                                   summary: text(h["secondSubtitle"]), thumbnails: thumbs, isAlbum: isAlbum,
