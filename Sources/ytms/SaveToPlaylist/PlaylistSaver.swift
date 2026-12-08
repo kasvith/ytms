@@ -1,8 +1,8 @@
 import SwiftUI
 import YTMKit
 
-/// Save to Playlist, wherever it's asked from (the + beside Like, the song menu, ⇧⌘S): adds a song to one of
-/// the account's playlists or takes it out, makes a new one with it, and remembers which were used last.
+/// Save to Playlist, wherever it's asked from (the + beside Like, the song menu, ⇧⌘S): adds songs to one of
+/// the account's playlists or takes them out, makes a new one with them, and remembers which were used last.
 /// Each change shows the main window's banner and can be taken back there, or with Edit ▸ Undo (⌘Z).
 @MainActor @Observable
 final class PlaylistSaver {
@@ -21,7 +21,7 @@ final class PlaylistSaver {
     private var countChanges: [String: Int] = [:]
     /// Changes made here, per playlist: its page, if open, loads again on each.
     private var revisions: [String: Int] = [:]
-    /// Song-and-playlist pairs with an edit on its way: a second click waits for it.
+    /// Song-and-playlist pairs with an edit on its way: a second click on any of them waits for it.
     @ObservationIgnored private var pending: Set<String> = []
     /// The main window's: Edit ▸ Undo and the banner's Undo take changes back through it.
     @ObservationIgnored weak var undoManager: UndoManager?
@@ -50,40 +50,55 @@ final class PlaylistSaver {
         holdings[videoID]?.holds(playlist.playlistID) ?? false
     }
 
+    /// Every one of the songs is in the playlist: Save to Playlist's checkmark, for one song or several.
+    func holds(_ songs: [QueueItem], _ playlist: PlaylistCard) -> Bool {
+        !songs.isEmpty && songs.allSatisfy { holds($0.videoID, playlist) }
+    }
+
     /// The playlist's count as YouTube Music last listed it, with the changes made here since.
     func songCount(of playlist: PlaylistCard) -> Int? {
         playlist.songCount.map { max(0, $0 + countChanges[playlist.playlistID, default: 0]) }
     }
 
-    /// Asks YouTube which playlists hold the song, as Save to Playlist opens. Without an answer there are
+    /// Asks YouTube which playlists hold the songs, as Save to Playlist opens. Without an answer there are
     /// no checkmarks, and nothing else is wrong, so a failure is only logged.
-    func loadHoldings(of videoID: String) async {
+    func loadHoldings(of songs: [QueueItem]) async {
+        let ids = songs.map(\.videoID).uniqued(by: \.self)
+        guard !ids.isEmpty else { return }
         do {
-            let held = try await ytm.playlists(holding: videoID)
-            holdings[videoID, default: PlaylistHoldings()].youTube = held
+            let held = try await ytm.playlists(holding: ids)
+            for id in ids { holdings[id, default: PlaylistHoldings()].heard(held, alone: ids.count == 1) }
         } catch {
-            devLog("which playlists hold \(videoID): \(error.localizedDescription)")
+            devLog("which playlists hold \(Self.describe(ids)): \(error.localizedDescription)")
         }
     }
 
-    /// A row in Save to Playlist: adds the song, or takes it out if it's there.
-    func toggle(_ song: QueueItem, in playlist: PlaylistCard) async {
-        await edit(holds(song.videoID, playlist) ? .remove : .add, song, playlist)
+    /// A row in Save to Playlist: adds the songs the playlist doesn't have, or takes them all out if it has
+    /// every one.
+    func toggle(_ songs: [QueueItem], in playlist: PlaylistCard) async {
+        await edit(holds(songs, playlist) ? .remove : .add, songs, playlist)
     }
 
-    func add(_ song: QueueItem, to playlist: PlaylistCard) async {
-        await edit(.add, song, playlist)
+    func add(_ songs: [QueueItem], to playlist: PlaylistCard) async {
+        await edit(.add, songs, playlist)
     }
 
-    /// New Playlist, with the song in it.
-    func create(title: String, description: String = "", privacy: PlaylistPrivacy, with song: QueueItem) async {
+    /// New Playlist, with the songs in it, each once; `.saved` for a saved queue, which can't be undone.
+    /// Nil, and the account's alert says why, if YouTube says no.
+    @discardableResult
+    func create(title: String, description: String = "", privacy: PlaylistPrivacy, with songs: [QueueItem],
+                as kind: PlaylistChange.Kind = .added) async -> PlaylistCard? {
+        let songs = songs.uniqued(by: \.videoID)
         guard let playlist = await account.createPlaylist(title: title, description: description,
-                                                          privacy: privacy, videoID: song.videoID) else { return }
+                                                          privacy: privacy, videoIDs: songs.map(\.videoID))
+        else { return nil }
         use(playlist)
-        holdings[song.videoID, default: PlaylistHoldings()].edits[playlist.playlistID] = true
+        mark(songs, in: playlist, held: true)
         revisions[playlist.playlistID, default: 0] += 1
-        show(PlaylistChange(kind: .added, song: song, playlist: playlist.title))
-        registerUndo(of: .add, song, playlist, named: String(localized: "Add to Playlist"))
+        let change = PlaylistChange(kind: kind, songs: songs, playlist: playlist.title)
+        show(change)
+        if change.canUndo { registerUndo(of: .add, songs, playlist, named: String(localized: "Add to Playlist")) }
+        return playlist
     }
 
     /// The banner's Undo: the same as Edit ▸ Undo.
@@ -96,49 +111,64 @@ final class PlaylistSaver {
         if change?.id == id { change = nil }
     }
 
-    /// The checkmark changes at once; if YouTube says no, it changes back and the account's alert says why.
-    /// An undo or redo (`quietly`) changes the playlist without a banner of its own.
-    private func edit(_ edit: Edit, _ song: QueueItem, _ playlist: PlaylistCard, quietly: Bool = false) async {
-        let key = song.videoID + playlist.browseID, id = playlist.playlistID
-        guard pending.insert(key).inserted else { return }
-        defer { pending.remove(key) }
-        let before = holdings[song.videoID]?.edits[id]
-        holdings[song.videoID, default: PlaylistHoldings()].edits[id] = edit == .add
+    /// The checkmarks change at once; if YouTube says no, they change back and the account's alert says why.
+    /// An add leaves out songs the playlist has; what it did put in is what Undo takes out. An undo or redo
+    /// (`quietly`) changes the playlist without a banner of its own.
+    private func edit(_ edit: Edit, _ songs: [QueueItem], _ playlist: PlaylistCard, quietly: Bool = false) async {
+        let songs = songs.uniqued(by: \.videoID), ids = songs.map(\.videoID), id = playlist.playlistID
+        let keys = ids.map { $0 + playlist.browseID }
+        guard !songs.isEmpty, !keys.contains(where: pending.contains) else { return }
+        pending.formUnion(keys)
+        defer { pending.subtract(keys) }
+        let before = ids.map { holdings[$0]?.edits[id] }
+        mark(songs, in: playlist, held: edit == .add)
+        let changed: [QueueItem]
         do {
             switch edit {
             case .add:
                 if !quietly { use(playlist) }
-                guard try await ytm.addToPlaylist(playlist.browseID, videoID: song.videoID) else {
-                    devLog("\(song.videoID) is in \(playlist.browseID) already")
-                    if !quietly { show(PlaylistChange(kind: .alreadyIn, song: song, playlist: playlist.title)) }
-                    return
-                }
+                let added = Set(try await ytm.addToPlaylist(playlist.browseID, videoIDs: ids))
+                changed = songs.filter { added.contains($0.videoID) }
             case .remove:
-                try await ytm.removeFromPlaylist(playlist.browseID, videoID: song.videoID)
+                try await ytm.removeFromPlaylist(playlist.browseID, videoIDs: ids)
+                changed = songs
             }
         } catch {
-            holdings[song.videoID]?.edits[id] = before
-            account.fail("\(edit) \(song.videoID) in \(playlist.browseID)", error)
+            for (videoID, was) in zip(ids, before) { holdings[videoID]?.edits[id] = was }
+            account.fail("\(edit) \(Self.describe(ids)) in \(playlist.browseID)", error)
             return
         }
-        devLog("\(edit) \(song.videoID) in \(playlist.browseID)")
-        countChanges[id, default: 0] += edit == .add ? 1 : -1
+        guard !changed.isEmpty else {
+            devLog("\(Self.describe(ids)) in \(playlist.browseID) already")
+            if !quietly { show(PlaylistChange(kind: .alreadyIn, songs: songs, playlist: playlist.title)) }
+            return
+        }
+        devLog("\(edit) \(Self.describe(changed.map(\.videoID))) in \(playlist.browseID)")
+        countChanges[id, default: 0] += edit == .add ? changed.count : -changed.count
         revisions[id, default: 0] += 1
         guard !quietly else {
             change = nil
             return
         }
-        show(PlaylistChange(kind: edit == .add ? .added : .removed, song: song, playlist: playlist.title))
+        show(PlaylistChange(kind: edit == .add ? .added : .removed, songs: changed, playlist: playlist.title))
         let name = edit == .add ? String(localized: "Add to Playlist") : String(localized: "Remove from Playlist")
-        registerUndo(of: edit, song, playlist, named: name)
+        registerUndo(of: edit, changed, playlist, named: name)
     }
 
+    /// The checkmarks for the songs in the playlist, before YouTube's answer catches up.
+    private func mark(_ songs: [QueueItem], in playlist: PlaylistCard, held: Bool) {
+        for song in songs { holdings[song.videoID, default: PlaylistHoldings()].edits[playlist.playlistID] = held }
+    }
+
+    /// For the log: the song, or how many.
+    private static func describe(_ ids: [String]) -> String { ids.count == 1 ? ids[0] : "\(ids.count) songs" }
+
     /// Offers to take `edit` back; taking it back offers to make it again (Redo), under the same name.
-    private func registerUndo(of edit: Edit, _ song: QueueItem, _ playlist: PlaylistCard, named name: String) {
+    private func registerUndo(of edit: Edit, _ songs: [QueueItem], _ playlist: PlaylistCard, named name: String) {
         guard let undoManager else { return }
         undoManager.registerUndo(withTarget: self) { saver in
-            saver.registerUndo(of: edit.inverse, song, playlist, named: name)
-            Task { await saver.edit(edit.inverse, song, playlist, quietly: true) }
+            saver.registerUndo(of: edit.inverse, songs, playlist, named: name)
+            Task { await saver.edit(edit.inverse, songs, playlist, quietly: true) }
         }
         undoManager.setActionName(name)
     }

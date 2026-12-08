@@ -6,6 +6,7 @@ struct LikedSongsView: View {
     @Environment(Account.self) private var account
     @Environment(Player.self) private var player
     @State private var error: String?
+    @State private var selection = RowSelection<SongRow.ID>()
 
     var body: some View {
         let tracks = account.liked ?? []
@@ -15,11 +16,13 @@ struct LikedSongsView: View {
                                  art: tracks.first?.thumbnails.url(atLeast: 400),
                                  summary: summary(tracks), tracks: tracks, source: "Liked Songs")
                     .padding(.bottom, 16)
-                SongTable(tracks: tracks, source: "Liked Songs")
+                SongTable(tracks: tracks, source: "Liked Songs", selection: $selection)
             }
             .padding(.horizontal, 4)
             .padding(.bottom, 24)
         }
+        .contentShape(.rect)
+        .onTapGesture { selection.clear() }   // the page around the table, as in Finder
         .environment(\.playOrigin, .playlist(PlaylistCard(browseID: "VLLM", title: "Liked Songs",
                                                            subtitle: "Auto playlist",
                                                            thumbnails: tracks.first?.thumbnails ?? [])))
@@ -146,142 +149,5 @@ struct CollectionHeader: View {
         } else {
             downloads.download(download, tracks: tracks)
         }
-    }
-}
-
-/// Songs as a table: Title (with the cover), Artist, Album, Time, and a "…" menu on hover. An
-/// album's is numbered instead: #, Title, Time.
-struct SongTable: View {
-    let tracks: [Track]
-    let source: String
-    var numbered = false
-
-    static func columns(numbered: Bool) -> [Columns.Width] {
-        numbered ? [.fixed(28), .share(1), .fixed(56)] : [.share(1.5), .share(1), .share(1), .fixed(56)]
-    }
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Columns(widths: Self.columns(numbered: numbered)) {
-                if numbered {
-                    Text("#").frame(maxWidth: .infinity, alignment: .trailing)
-                    Text("Title")
-                } else {
-                    Text("Title")
-                    Text("Artist")
-                    Text("Album")
-                }
-                Text("Time").frame(maxWidth: .infinity, alignment: .trailing)
-            }
-            Color.clear.frame(width: 24)
-        }
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 10)
-        .frame(height: 26)
-        .accessibilityHidden(true)
-        // By place, not by song: a playlist can hold a song twice.
-        ForEach(tracks.enumerated(), id: \.offset) { n, track in
-            SongTableRow(track: track, number: numbered ? n + 1 : nil, tracks: tracks, source: source)
-        }
-    }
-}
-
-private struct SongTableRow: View {
-    let track: Track
-    /// The album's track number; nil in a playlist's table.
-    let number: Int?
-    let tracks: [Track]
-    let source: String
-    @Environment(Player.self) private var player
-    @Environment(\.playOrigin) private var origin
-    @Environment(\.page) private var page
-    @State private var hovering = false
-
-    var body: some View {
-        let isCurrent = player.current?.videoID == track.videoID
-        HStack(spacing: 12) {
-            Button { TrackActions.play(tracks, from: track, on: player, source: source, origin: origin) } label: {
-                Columns(widths: SongTable.columns(numbered: number != nil)) {
-                    if let number {
-                        ZStack(alignment: .trailing) {
-                            Text(number, format: .number).monospacedDigit().foregroundStyle(.secondary)
-                                .opacity(isCurrent ? 0 : 1)
-                            if isCurrent { EqualizerBars(isPlaying: player.isPlaying) }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        title(isCurrent)
-                    } else {
-                        HStack(spacing: 10) {
-                            ArtworkView(url: track.thumbnails.url(atLeast: 64))
-                                .frame(width: 32, height: 32)
-                                .playingBars(isCurrent, isPlaying: player.isPlaying)
-                                .clipShape(.rect(cornerRadius: 4))
-                            title(isCurrent)
-                        }
-                        artistLinks.foregroundStyle(.secondary)
-                        albumLink.foregroundStyle(.secondary)
-                    }
-                    Text(track.duration.map(timeText) ?? "")
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
-                .lineLimit(1)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            Menu {
-                SongMenu(track: track)
-            } label: {
-                Label("More", systemImage: "ellipsis")
-            }
-            .labelStyle(.iconOnly)
-            .menuStyle(.button)
-            .buttonStyle(.borderless)
-            .menuIndicator(.hidden)
-            .foregroundStyle(.secondary)
-            .frame(width: 24)
-            .opacity(hovering || isCurrent ? 1 : 0)
-        }
-        .padding(.horizontal, 10)
-        .frame(height: number == nil ? 46 : 38)
-        .background(isCurrent ? AnyShapeStyle(.fill.tertiary) : hovering ? AnyShapeStyle(.fill.quaternary)
-                        : AnyShapeStyle(.clear),
-                    in: .rect(cornerRadius: 7))
-        .onHover { hovering = $0 }
-        .contextMenu { SongMenu(track: track) }
-    }
-
-    /// Each artist's name, opening their page; one without a page is plain text.
-    private var artistLinks: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(track.artists.enumerated()), id: \.offset) { n, artist in
-                if n > 0 { Text(", ") }
-                if let id = artist.browseID {
-                    Button(artist.name) { page?.wrappedValue = .artist(id) }.buttonStyle(RowLinkStyle())
-                } else {
-                    Text(artist.name)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// The album's name, opening its page.
-    @ViewBuilder private var albumLink: some View {
-        if let album = track.album, let id = album.browseID {
-            Button(album.name) { page?.wrappedValue = .collection(id) }
-                .buttonStyle(RowLinkStyle())
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            Text(track.album?.name ?? "")
-        }
-    }
-
-    private func title(_ isCurrent: Bool) -> some View {
-        Text(track.title)
-            .fontWeight(.medium)
-            .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
     }
 }

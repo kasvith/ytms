@@ -16,6 +16,7 @@ struct UpNextView: View {
                     }
                 }
                 Spacer()
+                UpNextMenu()
                 if let close {
                     Button("Close Up Next", systemImage: "xmark", action: close)
                         .labelStyle(.iconOnly)

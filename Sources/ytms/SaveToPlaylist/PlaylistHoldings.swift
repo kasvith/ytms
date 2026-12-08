@@ -9,4 +9,10 @@ struct PlaylistHoldings: Equatable {
     func holds(_ playlistID: String) -> Bool {
         edits[playlistID] ?? youTube?.contains(playlistID) ?? false
     }
+
+    /// YouTube's answer, for the song asked about `alone` or with others. With others it names only the
+    /// playlists that hold every one of them: this song is in those too, on top of what was known of it.
+    mutating func heard(_ held: Set<String>, alone: Bool) {
+        youTube = alone ? held : (youTube ?? []).union(held)
+    }
 }

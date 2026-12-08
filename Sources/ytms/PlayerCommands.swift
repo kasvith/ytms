@@ -8,7 +8,9 @@ extension FocusedValues {
 
 struct PlayerCommands: Commands {
     let player: Player
+    let account: Account
     @FocusedValue(\.nowPlaying) private var nowPlaying
+    @FocusedValue(\.newPlaylist) private var newPlaylist
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
@@ -26,6 +28,11 @@ struct PlayerCommands: Commands {
             }
             .keyboardShortcut("n", modifiers: [.command, .shift])
             .disabled(nowPlaying == nil)
+            Divider()
+            Button("Save Queue as Playlist…") {
+                newPlaylist?.wrappedValue = .queue(player.queue, source: player.source)
+            }
+            .disabled(newPlaylist == nil || player.queue.isEmpty || !account.isSignedIn)
         }
         CommandGroup(before: .windowList) {
             Button(MainWindow.title) { MainWindow.show(openWindow) }

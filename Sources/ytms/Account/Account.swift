@@ -15,8 +15,6 @@ final class Account {
     private(set) var likedIDs: Set<String> = []
     /// The sidebar's playlists, as YouTube Music lists them; Liked Music aside (that's Liked Songs).
     private(set) var playlists: [PlaylistCard] = []
-    /// The song a new playlist is being made with: the window shows the New Playlist sheet while it's set.
-    var newPlaylistSong: Track?
     /// Restricted Mode as requests carry it (Settings › Account): Home reloads on it, as on signing in.
     private(set) var restrictedMode = UserDefaults.standard.bool(forKey: "restrictedMode")
 
@@ -112,21 +110,21 @@ final class Account {
         }
     }
 
-    /// Makes a playlist, with a song in it or empty, then reads the playlists again so the sidebar lists it
+    /// Makes a playlist, with songs in it or empty, then reads the playlists again so the sidebar lists it
     /// (first, while YouTube Music doesn't list it yet). Nil, and the alert says why, if YouTube says no.
     func createPlaylist(title: String, description: String, privacy: PlaylistPrivacy,
-                        videoID: String? = nil) async -> PlaylistCard? {
+                        videoIDs: [String] = []) async -> PlaylistCard? {
         do {
             let id = try await ytm.createPlaylist(title: title, description: description, privacy: privacy,
-                                                  videoIDs: videoID.map { [$0] } ?? [])
-            devLog("created playlist \(id) with \(videoID ?? "no songs")")
+                                                  videoIDs: videoIDs)
+            devLog("created playlist \(id) with \(videoIDs.count) songs")
             try? await loadPlaylists()
             if let listed = playlists.first(where: { $0.browseID == "VL" + id }) { return listed }
             let made = PlaylistCard(browseID: "VL" + id, title: title, subtitle: "", thumbnails: [], isEditable: true)
             playlists.insert(made, at: 0)
             return made
         } catch {
-            fail("new playlist with \(videoID ?? "no songs")", error)
+            fail("new playlist with \(videoIDs.count) songs", error)
             return nil
         }
     }

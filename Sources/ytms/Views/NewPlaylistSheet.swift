@@ -1,20 +1,26 @@
 import SwiftUI
 import YTMKit
 
-/// New Playlist: its title, description and who can see it. From a song's menu the song goes in it; from
-/// the sidebar's + it's made empty and opens.
+/// New Playlist: its title, description and who can see it. From a song menu the songs go in it; from ⌘N or the
+/// sidebar's + it's made empty and opens; from Save Queue as Playlist… it's made with the queue's songs and opens.
 struct NewPlaylistSheet: View {
-    var track: Track?
+    let request: NewPlaylistRequest
     @Environment(Account.self) private var account
     @Environment(\.page) private var page
+    @Environment(\.showsNowPlaying) private var showsNowPlaying
     @Environment(\.dismiss) private var dismiss
-    @State private var title = ""
+    @State private var title: String
     @State private var details = ""
     @State private var privacy = PlaylistPrivacy.private
 
+    init(request: NewPlaylistRequest) {
+        self.request = request
+        _title = State(initialValue: request.title)
+    }
+
     var body: some View {
         Form {
-            Section("New Playlist") {
+            Section(request.isQueue ? "Save Queue as Playlist" : "New Playlist") {
                 TextField("Title", text: $title, prompt: Text("Required"))
                 TextField("Description", text: $details, axis: .vertical)
                     .lineLimit(2...5)
@@ -46,16 +52,18 @@ struct NewPlaylistSheet: View {
     /// the account's alert.
     private func create() {
         let account = self.account, title = trimmedTitle, details = self.details, privacy = self.privacy
-        let page = self.page
-        if let track {
-            let song = QueueItem(track)
-            Task { await account.saver.create(title: title, description: details, privacy: privacy, with: song) }
-        } else {
-            Task {
-                guard let made = await account.createPlaylist(title: title, description: details, privacy: privacy)
-                else { return }
-                page?.wrappedValue = .collection(made.browseID)
+        let request = self.request, page = self.page, showsNowPlaying = self.showsNowPlaying
+        Task {
+            let made = if request.songs.isEmpty {
+                await account.createPlaylist(title: title, description: details, privacy: privacy)
+            } else {
+                await account.saver.create(title: title, description: details, privacy: privacy,
+                                           with: request.songs, as: request.isQueue ? .saved : .added)
             }
+            // A song menu's stays where it was; the others open, with Now Playing stepping aside.
+            guard let made, request.songs.isEmpty || request.isQueue else { return }
+            showsNowPlaying?.wrappedValue = false
+            page?.wrappedValue = .collection(made.browseID)
         }
         dismiss()
     }

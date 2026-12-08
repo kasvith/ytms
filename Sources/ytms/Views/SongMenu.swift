@@ -22,7 +22,7 @@ struct SongMenu: View {
             Button(liked ? "Remove from Liked Songs" : "Like",
                    systemImage: liked ? "hand.thumbsup.slash" : "hand.thumbsup", action: toggleLike)
             Button("Dislike", systemImage: "hand.thumbsdown", action: dislike)
-            AddToPlaylistMenu(track: track)
+            AddToPlaylistMenu(tracks: [track])
         }
         let downloaded = downloads.contains(track.videoID)
         Button(downloaded ? "Remove Download" : "Download",

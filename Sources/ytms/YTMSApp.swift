@@ -99,7 +99,7 @@ struct YTMSApp: App {
         }
         .defaultLaunchBehavior(Self.opensMiniPlayer ? .suppressed : .presented)
         .commands {
-            PlayerCommands(player: player)
+            PlayerCommands(player: player, account: account)
             SaveToPlaylistCommands(player: player, account: account)
             UpdateCommands(updates: updates)
         }

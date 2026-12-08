@@ -8,6 +8,7 @@ struct CollectionView: View {
     @State private var page: CollectionPage?
     @State private var tracks: [Track] = []
     @State private var error: String?
+    @State private var selection = RowSelection<SongRow.ID>()
     @Environment(Account.self) private var account
 
     var body: some View {
@@ -20,12 +21,14 @@ struct CollectionView: View {
                                      summary: dotted(page.summary ?? ""), tracks: tracks, source: page.title,
                                      download: downloadItem(page))
                         .padding(.bottom, 16)
-                    SongTable(tracks: tracks, source: page.title, numbered: page.isAlbum)
+                    SongTable(tracks: tracks, source: page.title, numbered: page.isAlbum, selection: $selection)
                 }
             }
             .padding(.horizontal, 4)
             .padding(.bottom, 24)
         }
+        .contentShape(.rect)
+        .onTapGesture { selection.clear() }   // the page around the table, as in Finder
         .overlay {
             if let error {
                 ContentUnavailableView("Couldn't load this page", systemImage: "wifi.exclamationmark",

@@ -2,15 +2,16 @@ import SwiftUI
 import YTMKit
 
 /// One of the account's playlists in Save to Playlist: its cover, name and count, and a checkmark while
-/// the song is in it. A click adds the song, or takes it out.
+/// the song (every one of the songs) is in it. A click adds the song (those not in it yet), or takes it (them
+/// all) out.
 struct PlaylistToggleRow: View {
     let playlist: PlaylistCard
-    let song: QueueItem
+    let songs: [QueueItem]
     @Environment(Account.self) private var account
 
     var body: some View {
         let saver = account.saver
-        let holds = saver.holds(song.videoID, playlist)
+        let holds = saver.holds(songs, playlist)
         Button(action: toggle) {
             HStack(spacing: 9) {
                 ArtworkView(url: playlist.thumbnails.url(atLeast: 56))
@@ -39,11 +40,20 @@ struct PlaylistToggleRow: View {
         }
         .buttonStyle(RowButtonStyle())
         .accessibilityAddTraits(holds ? [.isToggle, .isSelected] : .isToggle)
-        .accessibilityHint(holds ? "Takes the song out of this playlist" : "Adds the song to this playlist")
+        .accessibilityHint(hint(holds))
+    }
+
+    private func hint(_ holds: Bool) -> LocalizedStringKey {
+        switch (holds, songs.count > 1) {
+        case (true, false): "Takes the song out of this playlist"
+        case (true, true): "Takes the songs out of this playlist"
+        case (false, false): "Adds the song to this playlist"
+        case (false, true): "Adds the songs to this playlist"
+        }
     }
 
     private func toggle() {
-        let saver = account.saver, song = self.song, playlist = self.playlist
-        Task { await saver.toggle(song, in: playlist) }
+        let saver = account.saver, songs = self.songs, playlist = self.playlist
+        Task { await saver.toggle(songs, in: playlist) }
     }
 }

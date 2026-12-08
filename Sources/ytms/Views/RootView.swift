@@ -29,6 +29,8 @@ struct RootView: View {
     @State private var isFullScreen = false
     /// ⇧⌘S: the + of the player on screen opens Save to Playlist.
     @State private var savesToPlaylist = false
+    /// The New Playlist sheet, from ⌘N, the sidebar's +, a song menu or Save Queue as Playlist….
+    @State private var newPlaylist: NewPlaylistRequest?
     /// Full screen's window buttons coming down with the menu bar.
     @State private var reveal = FullScreenReveal()
     @Environment(Account.self) private var account
@@ -152,9 +154,11 @@ struct RootView: View {
         .environment(reveal)
         .environment(\.page, $selection)
         .environment(\.saveToPlaylistRequest, $savesToPlaylist)
-        .sheet(item: Bindable(account).newPlaylistSong, content: NewPlaylistSheet.init)
+        .environment(\.newPlaylist, $newPlaylist)
+        .sheet(item: $newPlaylist, content: NewPlaylistSheet.init)
         .focusedSceneValue(\.nowPlaying, $showsNowPlaying)
         .focusedSceneValue(\.saveToPlaylist, $savesToPlaylist)
+        .focusedSceneValue(\.newPlaylist, $newPlaylist)
         // Save to Playlist's changes go on this window's undo list, wherever they were made.
         .onChange(of: undoManager, initial: true) { account.saver.undoManager = undoManager }
         #if DEBUG

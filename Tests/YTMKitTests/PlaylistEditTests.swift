@@ -14,12 +14,40 @@ import Testing
     }
 
     @Test func addBody() {
-        let body = YTMClient.addBody(playlistID: "VLPLabc", videoID: "vid1")
+        let body = YTMClient.addBody(playlistID: "VLPLabc", videoIDs: ["vid1"])
         #expect(JSON.object(body) == [
             "playlistId": "PLabc",
             "actions": [["action": "ACTION_ADD_VIDEO", "addedVideoId": "vid1", "dedupeOption": "DEDUPE_OPTION_CHECK"]],
         ], "no VL; YouTube Music checks for the song, so it's never added twice")
-        #expect(YTMClient.addBody(playlistID: "PLabc", videoID: "vid1")["playlistId"] == "PLabc")
+        #expect(YTMClient.addBody(playlistID: "PLabc", videoIDs: ["vid1"])["playlistId"] == "PLabc")
+    }
+
+    /// Several songs: one action each. With the check, any already there refuses the lot; dropping
+    /// duplicates adds the rest and leaves those out, never adding one twice.
+    @Test func addSeveralBody() {
+        let add = { (id: String, option: String) -> JSON in
+            ["action": "ACTION_ADD_VIDEO", "addedVideoId": .string(id), "dedupeOption": .string(option)]
+        }
+        #expect(YTMClient.addBody(playlistID: "PLabc", videoIDs: ["a", "b"])["actions"]
+                == [add("a", "DEDUPE_OPTION_CHECK"), add("b", "DEDUPE_OPTION_CHECK")])
+        #expect(YTMClient.addBody(playlistID: "PLabc", videoIDs: ["a", "b"], droppingDuplicates: true)["actions"]
+                == [add("a", "DEDUPE_OPTION_DROP_DUPLICATE"), add("b", "DEDUPE_OPTION_DROP_DUPLICATE")])
+    }
+
+    /// 200 songs a request, as ytm-rs sends them: `playlist/create` takes the first, adds take the rest.
+    @Test func batchesOf200() {
+        let ids = (0..<450).map { "v\($0)" }
+        #expect(YTMClient.batches(ids).map(\.count) == [200, 200, 50])
+        #expect(YTMClient.batches(ids).flatMap { $0 } == ids, "in order, none lost")
+        #expect(YTMClient.batches([]).isEmpty, "an empty playlist is made with none")
+    }
+
+    @Test func uniquedKeepsTheFirst() {
+        #expect(["a", "b", "a", "c", "b"].uniqued(by: \.self) == ["a", "b", "c"])
+    }
+
+    @Test func holdingBody() {
+        #expect(JSON.object(YTMClient.holdingBody(["a", "b"])) == ["videoIds": ["a", "b"], "excludeWatchLater": true])
     }
 
     @Test func createBody() {
@@ -41,13 +69,23 @@ import Testing
             "notificationActionRenderer": ["actionButton": ["buttonRenderer": ["command": skip]]],
         ]]]]]
         #expect(try YTMClient.added(toast) == false)
+        // Several songs, some there: a dialog offering to skip them (drop) or add them anyway (skip the check).
+        let drop: JSON = ["playlistEditEndpoint": ["actions": [
+            ["action": "ACTION_ADD_VIDEO", "addedVideoId": "vid1", "dedupeOption": "DEDUPE_OPTION_DROP_DUPLICATE"],
+        ]]]
+        let dialog: JSON = ["status": "STATUS_FAILED", "actions": [["confirmDialogEndpoint": ["content": [
+            "confirmDialogRenderer": ["cancelButton": ["buttonRenderer": ["command": drop]],
+                                      "confirmButton": ["buttonRenderer": ["command": skip]]],
+        ]]]]]
+        #expect(try YTMClient.added(dialog) == false)
         #expect(throws: EditRefused(status: "STATUS_FAILED")) { try YTMClient.added(["status": "STATUS_FAILED"]) }
     }
 
     @Test func removeBody() {
-        #expect(JSON.object(YTMClient.removeBody(playlistID: "VLPLabc", videoID: "vid1")) == [
+        #expect(JSON.object(YTMClient.removeBody(playlistID: "VLPLabc", videoIDs: ["vid1", "vid2"])) == [
             "playlistId": "PLabc",
-            "actions": [["action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID", "removedVideoId": "vid1"]],
+            "actions": [["action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID", "removedVideoId": "vid1"],
+                        ["action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID", "removedVideoId": "vid2"]],
         ], "by the song alone: no entry id needed")
     }
 

@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// After a save, a remove or a new playlist, as in the design: the song's cover, "Added to Night Drive",
-/// and Undo (as Edit ▸ Undo, ⌘Z). It goes after a few seconds, unless the pointer is on it.
+/// After a save, a remove or a new playlist, as in the design: the (first) song's cover, "Added to Night Drive"
+/// or "Added 4 songs to Night Drive", and Undo (as Edit ▸ Undo, ⌘Z). It goes after a few seconds, unless the
+/// pointer is on it.
 struct PlaylistChangeBanner: View {
     @Environment(Account.self) private var account
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -26,7 +27,7 @@ struct PlaylistChangeBanner: View {
 
     private func banner(_ change: PlaylistChange) -> some View {
         HStack(spacing: 10) {
-            ArtworkView(url: change.song.artworkURL)
+            ArtworkView(url: change.songs.first?.artworkURL)
                 .frame(width: 28, height: 28)
                 .clipShape(.rect(cornerRadius: 5))
             message(change).lineLimit(1)
@@ -51,11 +52,14 @@ struct PlaylistChangeBanner: View {
     }
 
     private func message(_ change: PlaylistChange) -> Text {
-        let name = Text(verbatim: change.playlist).fontWeight(.semibold)
+        let name = Text(verbatim: change.playlist).fontWeight(.semibold), many = change.songs.count > 1
         return switch change.kind {
+        case .added where many: Text("Added \(change.count) to \(name)")
         case .added: Text("Added to \(name)")
+        case .removed where many: Text("Removed \(change.count) from \(name)")
         case .removed: Text("Removed from \(name)")
         case .alreadyIn: Text("Already in \(name)")
+        case .saved: Text("Saved \(change.count) to \(name)")
         }
     }
 }

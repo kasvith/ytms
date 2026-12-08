@@ -2,9 +2,9 @@ import SwiftUI
 import YTMKit
 
 /// Save to Playlist's last row, New Playlist…, which opens in place: a name, who can see it, Cancel and
-/// Create. Create makes the playlist with the song in it and closes the popover.
+/// Create. Create makes the playlist with the song (songs) in it and closes the popover.
 struct NewPlaylistFooter: View {
-    let song: QueueItem
+    let songs: [QueueItem]
     let done: () -> Void
     @Environment(Account.self) private var account
     @State private var isOpen = false
@@ -78,9 +78,9 @@ struct NewPlaylistFooter: View {
 
     /// Closes at once; YouTube's answer comes as the banner, or a failure as the account's alert.
     private func create() {
-        let saver = account.saver, title = trimmedTitle, privacy = self.privacy, song = self.song
+        let saver = account.saver, title = trimmedTitle, privacy = self.privacy, songs = self.songs
         guard !title.isEmpty else { return }
-        Task { await saver.create(title: title, privacy: privacy, with: song) }
+        Task { await saver.create(title: title, privacy: privacy, with: songs) }
         done()
     }
 }

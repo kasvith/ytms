@@ -26,7 +26,7 @@ struct SaveToPlaylistButton: View {
                 .foregroundStyle(saving == nil ? .secondary : .primary)
                 .help("Save to Playlist… ⇧⌘S")
                 .disabled(song == nil)
-                .popover(item: $saving, arrowEdge: arrowEdge, content: SaveToPlaylistPopover.init)
+                .popover(item: $saving, arrowEdge: arrowEdge) { SaveToPlaylistPopover(songs: [$0]) }
                 .onChange(of: request?.wrappedValue == true, initial: true) { _, asked in
                     guard asked, answersShortcut, let song else { return }
                     request?.wrappedValue = false

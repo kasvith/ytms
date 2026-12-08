@@ -5,7 +5,7 @@ import YTMKit
 struct PlaylistSection: View {
     let title: LocalizedStringKey
     let playlists: [PlaylistCard]
-    let song: QueueItem
+    let songs: [QueueItem]
 
     var body: some View {
         if !playlists.isEmpty {
@@ -15,7 +15,7 @@ struct PlaylistSection: View {
                 .padding(EdgeInsets(top: 8, leading: 8, bottom: 3, trailing: 8))
                 .accessibilityAddTraits(.isHeader)
             ForEach(playlists, id: \.browseID) { playlist in
-                PlaylistToggleRow(playlist: playlist, song: song)
+                PlaylistToggleRow(playlist: playlist, songs: songs)
             }
         }
     }

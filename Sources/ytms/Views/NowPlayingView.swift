@@ -131,13 +131,19 @@ struct NowPlayingView: View {
         switch tab {
         case .upNext:
             VStack(alignment: .leading, spacing: 0) {
-                if let source = player.source {
-                    Text("Playing from \(source)")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 20)
-                        .padding(.top, 14)
+                HStack {
+                    if let source = player.source {
+                        Text("Playing from \(source)")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    UpNextMenu(onGlass: true)
                 }
+                .padding(.leading, 20)
+                .padding(.trailing, 14)
+                .padding(.top, 10)
                 UpNextList()
                 AutoplayToggle().padding(.horizontal, 14).padding(.bottom, 14)
             }
