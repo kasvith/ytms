@@ -229,6 +229,7 @@ struct RootView: View {
     }
 
     private func search() {
+        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         submittedQuery = query
         selection = .search
     }

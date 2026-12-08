@@ -35,6 +35,9 @@ struct SearchField: NSViewRepresentable {
         field.suggestionsDelegate = context.coordinator
         field.target = context.coordinator
         field.action = #selector(SearchSuggester.submit)
+        // Return searches; a click elsewhere only leaves the field. Sent then too, an emptied field searched for
+        // nothing, which YouTube Music refuses (HTTP 400).
+        field.cell?.sendsActionOnEndEditing = false
         return field
     }
 
