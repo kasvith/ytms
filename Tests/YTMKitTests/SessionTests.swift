@@ -140,7 +140,24 @@ final class Changes: @unchecked Sendable {
         #expect(page.tracks[0].duration == 26)
         #expect(page.tracks.allSatisfy { $0.album?.browseID == "MPREb_m2xZZHGzRl1" && !$0.thumbnails.isEmpty },
                 "an album's rows take its cover and its link")
+        #expect(page.tracks.map { $0.artists.map(\.name) } == [["Queen"], ["Queen"], ["Smile"], ["Queen"]],
+                "a row's own artist, unlinked, without its plays or length")
         #expect(page.continuation == nil)
+    }
+
+    /// An album's rows can leave the artist out ("Keys to the Kingdom", "8.7M plays", "3:39"): the album's is theirs.
+    @Test func albumRowWithoutItsArtist() throws {
+        let row = try JSON(data: Data(#"""
+        {"flexColumns": [
+          {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Keys to the Kingdom"}]}}},
+          {"musicResponsiveListItemFlexColumnRenderer": {"text": {}}},
+          {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "8.7M plays"}]}}}],
+         "fixedColumns": [{"musicResponsiveListItemFixedColumnRenderer": {"text": {"runs": [{"text": "3:39"}]}}}],
+         "playlistItemData": {"videoId": "f5gStEj_CYA"}}
+        """#.utf8))
+        guard case .track(let track)? = Pages.listItem(row, labelled: false) else { Issue.record("not a song"); return }
+        #expect(track.artists.isEmpty, "not its plays or length")
+        #expect(track.duration == 219)
     }
 
     @Test func playlist() throws {

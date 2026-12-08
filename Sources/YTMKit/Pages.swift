@@ -162,9 +162,12 @@ enum Pages {
         // Playlist rows put the length in a fixed column.
         let fixed = r["fixedColumns"][0]["musicResponsiveListItemFixedColumnRenderer"]["text"]["runs"].array
         let watch = titleRuns["runs"][0]["navigationEndpoint"]["watchEndpoint"]
-        return .track(track(videoID, title: title, detail: detail + fixed, labelled: labelled,
-                            thumbnails: thumbs, explicit: explicit,
-                            watch: watch.isNull ? playButton["playNavigationEndpoint"]["watchEndpoint"] : watch))
+        let byline = columns.dropFirst().first?["runs"].array
+        var song = track(videoID, title: title, detail: detail + fixed, byline: byline,
+                         labelled: labelled, thumbnails: thumbs, explicit: explicit,
+                         watch: watch.isNull ? playButton["playNavigationEndpoint"]["watchEndpoint"] : watch)
+        song.setVideoID = r["playlistItemData"]["playlistSetVideoId"].string
+        return .track(song)
     }
 
     /// A square or round card (album, playlist, artist, or a song shown as a card).
@@ -223,11 +226,13 @@ enum Pages {
     /// A track from its detail runs: linked artists and album by page type, the length by its
     /// "m:ss" shape. Unlinked artists are the names before the first " • " (after the kind
     /// label, on `labelled` rows).
-    static func track(_ videoID: String, title: String, detail: [JSON], labelled: Bool,
+    /// Artists are the linked ones anywhere in `detail`; with none linked, the names in `byline` ("Song • Queen •
+    /// 2.7B plays"; a list row's second column, which an album's rows leave empty), not its plays or length.
+    static func track(_ videoID: String, title: String, detail: [JSON], byline: [JSON]? = nil, labelled: Bool,
                       thumbnails: [Thumbnail], explicit: Bool, watch: JSON = .null) -> Track {
         var artists = artistLinks(detail)
         if artists.isEmpty {
-            let segments = detail.split { $0["text"].string?.trimmingCharacters(in: .whitespaces) == "•" }
+            let segments = (byline ?? detail).split { $0["text"].string?.trimmingCharacters(in: .whitespaces) == "•" }
             if let names = segments.dropFirst(labelled ? 1 : 0).first {
                 artists = names.compactMap(\.["text"].string)
                     .filter { $0.contains { $0.isLetter || $0.isNumber } }
