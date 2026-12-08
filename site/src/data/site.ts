@@ -154,7 +154,7 @@ export const features = ([
     id: 'builder',
     since: '0.0.12',
     title: 'Build your own playlists',
-    body: 'Drag songs onto one of your playlists in the sidebar from a song list, a card, History or the cover that’s playing. On the playlist, drag rows by their handles, several at once, or use Move Up (⌥⌘↑) and Move Down (⌥⌘↓); ⌫ takes songs out and ⌘Z puts them back. The pencil beside Shuffle changes the name, the description and who can see it, and Add Songs searches YouTube Music, with its suggestions for the playlist.',
+    body: 'Drag songs onto one of your playlists in the sidebar from a song list, a card, History' + (shipped('0.0.14') ? ', Up Next' : '') + ' or the cover that’s playing. On the playlist, drag rows by their handles, several at once, or use Move Up (⌥⌘↑) and Move Down (⌥⌘↓); ⌫ takes songs out and ⌘Z puts them back. The pencil beside Shuffle changes the name, the description and who can see it, and Add Songs searches YouTube Music, with its suggestions for the playlist.',
     points: ['Every change shows at once, while YouTube Music catches up', 'Sort by YouTube Music’s own orders, saved on the playlist', 'Rename, Copy Link, Share or Delete Playlist… from its row in the sidebar'],
   },
   {
@@ -175,7 +175,7 @@ export const features = ([
     id: 'links',
     since: '0.0.11',
     title: 'Play any YouTube link',
-    body: 'Paste a YouTube or YouTube Music link into Search (⌘F, then ⌘V) and what it points to comes up first: ↩ plays a song or video, or opens an album, playlist or artist. File › Open Link… (⌘U) shows what a link is before it plays, or drag one in from Safari, Messages or Slack: onto the page to play it, onto Up Next to queue it. A link with a time starts there, so a DJ set shared at 47:12 plays from 47:12.',
+    body: 'Paste a YouTube or YouTube Music link into Search (⌘F, then ⌘V) and what it points to comes up first: ↩ plays a song or video, or opens an album, playlist or artist. File › Open Link… (⌘U) shows what a link is before it plays, or drag one in from Safari, Messages or Slack: onto the page to play it, onto Up Next to queue it' + (shipped('0.0.14') ? ', or onto one of your playlists to add its songs' : '') + '. A link with a time starts there, so a DJ set shared at 47:12 plays from 47:12.',
     points: ['Songs, videos, Shorts, live streams, albums, playlists, artists and mixes', 'From music.youtube.com, youtube.com and youtu.be', 'A link that can’t play says why: private, removed or not available in your country'],
   },
 ] as { id: string; since?: string; updated?: string; title: string; body: string; points?: string[] }[]).filter((f) => shipped(f.since));
