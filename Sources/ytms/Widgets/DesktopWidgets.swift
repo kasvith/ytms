@@ -10,7 +10,7 @@ import WidgetShared
 @MainActor
 enum DesktopWidgets {
     /// Covers are saved this many pixels across: the widget's biggest is 138 points.
-    static let coverPixels = 300
+    nonisolated static let coverPixels = 300
 
     /// What the widgets show now, so a change the intents already wrote isn't published twice.
     private static var shown: WidgetSnapshot?
@@ -81,19 +81,28 @@ enum DesktopWidgets {
         return (snapshot, (i > 0 ? [player.queue[i - 1]] : []) + songs)
     }
 
-    private static func coverFile(_ song: QueueItem) -> String { "\(song.videoID).jpg" }
+    nonisolated private static func coverFile(_ song: QueueItem) -> String { "\(song.videoID).jpg" }
 
-    /// Saves the covers it doesn't have yet, writes the snapshot, lets go of covers nothing shows any
-    /// more, and reloads the widgets.
+    /// Writes the files, then reloads the widgets.
     private static func publish(_ snapshot: WidgetSnapshot, _ songs: [QueueItem]) async {
+        for problem in await write(snapshot, songs) { devLog("widgets: \(problem)") }
+        WidgetCenter.shared.reloadAllTimelines()
+        devLog("widgets: \(snapshot.isPlaying ? "playing" : "paused") \(snapshot.song?.title ?? "nothing")")
+    }
+
+    /// Saves the covers it doesn't have yet, writes the snapshot and lets go of covers nothing shows any more:
+    /// off the main thread, as a cover is encoded and written out. What went wrong comes back, to log.
+    @concurrent nonisolated private static func write(_ snapshot: WidgetSnapshot,
+                                                      _ songs: [QueueItem]) async -> [String] {
         let folder = WidgetSnapshot.folder
+        var problems: [String] = []
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             for song in songs {
                 let file = folder.appending(path: coverFile(song))
                 guard let url = song.artworkURL?.artwork(size: coverPixels).unboxed,
                       !FileManager.default.fileExists(atPath: file.path) else { continue }
-                await saveCover(from: url, to: file)
+                if await !saveCover(from: url, to: file) { problems.append("no cover from \(url)") }
             }
             try snapshot.write()
             let keep = Set(songs.map(coverFile) + [WidgetSnapshot.fileName])
@@ -102,18 +111,17 @@ enum DesktopWidgets {
                 try? FileManager.default.removeItem(at: file)
             }
         } catch {
-            devLog("widgets: \(error.localizedDescription)")
+            problems.append(error.localizedDescription)
         }
-        WidgetCenter.shared.reloadAllTimelines()
-        devLog("widgets: \(snapshot.isPlaying ? "playing" : "paused") \(snapshot.song?.title ?? "nothing")")
+        return problems
     }
 
     /// The cover as a small JPEG, whatever size and kind of picture it came as (a widget can't load a URL).
-    private static func saveCover(from url: URL, to file: URL) async {
+    nonisolated private static func saveCover(from url: URL, to file: URL) async -> Bool {
         guard let image = await url.coverImage(maxPixels: coverPixels),
               let out = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
-        else { return devLog("widgets: no cover from \(url)") }
+        else { return false }
         CGImageDestinationAddImage(out, image, nil)
-        CGImageDestinationFinalize(out)
+        return CGImageDestinationFinalize(out)
     }
 }
