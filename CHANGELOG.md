@@ -2,6 +2,12 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.14] - 2026-12-08
+
+### Features
+
+- Drag an Up Next row onto a sidebar playlist, or drop a YouTube link on one to save it; Up Next rows reorder by drag again
+
 ## [0.0.13] - 2026-12-08
 
 ### Features
