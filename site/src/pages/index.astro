@@ -9,10 +9,13 @@ import Resume from '../components/Resume.astro';
 import MiniShapes from '../components/MiniShapes.astro';
 import Native from '../components/Native.astro';
 import Widgets from '../components/Widgets.astro';
+import SavePlaylist from '../components/SavePlaylist.astro';
+import LinkPlay from '../components/LinkPlay.astro';
 import InstallCard from '../components/InstallCard.astro';
 import MiniPlayer from '../components/MiniPlayer.astro';
 import ReleaseNotes from '../components/ReleaseNotes.astro';
 import Icon from '../components/Icon.astro';
+import Keys from '../components/Keys.astro';
 import { site, release, firstReleased, features, integrations, highlights, faqs, nowPlaying } from '../data/site';
 
 const id = (name: string) => `${site.url}/#${name}`;
@@ -142,10 +145,10 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
             <div class:list={['max-w-lg', { 'lg:order-2': i % 2 }]}>
               {(f.updated ?? f.since) === release?.version && <p class="mb-3 flex items-center gap-2 text-sm font-semibold text-tint"><span class="size-2 rounded-full bg-tint"></span>New in {release?.version}</p>}
               <h3 class={h3}>{f.title}</h3>
-              <p class="mt-4 leading-relaxed text-muted text-pretty sm:text-lg">{f.body}</p>
+              <p class="mt-4 leading-relaxed text-muted text-pretty sm:text-lg"><Keys text={f.body} /></p>
               {f.points && (
                 <ul class="mt-5 space-y-2">
-                  {f.points.map((p) => <li class="flex gap-2.5"><Icon name="check" class="ic mt-0.5 size-5 text-tint" />{p}</li>)}
+                  {f.points.map((p) => <li class="flex gap-2.5"><Icon name="check" class="ic mt-0.5 size-5 text-tint" /><span><Keys text={p} /></span></li>)}
                 </ul>
               )}
             </div>
@@ -156,6 +159,8 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
             {f.id === 'resume' && <Resume />}
             {f.id === 'mini' && <MiniShapes />}
             {f.id === 'widgets' && <Widgets />}
+            {f.id === 'playlists' && <div><SavePlaylist /></div>}
+            {f.id === 'links' && <LinkPlay />}
           </article>
         ))}
       </div>
@@ -164,7 +169,7 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
         {integrations.map((x) => (
           <li>
             <p class="font-semibold">{x.title}</p>
-            <p class="mt-1 text-sm leading-relaxed text-muted">{x.body}</p>
+            <p class="mt-1 text-sm leading-relaxed text-muted"><Keys text={x.body} /></p>
           </li>
         ))}
       </ul>

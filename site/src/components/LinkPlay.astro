@@ -1,0 +1,97 @@
+---
+// Play any link (0.0.11), from the app canvas's Links page: a youtu.be link to Marsh's Anjunadeep Open Air set,
+// shared at 47:12, pasted into the sidebar's search field (the field scrolled to its end, as after a paste), and
+// the suggestions menu under it: From the Link, the set with its picture, kind and where it starts, then Play from
+// the Start, Play Next, Add to Queue, and a plain search for the text. 1em = 10 design px at 600 wide.
+import Icon from './Icon.astro';
+import { albums as A, nowPlaying as now } from '../data/site';
+
+const link = 'https://youtu.be/yr8bWnnkoDA?t=2832';
+const set = { t: 'Marsh | Anjunadeep Open Air: London 2025', s: 'Video · Anjunadeep · from 47:12 of 1:20:03', src: '/art/open-air-london.jpg' };
+const shelf = [A.lailonie, A.surrender, A.breathing, A.goodbye];
+const more = [
+  { l: 'Play from the Start', d: 'M5 5v14M9 12l10-7v14z' },
+  { l: 'Play Next', d: 'M4 6h10M4 12h16M4 18h16M17 3l4 3-4 3z' },
+  { l: 'Add to Queue', d: 'M4 6h16M4 12h16M4 18h10M17 15l4 3-4 3z' },
+];
+---
+
+<div class="scene relative w-full overflow-hidden rounded-2xl sm:rounded-3xl">
+  <div class="mac stage" role="img" aria-label={`The ytms window with a YouTube link pasted into Search, ${link}. Under it, From the Link: ${set.t}, a video by Anjunadeep, playing from 47:12 of 1:20:03, with Play from the Start, Play Next, Add to Queue, and a search for the link's text.`}>
+    <img class="wash" src={now.album.src} alt="" />
+    <div class="win">
+      <div class="side">
+        <div class="dots"><i></i><i></i><i></i></div>
+        <div class="field"><Icon name="search" /><span class="url"><span>{link}<span class="caret"></span></span></span></div>
+        <span class="nav on">Home</span><span class="nav">Explore</span>
+        <span class="sec">Library</span>
+        <span class="nav">Liked songs</span><span class="nav">Albums</span><span class="nav">History</span><span class="nav">Downloads</span>
+        <span class="sec">Playlists</span>
+        <span class="nav">Late night coding</span><span class="nav">Sunday slow</span>
+      </div>
+      <div class="main">
+        <div class="player g"><img src={now.album.src} alt="" /><span class="lines"><b>{now.t}</b><span>{now.a} · {now.pos}</span></span><Icon name="pause" class="ic fill" /></div>
+        <p class="eyebrow">Good evening</p>
+        <p class="h">Listen again</p>
+        <div class="shelf">
+          {shelf.map((a) => <span class="card"><img src={a.src} alt="" /><span class="t">{a.t}</span><span class="s">Album · {a.a}</span></span>)}
+        </div>
+      </div>
+    </div>
+    <div class="menu">
+      <span class="mh">From the Link</span>
+      <span class="hit"><img src={set.src} alt="" /><span class="lines"><b>{set.t}</b><span>{set.s}</span></span><span class="verb">Play ↩</span></span>
+      {more.map((m) => <span class="mi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={m.d} /></svg>{m.l}</span>)}
+      <span class="sep"></span>
+      <span class="mi"><Icon name="search" /><span class="cut">Search for “{link.replace('https://', '')}”</span></span>
+      <span class="hint">↩ plays from 47:12, where the link starts · ↑↓ to choose</span>
+    </div>
+  </div>
+</div>
+
+<style>
+  .stage { position: relative; aspect-ratio: 600 / 440; font-size: calc(100cqw / 60); overflow: hidden; }
+  .wash { position: absolute; inset: -25%; width: 150%; height: 150%; max-width: none; object-fit: cover; filter: blur(6em) saturate(1.5); opacity: 0.7; }
+  /* Its own sizes are in 12 px ems (font-size 1.2em), so its box is the design px ÷ 12. */
+  .win { position: absolute; left: 2.33em; top: 2.5em; width: 55em; height: 36.7em; display: flex; border-radius: 1.17em; overflow: hidden; font-size: 1.2em; background: color-mix(in srgb, var(--w-bg) 92%, transparent); box-shadow: 0 2.4em 6em var(--sh), 0 0 0 0.1em var(--w-line); }
+  .win :global(.ic) { width: 1em; height: 1em; stroke-width: 2.2; }
+  .side { width: 15.5em; flex: none; display: flex; flex-direction: column; gap: 0.25em; padding: 1em 0.8em; background: var(--chip); border-right: 0.1em solid var(--w-line); }
+  .dots { display: flex; gap: 0.6em; margin: 0 0 1em 0.2em; }
+  .dots i { width: 0.92em; height: 0.92em; border-radius: 50%; background: #ff5f57; }
+  .dots i:nth-child(2) { background: #febc2e; }
+  .dots i:nth-child(3) { background: #28c840; }
+  .field { display: flex; align-items: center; gap: 0.5em; height: 2.2em; padding: 0 0.7em; margin-bottom: 0.7em; border-radius: 0.6em; background: var(--chip); box-shadow: 0 0 0 0.25em color-mix(in srgb, var(--ac) 50%, transparent); }
+  .field :global(.ic) { flex: none; opacity: 0.6; }
+  /* Scrolled to the end, as a field is after a paste: the start runs off the left edge. */
+  .url { flex: 1; min-width: 0; display: flex; justify-content: flex-end; overflow: hidden; white-space: nowrap; }
+  .caret { display: inline-block; width: 0.08em; height: 1.1em; margin-left: 0.08em; vertical-align: -0.18em; background: currentColor; }
+  .nav { display: flex; align-items: center; height: 2em; padding: 0 0.7em; border-radius: 0.5em; color: var(--w-fg2); }
+  .nav.on { background: var(--chip); color: var(--w-fg); font-weight: 600; }
+  .sec { margin: 0.8em 0 0.2em 0.7em; font-size: 0.88em; font-weight: 600; color: var(--w-fg2); }
+  .main { flex: 1; min-width: 0; padding: 1em 1.5em; }
+  .player { display: flex; align-items: center; gap: 0.8em; width: 21em; height: 2.6em; padding: 0 0.8em 0 0.35em; border-radius: 1.3em; }
+  .player img { width: 1.9em; height: 1.9em; border-radius: 0.35em; }
+  .player :global(.ic) { width: 1.1em; height: 1.1em; }
+  .lines { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.2; }
+  .lines b, .lines span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .lines b { font-size: 0.96em; }
+  .lines span, .eyebrow, .s { font-size: 0.88em; color: var(--w-fg2); }
+  .eyebrow { margin: 1.8em 0 0; letter-spacing: 0.06em; text-transform: uppercase; }
+  .h { margin: 0.1em 0 0.8em; font-size: 1.5em; font-weight: 700; }
+  .shelf { display: grid; grid-template-columns: repeat(4, 8em); gap: 1.2em; }
+  .card img { display: block; width: 8em; height: 8em; object-fit: cover; border-radius: 0.6em; }
+  .t, .s { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .t { margin-top: 0.5em; font-weight: 600; }
+  /* 13 px ems, as the window's are 12 px ones. */
+  .menu { position: absolute; left: 2.92em; top: 7.38em; width: 33.8em; display: flex; flex-direction: column; padding: 0.46em; border-radius: 1em; font-size: 1.3em; color: var(--w-fg); background: light-dark(rgb(246 246 248 / 0.92), rgb(44 44 52 / 0.94)); -webkit-backdrop-filter: blur(3em); backdrop-filter: blur(3em); box-shadow: 0 1.4em 4em var(--sh), 0 0 0 0.08em var(--rim); }
+  .menu :global(.ic) { width: 1.08em; height: 1.08em; flex: none; stroke-width: 2; opacity: 0.75; }
+  .mh { padding: 0.35em 0.77em 0.3em; font-size: 0.85em; font-weight: 600; color: var(--w-fg2); }
+  .hit { display: flex; align-items: center; gap: 0.77em; height: 4em; padding: 0 0.77em; border-radius: 0.54em; color: #fff; background: var(--ac); }
+  .hit img { width: 4.9em; height: 2.77em; flex: none; object-fit: cover; border-radius: 0.38em; }
+  .hit .lines span { color: rgb(255 255 255 / 0.85); font-size: 0.92em; }
+  .verb { flex: none; margin-left: 0.4em; font-size: 0.92em; color: rgb(255 255 255 / 0.85); }
+  .mi { display: flex; align-items: center; gap: 0.6em; height: 2.15em; padding: 0 0.77em; border-radius: 0.4em; white-space: nowrap; }
+  .cut { overflow: hidden; text-overflow: ellipsis; }
+  .sep { height: 0.08em; margin: 0.3em 0.6em; background: var(--w-line); }
+  .hint { padding: 0.45em 0.77em 0.15em; font-size: 0.85em; color: var(--w-fg2); }
+</style>

@@ -1,0 +1,15 @@
+---
+// Text with its keyboard shortcuts as key caps: a run of ⌃⌥⇧⌘ and its key (⌥⌘M, ⌘→), the modifier of a
+// ⇧-click, or ↩, each key its own cap inside one <kbd> (HTML's way to write a key combination). A bracket or
+// comma touching it stays on its line. The copy stays plain text for llms.txt and JSON-LD; this is only how the
+// page shows it.
+const { text } = Astro.props as { text: string };
+const key = '[⌃⌥⇧⌘]+(?:[A-Z0-9→←↑↓]|(?=-click))|↩';
+const parts = text.split(new RegExp(`(\\(?(?:${key})[),.;:]?)`));
+const cap = (p: string) => p.match(/^(\(?)(.+?)([),.;:]?)$/)!.slice(1);
+---
+{parts.map((p, i) => {
+  if (i % 2 === 0) return p;
+  const [open, k, close] = cap(p);
+  return <span class="whitespace-nowrap">{open}<kbd class="keys" aria-label={k}>{[...k].map((c) => <kbd>{c}</kbd>)}</kbd>{close}</span>;
+})}

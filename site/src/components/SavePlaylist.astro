@@ -1,0 +1,197 @@
+---
+// Save to Playlist (0.0.11), from the app canvas's Playlists page, on Liked songs. "One song": the + beside
+// Like in the toolbar's song display opens its popover (the song, Find a playlist, Recent, All Playlists with a
+// checkmark on those that have it, New Playlist…), and the banner under the page says what changed, with Undo.
+// "Several songs": four rows chosen as in Finder, and their right-click menu with Add 4 Songs to Playlist open.
+// The segmented control under it sets data-mode. Playlist names are made up. 1em = 10 design px at 600 wide.
+import Icon from './Icon.astro';
+import { albums as A, nowPlaying as now } from '../data/site';
+
+const songs = [
+  { t: now.t, a: now.a, al: A.home },
+  { t: 'Next to Me', a: A.surrender.a, al: A.surrender, pick: true },
+  { t: 'As It Was', a: A.house.a, al: A.house, pick: true },
+  { t: 'Borderline', a: A.slowRush.a, al: A.slowRush, pick: true },
+  { t: 'Wide Awake', a: A.goodbye.a, al: A.goodbye, pick: true },
+  { t: 'Florence', a: A.lailonie.a, al: A.lailonie },
+  { t: 'New Sky', a: A.solace.a, al: A.solace },
+  { t: 'Black Hole', a: A.breathing.a, al: A.breathing },
+  { t: 'Watermelon Sugar', a: A.fineLine.a, al: A.fineLine },
+];
+const mosaic = (...a: { src: string }[]) => a.map((x) => x.src);
+const recent = [
+  { t: 'Night drive', n: 17, covers: mosaic(A.surrender, A.home, A.goodbye, A.breathing), on: true },
+  { t: 'Late night coding', n: 41, covers: mosaic(A.lailonie, A.solace, A.slowRush, A.bloom), on: true },
+];
+const all = [
+  { t: 'Deep focus', n: 31, covers: mosaic(A.breathing) },
+  { t: 'Sunday slow', n: 22, covers: mosaic(A.house) },
+];
+const plusIcon = 'M4 6h12M4 11h9M4 16h6M17.5 13v8M13.5 17h8';   // text.badge.plus, as on the app canvas
+---
+
+<div class="scene relative w-full overflow-hidden rounded-2xl sm:rounded-3xl">
+  <div id="save-demo" class="mac stage" data-mode="one" role="img" aria-label={`The ytms window on Liked songs. With one song: the Save to Playlist popover open from the + beside Like, for ${now.t} by ${now.a}, with a checkmark on Night drive and Late night coding, and a banner saying Added to Night drive, with Undo. With several songs: four songs chosen in the list and their right-click menu open at Add 4 Songs to Playlist, listing the playlists, recent ones first, and New Playlist.`}>
+    <img class="wash" src={A.home.src} alt="" />
+    <div class="win">
+      <div class="side">
+        <div class="dots"><i></i><i></i><i></i></div>
+        <div class="field"><Icon name="search" /><span>Search</span></div>
+        <span class="nav">Home</span><span class="nav">Explore</span>
+        <span class="sec">Library</span>
+        <span class="nav on">Liked songs</span><span class="nav">Albums</span><span class="nav">History</span><span class="nav">Downloads</span>
+        <span class="sec row">Playlists<Icon name="plus" class="ic add" /></span>
+        <span class="nav">Night drive</span><span class="nav">Late night coding</span><span class="nav">Sunday slow</span>
+      </div>
+      <div class="main">
+        <div class="player g">
+          <img src={now.album.src} alt="" /><span class="lines"><b>{now.t}</b><span>{now.a} — {now.album.t}</span></span>
+          <Icon name="like" class="ic" /><span class="save"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={plusIcon} /></svg></span>
+        </div>
+        <p class="h">Liked songs</p>
+        <div class="tbl">
+          <div class="tr th"><span>Title</span><span>Artist</span><span>Album</span></div>
+          {songs.map((s, i) => (
+            <div class:list={['tr', { pick: s.pick, cur: i === 0 }]}>
+              <span class="tt"><img src={s.al.src} alt="" />{s.t}</span><span>{s.a}</span><span>{s.al.t}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <!-- One song: the popover from the +, and the banner. -->
+      <div class="pop one">
+        <svg class="arr" viewBox="0 0 22 10" aria-hidden="true"><path d="M0 10C6 10 8 1 11 1s5 9 11 9z" /></svg>
+        <div class="song"><img src={now.album.src} alt="" /><span><b>{now.t}</b><small>{now.a}</small></span></div>
+        <div class="find"><Icon name="search" />Find a playlist</div>
+        <p class="ph">Recent</p>
+        {recent.map((p) => (
+          <div class="pr">
+            <span class="mos">{p.covers.map((c) => <img src={c} alt="" />)}</span>
+            <span class="pn"><span>{p.t}</span><small>{p.n} songs</small></span>
+            {p.on && <Icon name="check" class="ic ck" />}
+          </div>
+        ))}
+        <p class="ph">All Playlists</p>
+        {all.map((p) => (
+          <div class="pr">
+            <span class="mos one"><img src={p.covers[0]} alt="" /></span>
+            <span class="pn"><span>{p.t}</span><small>{p.n} songs</small></span>
+          </div>
+        ))}
+        <div class="psep"></div>
+        <div class="pr"><span class="tile"><Icon name="plus" class="ic" /></span>New Playlist…</div>
+      </div>
+      <div class="toast g one">
+        <img src={now.album.src} alt="" /><span>Added to <b>Night drive</b></span><i></i><span class="undo">Undo<small>⌘Z</small></span>
+      </div>
+
+      <!-- Several songs: the right-click menu on the rows chosen. -->
+      <div class="menu many">
+        <span class="mi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h16M17 3l4 3-4 3z" /></svg>Play Next</span>
+        <span class="mi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10M17 15l4 3-4 3z" /></svg>Add to Queue</span>
+        <span class="sep"></span>
+        <span class="mi sel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={plusIcon} /></svg>Add 4 Songs to Playlist<Icon name="forward" class="ic more" /></span>
+        <span class="mi"><Icon name="download" />Download</span>
+        <span class="sep"></span>
+        <span class="mi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>Copy Links</span>
+      </div>
+      <div class="menu sub many">
+        <span class="mh">Recent</span>
+        {recent.map((p) => <span class="mi">{p.t}</span>)}
+        <span class="sep"></span>
+        {[...all, { t: 'Roadtrip 2026' }].map((p) => <span class="mi">{p.t}</span>)}
+        <span class="sep"></span>
+        <span class="mi"><Icon name="plus" />New Playlist…</span>
+      </div>
+    </div>
+  </div>
+</div>
+<div role="group" aria-label="Save" class="seg mt-4 w-max">
+  <button type="button" data-set="mode=one" data-target="save-demo" aria-pressed="true">One song</button>
+  <button type="button" data-set="mode=many" data-target="save-demo" aria-pressed="false">Several songs</button>
+</div>
+
+<style>
+  .stage { position: relative; aspect-ratio: 600 / 480; font-size: calc(100cqw / 60); overflow: hidden; }
+  .wash { position: absolute; inset: -25%; width: 150%; height: 150%; max-width: none; object-fit: cover; filter: blur(6em) saturate(1.5); opacity: 0.7; }
+  /* Its own sizes are in 12 px ems (font-size 1.2em), so its box is the design px ÷ 12. */
+  .win { position: absolute; left: 2.33em; top: 2.5em; width: 55em; height: 42em; display: flex; border-radius: 1.17em; overflow: hidden; font-size: 1.2em; background: color-mix(in srgb, var(--w-bg) 92%, transparent); box-shadow: 0 2.4em 6em var(--sh), 0 0 0 0.1em var(--w-line); }
+  .win :global(.ic) { width: 1em; height: 1em; stroke-width: 2.2; }
+  .side { width: 15.5em; flex: none; display: flex; flex-direction: column; gap: 0.25em; padding: 1em 0.8em; background: var(--chip); border-right: 0.1em solid var(--w-line); }
+  .dots { display: flex; gap: 0.6em; margin: 0 0 1em 0.2em; }
+  .dots i { width: 0.92em; height: 0.92em; border-radius: 50%; background: #ff5f57; }
+  .dots i:nth-child(2) { background: #febc2e; }
+  .dots i:nth-child(3) { background: #28c840; }
+  .field { display: flex; align-items: center; gap: 0.5em; height: 2.2em; padding: 0 0.7em; margin-bottom: 0.7em; border-radius: 0.6em; background: var(--chip); color: var(--w-fg2); }
+  .field :global(.ic) { opacity: 0.7; }
+  .nav { display: flex; align-items: center; height: 2em; padding: 0 0.7em; border-radius: 0.5em; color: var(--w-fg2); }
+  .nav.on { background: var(--chip); color: var(--w-fg); font-weight: 600; }
+  .sec { margin: 0.8em 0 0.2em 0.7em; font-size: 0.88em; font-weight: 600; color: var(--w-fg2); }
+  .sec.row { display: flex; align-items: center; justify-content: space-between; margin-right: 0.4em; }
+  .sec :global(.add) { width: 1.15em; height: 1.15em; }
+  .main { flex: 1; min-width: 0; padding: 1em 1.5em; }
+  .player { display: flex; align-items: center; gap: 0.8em; width: 25em; height: 2.6em; padding: 0 0.35em; border-radius: 1.3em; }
+  .player img { width: 1.9em; height: 1.9em; border-radius: 0.35em; }
+  .player > :global(.ic) { width: 1.1em; height: 1.1em; color: var(--w-fg2); }
+  .save { display: grid; place-items: center; width: 2em; height: 2em; border-radius: 50%; color: var(--w-fg2); }
+  .save .ic { width: 1.15em; height: 1.15em; }
+  [data-mode="one"] .save { background: var(--chip); color: var(--w-fg); }
+  .lines { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.15; }
+  .lines b { font-size: 0.96em; }
+  .lines span, .pn small, .song small, .ph, .th { font-size: 0.88em; color: var(--w-fg2); }
+  .h { margin: 1.4em 0 0.7em; font-size: 1.5em; font-weight: 700; }
+  .tbl { display: flex; flex-direction: column; margin: 0 -0.5em; }
+  .tr { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 1em; align-items: center; height: 2.6em; padding: 0 0.5em; border-radius: 0.45em; white-space: nowrap; }
+  .tr > span { overflow: hidden; text-overflow: ellipsis; }
+  .tr:nth-child(odd):not(.th) { background: light-dark(rgb(0 0 0 / 0.025), rgb(255 255 255 / 0.03)); }
+  .th { height: 1.9em; border-bottom: 0.08em solid var(--w-line); border-radius: 0; font-weight: 600; }
+  .tt { display: flex; align-items: center; gap: 0.7em; }
+  .tt img { width: 1.8em; height: 1.8em; flex: none; border-radius: 0.3em; }
+  .cur .tt { color: var(--ac); font-weight: 600; }
+  .tr > span:not(.tt) { color: var(--w-fg2); }
+  /* Rows chosen, as macOS draws them in a focused list. */
+  [data-mode="many"] .pick { background: #0a64d6 !important; color: #fff; }
+  [data-mode="many"] .pick > span { color: #fff !important; }
+  [data-mode="many"] .pick + .pick { border-top-left-radius: 0; border-top-right-radius: 0; }
+  [data-mode="many"] .pick:has(+ .pick) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+
+  /* The two states fade into each other. */
+  .one, .many { transition: opacity 0.3s, translate 0.3s; }
+  [data-mode="one"] .many, [data-mode="many"] .one { opacity: 0; translate: 0 0.5em; pointer-events: none; }
+
+  .pop { position: absolute; left: 22.6em; top: 4.3em; width: 24em; padding: 0.67em; border-radius: 1.1em; background: light-dark(rgb(246 246 248 / 0.95), rgb(40 40 47 / 0.96)); -webkit-backdrop-filter: blur(3em); backdrop-filter: blur(3em); box-shadow: 0 1.4em 4em var(--sh), 0 0 0 0.08em var(--rim); }
+  .arr { position: absolute; top: -0.8em; left: 17.4em; width: 1.8em; height: 0.85em; fill: light-dark(rgb(246 246 248 / 0.95), rgb(40 40 47 / 0.96)); }
+  .song { display: flex; align-items: center; gap: 0.83em; padding: 0.33em 0.5em 0.83em; }
+  .song img { width: 3.3em; height: 3.3em; border-radius: 0.5em; }
+  .song span, .pn { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+  .find { display: flex; align-items: center; gap: 0.5em; height: 2.2em; margin: 0 0.17em 0.17em; padding: 0 0.7em; border-radius: 1.1em; background: var(--chip); color: var(--w-fg2); }
+  .find :global(.ic) { opacity: 0.7; }
+  .ph { margin: 0.67em 0.67em 0.25em; font-size: 0.92em; font-weight: 600; }
+  .pr { display: flex; align-items: center; gap: 0.75em; height: 3em; padding: 0 0.67em; border-radius: 0.5em; }
+  .mos { display: grid; grid-template-columns: 1fr 1fr; width: 2.33em; height: 2.33em; flex: none; overflow: hidden; border-radius: 0.42em; }
+  .mos img { width: 100%; height: 100%; object-fit: cover; }
+  .mos.one { grid-template-columns: 1fr; }
+  .pn { flex: 1; }
+  .pn small { font-size: 0.96em; }
+  .pr :global(.ck) { width: 1.25em; height: 1.25em; stroke-width: 2.6; color: var(--ac); }
+  .psep { height: 0.08em; margin: 0.5em 0.67em; background: var(--w-line); }
+  .tile { display: grid; place-items: center; width: 2.33em; height: 2.33em; border-radius: 0.42em; background: var(--chip); }
+  .tile :global(.ic) { stroke-width: 2.4; }
+  .toast { position: absolute; left: 21.8em; top: 32.6em; display: flex; align-items: center; gap: 0.83em; height: 3.67em; padding: 0 0.5em 0 0.67em; border-radius: 1.17em; white-space: nowrap; }
+  .toast img { width: 2.33em; height: 2.33em; border-radius: 0.42em; }
+  .toast i { width: 0.08em; height: 1.67em; background: var(--w-line); }
+  .undo { display: flex; align-items: baseline; gap: 0.5em; padding: 0 0.83em; font-weight: 600; }
+  .undo small { font-size: 0.92em; font-weight: 400; color: var(--w-fg2); }
+
+  /* macOS menus, in 13 px ems as the window's are 12 px ones. */
+  .menu { position: absolute; left: 18em; top: 20.4em; display: flex; flex-direction: column; padding: 0.4em; border-radius: 0.9em; font-size: 1.083em; color: var(--w-fg); white-space: nowrap; background: light-dark(rgb(246 246 248 / 0.94), rgb(44 44 52 / 0.95)); -webkit-backdrop-filter: blur(3em); backdrop-filter: blur(3em); box-shadow: 0 1.4em 4em var(--sh), 0 0 0 0.08em var(--rim); }
+  .menu :global(.ic) { width: 1.05em; height: 1.05em; stroke-width: 2; opacity: 0.8; }
+  .mi { display: flex; align-items: center; gap: 0.6em; height: 1.85em; padding: 0 0.7em 0 0.6em; border-radius: 0.4em; }
+  .mi.sel { color: #fff; background: #0a64d6; }
+  .mi.sel :global(.ic) { opacity: 1; }
+  .mi :global(.more) { margin-left: auto; padding-left: 1em; box-sizing: content-box; width: 0.8em; }
+  .mh { padding: 0.35em 0.7em 0.15em; font-size: 0.85em; font-weight: 600; color: var(--w-fg2); }
+  .sep { height: 0.08em; margin: 0.3em 0.6em; background: var(--w-line); }
+  .sub { left: 31.8em; top: 19.2em; min-width: 11em; }
+</style>

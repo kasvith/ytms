@@ -141,6 +141,20 @@ export const features = ([
     body: 'Add the Now Playing widget from Edit Widgets on the desktop, or from Notification Center. Small shows the cover, the song and play/pause. Medium adds a moving progress bar with previous and next. Large adds Like and the next four songs in Up Next: click one to play it.',
     points: ['Small, Medium and Large', 'Keeps up with every song change, with no lag', 'Shows nothing about your account'],
   },
+  {
+    id: 'playlists',
+    since: '0.0.11',
+    title: 'Save to a playlist from anywhere',
+    body: 'Click the + beside Like in the player, Now Playing, the mini player or the menu bar, or press ⇧⌘S. Your playlists open with the recent ones first and a checkmark on those that already have the song: a click adds it or takes it out, and a banner says what changed, with Undo. Choose several songs in a list, as in Finder, and save them all at once.',
+    points: ['Choose songs as in Finder: click, ⇧-click, ⌘-click or ⌘A', 'Songs already in a playlist aren’t added twice', 'New Playlist… with ⌘N, the sidebar’s + or in the popover, and Save Queue as Playlist… in Up Next'],
+  },
+  {
+    id: 'links',
+    since: '0.0.11',
+    title: 'Play any YouTube link',
+    body: 'Paste a YouTube or YouTube Music link into Search (⌘F, then ⌘V) and what it points to comes up first: ↩ plays a song or video, or opens an album, playlist or artist. File › Open Link… (⌘U) shows what a link is before it plays, or drag one in from Safari, Messages or Slack: onto the page to play it, onto Up Next to queue it. A link with a time starts there, so a DJ set shared at 47:12 plays from 47:12.',
+    points: ['Songs, videos, Shorts, live streams, albums, playlists, artists and mixes', 'From music.youtube.com, youtube.com and youtu.be', 'A link that can’t play says why: private, removed or not available in your country'],
+  },
 ] as { id: string; since?: string; updated?: string; title: string; body: string; points?: string[] }[]).filter((f) => shipped(f.since));
 
 // Where ytms plugs into macOS.

@@ -2,6 +2,7 @@
 // How-to guides, one per entry in src/data/guides.ts: /guides/youtube-music-app-for-mac/, …
 import Site from '../../layouts/Site.astro';
 import Icon from '../../components/Icon.astro';
+import Keys from '../../components/Keys.astro';
 import InstallCard from '../../components/InstallCard.astro';
 import AppWindow from '../../components/AppWindow.astro';
 import Crossfade from '../../components/Crossfade.astro';
@@ -73,10 +74,10 @@ const fmt = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'n
     {g.sections.map((s) => (
       <section class="mt-12 sm:mt-14">
         <h2 class={h2}>{s.heading}</h2>
-        {s.body?.map((p) => <p class="mt-4 leading-relaxed text-muted sm:text-lg">{p}</p>)}
+        {s.body?.map((p) => <p class="mt-4 leading-relaxed text-muted sm:text-lg"><Keys text={p} /></p>)}
         {s.steps && (
           <ol class="mt-5 list-decimal space-y-2.5 pl-6 leading-relaxed marker:font-semibold marker:text-muted sm:text-lg">
-            {s.steps.map((step) => <li class="pl-1">{step}</li>)}
+            {s.steps.map((step) => <li class="pl-1"><Keys text={step} /></li>)}
           </ol>
         )}
         {s.source && <p class="mt-4 text-sm text-muted">Source: <a href={s.source.href} class="underline underline-offset-4 hover:text-fg">{s.source.label}</a></p>}
