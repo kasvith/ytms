@@ -26,12 +26,13 @@ extension Pages {
         var page = CollectionPage(title: title, subtitle: text(h["subtitle"]) ?? "", artists: artists,
                                   summary: text(h["secondSubtitle"]), thumbnails: thumbs, isAlbum: isAlbum,
                                   tracks: tracks, continuation: token)
+        page.description = text(h["description"]["musicDescriptionShelfRenderer"]["description"])
         // The account's own: an edit header, with who sees it. Its suggestions are the second column's next part.
         let own = head["musicEditablePlaylistDetailHeaderRenderer"]["editHeader"]["musicPlaylistEditHeaderRenderer"]
         if !own.isNull {
             page.isEditable = true
             page.privacy = own["privacy"].string.flatMap(PlaylistPrivacy.init)
-            page.description = text(own["description"])
+            page.description = page.description ?? text(own["description"])
             let second = v["contents"]["twoColumnBrowseResultsRenderer"]["secondaryContents"]["sectionListRenderer"]
             page.suggestions = second["continuations"][0]["nextContinuationData"]["continuation"].string
             let shelf = second["contents"][0]["musicPlaylistShelfRenderer"]

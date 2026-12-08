@@ -197,6 +197,7 @@ public struct CollectionPage: Sendable, Hashable {
     public var isEditable = false
     /// Who sees it, on the account's own playlists.
     public var privacy: PlaylistPrivacy?
+    /// What its owner wrote about it, under its name.
     public var description: String?
     /// For `playlistSuggestions(_:)`: songs YouTube Music suggests for the account's own playlist.
     public var suggestions: String?
