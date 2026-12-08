@@ -50,7 +50,15 @@ final class SongExtras {
         related = nil
         do {
             let id = try await tabIDs(videoID).relatedID
-            let value: RelatedPage? = if let id { try await ytm.related(id) } else { nil }
+            var value: RelatedPage? = if let id { try await ytm.related(id) } else { nil }
+            if value.map({ $0.shelves.isEmpty && $0.about == nil }) ?? true,
+               let similar = try? await ytm.radio(videoID: videoID).tracks.filter({ $0.videoID != videoID }),
+               !similar.isEmpty {
+                // YouTube Music has nothing related (a long live set, an upload): its radio is what's like it, what
+                // its Autoplay plays after it.
+                value = RelatedPage(shelves: [Shelf(title: String(localized: "Similar to this"),
+                                                    items: similar.map(ShelfItem.track))], about: nil)
+            }
             if videoID == self.videoID { related = .success(value) }
         } catch where !Task.isCancelled && videoID == self.videoID {
             related = .failure(error)

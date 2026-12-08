@@ -27,4 +27,9 @@ public struct RelatedPage: Sendable, Hashable {
     public let shelves: [Shelf]
     /// "About the artist", when YouTube Music has it.
     public let about: String?
+
+    public init(shelves: [Shelf], about: String?) {
+        self.shelves = shelves
+        self.about = about
+    }
 }
