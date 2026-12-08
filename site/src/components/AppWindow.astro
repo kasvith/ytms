@@ -11,8 +11,12 @@ interface Props {
   class?: string;
   /** Scroll-driven motion (the hero): the window lies flat as it comes in, then its Home page scrolls. */
   motion?: boolean;
+  /** The sidebar row that's chosen; '' for none (a page that isn't in the sidebar). */
+  current?: string;
+  /** For another page in the window (the default slot in place of Home): what the picture shows. */
+  label?: string;
 }
-const { id, class: cls, motion = false } = Astro.props;
+const { id, class: cls, motion = false, current = 'Home', label } = Astro.props;
 
 type Album = (typeof A)[keyof typeof A];
 const card = (x: Album, kind = 'Album') => ({ t: x.t, s: `${kind} · ${x.a}`, art: x.art, round: false });
@@ -24,7 +28,7 @@ const picks = ([['Home', A.home, true], ['Next to Me', A.surrender], ['As It Was
 const mixes: [string, string][] = [['My Supermix', A.lailonie.art], ['Discover Mix', A.goodbye.art], ['New Release Mix', A.home.art], ['Replay Mix', A.surrender.art], ['Chill Mix', A.solace.art]];
 const forYou = [card(A.fineLine), card(A.solace), card(A.lailonie), card(A.bloom), card(A.harry), card(A.actualLife, 'EP')];
 const nav: ({ head: string } | { label: string; icon: Parameters<typeof Icon>[0]['name']; cur?: boolean })[] = [
-  { label: 'Home', icon: 'home', cur: true },
+  { label: 'Home', icon: 'home' },
   { label: 'Explore', icon: 'explore' },
   { head: 'Library' },
   { label: 'Liked songs', icon: 'like' },
@@ -46,12 +50,12 @@ const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, a
     data-style="toolbar"
     data-glass="on"
     role="img"
-    aria-label="Mock-up of the ytms main window playing Home by Marsh: a glass sidebar with Home, Explore, Library and Playlists, a Home page of mood chips, albums, quick picks, mixes and albums for you, and the player in the style chosen below."
+    aria-label={label ?? "Mock-up of the ytms main window playing Home by Marsh: a glass sidebar with Home, Explore, Library and Playlists, a Home page of mood chips, albums, quick picks, mixes and albums for you, and the player in the style chosen below."}
   >
     <div class="wash" style={`background:${now.art}`}></div>
     <div class="wash-fade"></div>
 
-    <div class="content">
+    {Astro.slots.has('default') ? <div class="content"><slot /></div> : <div class="content">
       <div class="chips">
         {moods.map((m, i) => <span class:list={['chip', i === 0 ? 'tint' : 'g']}><span class="t13 w5">{m}</span></span>)}
       </div>
@@ -109,7 +113,7 @@ const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, a
           ))}
         </div>
       </section>
-    </div>
+    </div>}
 
     <div class="topblur"></div>
 
@@ -120,7 +124,7 @@ const now = { t: nowPlaying.t, s: `${nowPlaying.a} — ${nowPlaying.album.t}`, a
         'head' in n ? (
           <div class="nav-head t11 w6 dim">{n.head}</div>
         ) : (
-          <div class:list={['nav-item', { cur: n.cur }]}><Icon name={n.icon} /><span class="t13 ell">{n.label}</span></div>
+          <div class:list={['nav-item', { cur: n.label === current }]}><Icon name={n.icon} /><span class="t13 ell">{n.label}</span></div>
         ),
       )}
 

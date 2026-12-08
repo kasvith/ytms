@@ -12,6 +12,7 @@ import Widgets from '../components/Widgets.astro';
 import SavePlaylist from '../components/SavePlaylist.astro';
 import LinkPlay from '../components/LinkPlay.astro';
 import PlaylistBuilder from '../components/PlaylistBuilder.astro';
+import ArtistPages from '../components/ArtistPages.astro';
 import InstallCard from '../components/InstallCard.astro';
 import MiniPlayer from '../components/MiniPlayer.astro';
 import ReleaseNotes from '../components/ReleaseNotes.astro';
@@ -163,6 +164,7 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
             {f.id === 'playlists' && <div><SavePlaylist /></div>}
             {f.id === 'links' && <LinkPlay />}
             {f.id === 'builder' && <div><PlaylistBuilder /></div>}
+            {f.id === 'artists' && <div><ArtistPages /></div>}
           </article>
         ))}
       </div>

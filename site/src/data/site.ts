@@ -156,6 +156,13 @@ export const features = ([
     points: ['Every change shows at once, while YouTube Music catches up', 'Sort by YouTube Music’s own orders, saved on the playlist', 'Rename, Copy Link, Share or Delete Playlist… from its row in the sidebar'],
   },
   {
+    id: 'artists',
+    since: '0.0.12',
+    title: 'Artists, channels and podcasts',
+    body: 'An artist’s page puts their latest video big beside Top songs, with the next ones under them. Labels, podcasters and YouTubers get a page of their own: the channel’s banner across the top, Subscribe, and its latest episodes first. A podcast’s page lists its episodes with their lengths, under the channel that makes it, and an episode or a channel’s video plays on its own, with Autoplay after it.',
+    points: ['Top songs beside the latest video, shown big', 'A channel’s banner, Latest episodes and videos', 'Podcast episodes play like songs, credited to their channel'],
+  },
+  {
     id: 'links',
     since: '0.0.11',
     title: 'Play any YouTube link',

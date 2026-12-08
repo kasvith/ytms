@@ -1,0 +1,265 @@
+---
+// Artist, channel and podcast pages (0.0.12) in the app's own window (AppWindow: glass sidebar, toolbar player),
+// as the app draws them (ArtistHero, ArtistTopSongs, LatestVideo, ChannelHero, CollectionView) and as the app
+// canvas's boards "Artist page — videos get room" and "A channel's page" were approved. "Artist": Linkin Park,
+// Top songs beside their latest video. "Channel": Lofi Girl's banner, Subscribe and ⋯, Latest episodes first.
+// "Podcast": The Anjunadeep Edition's episodes, credited to its channel. Real names, pictures and lengths from
+// YouTube Music's public pages. The window is the app's narrowest, 980 pt, cropped after the gear, so the page is
+// big enough to read and still has the room the latest video's 400 pt needs; the pages are in 13 pt ems (font-size
+// 1.3em of the window's 10 pt).
+import AppWindow from './AppWindow.astro';
+import Icon from './Icon.astro';
+import { albums as A } from '../data/site';
+
+const top = [
+  ['In the End', 'lp-in-the-end'],
+  ['Numb', 'lp-numb'],
+  ['Somewhere I Belong', 'lp-somewhere-i-belong'],
+  ["What I’ve Done", 'lp-what-ive-done'],
+  ['Faint', 'lp-faint'],
+];
+// The next four of their Videos, under Top songs and the newest (YouTube Music gives no lengths for these).
+const videos = [
+  ['Break Collapse/Interlude - Unshatter Film Soundtrack (Live in São Paulo)', '5qJ4lBwxSHs'],
+  ['In the End', 'eVTXPUF4Oz4'],
+  ['Numb', 'kXYiU_JCYtU'],
+  ['Somewhere I Belong', 'zsCD5XCu6CM'],
+];
+// Lofi Girl's Latest episodes, with their lengths, and its Videos: with no Top songs, the newest big and the
+// next four two by two beside it.
+const latest = [
+  ['christmas lofi 🎄 8 hours of cozy holiday music', '8:00:00', 'suoo5_h3KWU', '567K views • 6d ago'],
+  ['a rainy night 🌧️ lofi rain for deep focus', '8:00:00', 'nx32Ue0AAA0', '702K views • Nov 19'],
+];
+const channelVideos = [
+  ['Powfu x Lofi Girl - until i lose my hearing.', 'svrhLWphSo4'],
+  ['Powfu x Lofi Girl - after', 'Eh5eUKfL3HA'],
+  ['Powfu x Lofi Girl - bridge to my heart', 'ux2P_nU8aD0'],
+  ['Powfu x Lofi Girl - the songbird and the bookworm', 'hjeC2lbckoE'],
+];
+const ep = (n: string, t: string, len: string, id: string) => ({ t: `The Anjunadeep Edition ${n} with ${t}`, len, src: `/art/ep/${id}.jpg` });
+const episodes = [
+  ep('621', 'Anyasa', '1:02:00', '5gEf7JqogHg'),
+  ep('619', 'Tim Green', '1:00:00', 'cF32kuo1ZE0'),
+  ep('615', 'Dusky (Live at Explorations)', '1:01:00', 'UpdL4iBmwvw'),
+  ep('614', 'Hybrid', '1:01:00', '2RvgUacOJjc'),
+  ep('613', 'Eric Luttrell (Live at Explorations)', '1:56:00', 'eU5W_Y8YXEQ'),
+  ep('612', 'josh & sam who are twins', '1:00:00', 'j4vHSb_UK6g'),
+  ep('611', 'CRi (Live at Explorations)', '1:56:00', 'ICMYYVK6ZU0'),
+  ep('610', 'Dom Donnelly (Live at Explorations)', '1:43:00', 'rRjU_lAa_0A'),
+  ep('609', 'Maty Owl', '59:00', 'V4UH96UHkes'),
+  ep('607', 'Esteble', '58:00', 'MAhJwd5cSQY'),
+];
+const dots = '<circle cx="6" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="18" cy="12" r="1.6" />';
+const radio = 'M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8';
+---
+
+<div class="scene relative w-full overflow-hidden rounded-2xl sm:rounded-3xl">
+  <div id="artist-demo" class="stage" data-mode="artist">
+    <img loading="lazy" class="wash" src={A.home.src} alt="" />
+    <AppWindow class="pw" current="" label={`The ytms window on three kinds of page, with Home by Marsh playing in the toolbar. Artist: Linkin Park, their picture over a blur of their banner with Play, Shuffle, Radio and Subscribe, Top songs beside their latest video, shown big. Channel: Lofi Girl, its banner across the top, its round picture, Channel, Subscribe, and its Latest episodes first. Podcast: The Anjunadeep Edition by Anjunadeep, its episodes with their lengths.`}>
+      <div class="pages">
+        <!-- Artist: the head over a blur of their banner, then Top songs beside the latest video. -->
+        <div class="page artist">
+          <div class="hero">
+            <img loading="lazy" class="bg" src="/art/linkin-park-banner.jpg" alt="" />
+            <img loading="lazy" class="pic" src="/art/linkin-park.jpg" alt="" />
+            <div class="info">
+              <span class="kick">Artist</span>
+              <b class="name">Linkin Park</b>
+              <span class="dim">191M monthly audience · 25.6M subscribers</span>
+              <div class="btns">
+                <span class="bt play"><Icon name="play" class="ic fill" />Play</span>
+                <span class="bt"><Icon name="shuffle" />Shuffle</span>
+                <span class="bt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1.8" class="dot" /><path d={radio} /></svg>Radio</span>
+                <span class="bt">Subscribe</span>
+                <span class="bt round"><svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true" set:html={dots} /></span>
+              </div>
+            </div>
+          </div>
+          <div class="pair">
+            <div class="top">
+              <div class="h"><b>Top songs</b><span class="all">See all</span></div>
+              {top.map(([t, f]) => <span class="song"><img loading="lazy" src={`/art/${f}.jpg`} alt="" />{t}</span>)}
+            </div>
+            <div class="latest">
+              <div class="h"><b>Latest video</b></div>
+              <span class="vid big">
+                <img loading="lazy" src="/art/ep/moBfszFIlZU.jpg" alt="" />
+                <span class="cap"><b>Casualty [Live in São Paulo] (Official Visualizer) - Linkin Park</b><span>Linkin Park</span></span>
+              </span>
+            </div>
+          </div>
+          <div class="h big"><b>Videos</b><span class="all">See all</span></div>
+          <div class="cards four">
+            {videos.map(([t, id]) => (
+              <span class="card"><span class="vid"><img loading="lazy" src={`/art/ep/${id}.jpg`} alt="" /></span><b class="two">{t}</b><span class="dim">Linkin Park</span></span>
+            ))}
+          </div>
+        </div>
+
+        <!-- Channel: its banner as it is, the round picture over its lower edge, Subscribe and ⋯, no Play. -->
+        <div class="page channel">
+          <div class="chero">
+            <img loading="lazy" class="banner" src="/art/lofi-girl-banner.jpg" alt="" />
+            <div class="cid">
+              <img loading="lazy" class="avatar" src="/art/lofi-girl.jpg" alt="" />
+              <div class="info">
+                <span class="kick">Channel</span>
+                <b class="name small">Lofi Girl</b>
+                <span class="dim">15.8M subscribers</span>
+              </div>
+              <div class="btns end">
+                <span class="bt">Subscribe</span>
+                <span class="bt round"><svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true" set:html={dots} /></span>
+              </div>
+            </div>
+          </div>
+          <div class="h big"><b>Latest episodes</b><span class="all">See all</span></div>
+          <div class="cards">
+            {latest.map(([t, len, id, note]) => (
+              <span class="card">
+                <span class="vid"><img loading="lazy" src={`/art/ep/${id}.jpg`} alt="" /><span class="len">{len}</span></span>
+                <b>{t}</b><span class="dim">{note}</span>
+              </span>
+            ))}
+          </div>
+          <div class="pair wide">
+            <div class="latest grow">
+              <div class="h big0"><b>Latest video</b></div>
+              <span class="vid big">
+                <img loading="lazy" src="/art/ep/1P5BSm_oFJg.jpg" alt="" />
+                <span class="cap"><b>Lofi Girl - Snowman (Music Video)</b><span>Lofi Girl</span></span>
+              </span>
+            </div>
+            <div class="grow">
+              <div class="h big0"><b>Videos</b><span class="all">See all</span></div>
+              <div class="cards">
+                {channelVideos.map(([t, id]) => (
+                  <span class="card"><span class="vid"><img loading="lazy" src={`/art/ep/${id}.jpg`} alt="" /></span><b class="two">{t}</b><span class="dim">Lofi Girl</span></span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Podcast: its page as an album's, its channel under the title, the episodes with their lengths. -->
+        <div class="page podcast">
+          <div class="head">
+            <img loading="lazy" class="cover" src="/art/anjunadeep-edition.jpg" alt="" />
+            <div class="info">
+              <span class="kick">Podcast</span>
+              <b class="title">The Anjunadeep Edition</b>
+              <span class="by">Anjunadeep</span>
+              <div class="btns">
+                <span class="bt play"><Icon name="play" class="ic fill" />Play</span>
+                <span class="bt"><Icon name="shuffle" />Shuffle</span>
+                <span class="bt round"><svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true" set:html={dots} /></span>
+              </div>
+            </div>
+          </div>
+          <div class="tbl">
+            <div class="tr th"><span>Title</span><span>Artist</span><span>Time</span></div>
+            {episodes.map((e) => (
+              <div class="tr">
+                <span class="tt"><img loading="lazy" src={e.src} alt="" />{e.t}</span><span>Anjunadeep</span><span class="len">{e.len}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </AppWindow>
+  </div>
+</div>
+<div role="group" aria-label="Page" class="seg mt-4 w-max">
+  <button type="button" data-set="mode=artist" data-target="artist-demo" aria-pressed="true">Artist</button>
+  <button type="button" data-set="mode=channel" data-target="artist-demo" aria-pressed="false">Channel</button>
+  <button type="button" data-set="mode=podcast" data-target="artist-demo" aria-pressed="false">Podcast</button>
+</div>
+
+<style>
+  .stage { position: relative; aspect-ratio: 600 / 450; font-size: calc(100cqw / 100); overflow: hidden; }
+  .wash { position: absolute; inset: -25%; width: 150%; height: 150%; max-width: none; object-fit: cover; filter: blur(6em) saturate(1.5); opacity: 0.7; }
+  /* The app's window at its narrowest, 980 pt (1em = 10 pt = 1.03 of the stage's), going on past the right edge
+     after the gear and past the bottom. The page's right edge (and the podcast's lengths) stays in. */
+  .stage :global(.pw) { position: absolute; left: 1.2em; top: 1.45em; width: 100.94em; }
+  /* The account button is past the edge: hidden, so no sliver of it shows. */
+  .stage :global(.pw .b.avatar) { visibility: hidden; }
+  .stage :global(.pw .win) { aspect-ratio: auto; height: 86em; font-size: calc(100cqw / 98); }
+  /* The now-playing capsule at its narrowest (200 pt), as the toolbar makes room in a narrow window. */
+  .stage :global(.pw .lcd) { width: 20.4em; flex: none; }
+
+  /* The pages in 13 pt ems. They share a place and fade into each other. */
+  .pages { display: grid; font-size: 1.3em; }
+  .page { grid-area: 1 / 1; display: flex; flex-direction: column; min-width: 0; transition: opacity 0.3s, translate 0.3s; }
+  [data-mode="artist"] :is(.channel, .podcast), [data-mode="channel"] :is(.artist, .podcast), [data-mode="podcast"] :is(.artist, .channel) { opacity: 0; translate: 0 0.5em; pointer-events: none; }
+  .pages :global(.ic) { width: 1em; height: 1em; stroke-width: 2.2; }
+  .pages :global(.ic.fill) { fill: currentColor; stroke: none; }
+  .ic .dot { fill: currentColor; stroke: none; }
+  .dim, .kick, .th, .tr > span:not(.tt) { color: var(--w-fg2); }
+
+  .info { display: flex; flex-direction: column; gap: 0.3em; min-width: 0; white-space: nowrap; }
+  .kick { font-size: 0.92em; font-weight: 600; }
+  .name { font-size: 3.4em; font-weight: 800; line-height: 1.1; }
+  .name.small { font-size: 2.77em; }
+  .btns { display: flex; align-items: center; gap: 0.6em; margin-top: 0.5em; }
+  .btns.end { margin: 0 0 0.6em auto; }
+  .bt { display: inline-flex; align-items: center; gap: 0.4em; height: 2.3em; padding: 0 0.95em; border-radius: 1.15em; font-weight: 600; background: var(--chip); box-shadow: 0 0 0 0.06em var(--w-line); }
+  .bt.play { color: #fff; background: var(--ac); box-shadow: none; }
+  .bt.round { width: 2.3em; padding: 0; justify-content: center; }
+  .h { display: flex; align-items: center; justify-content: space-between; min-height: 2.15em; margin-bottom: 0.3em; }
+  .h b { font-size: 1.3em; }
+  .h.big { margin: 2.15em 0 0.8em; }
+  .h.big b { font-size: 1.7em; }
+  .all { display: inline-flex; align-items: center; height: 2.15em; padding: 0 0.95em; border-radius: 1.08em; font-size: 0.92em; font-weight: 600; background: var(--chip); }
+
+  /* Artist: 300 pt of head, their picture 150 pt round over a blur of it that fades into the page. */
+  .hero { position: relative; display: flex; align-items: flex-end; gap: 1.7em; min-height: 23em; padding: 0 1.85em 1.7em; box-sizing: border-box; border-radius: 1.7em; overflow: hidden; }
+  .hero .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; scale: 1.4; filter: blur(2.3em) saturate(1.3) brightness(0.7); -webkit-mask-image: linear-gradient(#000 30%, transparent); mask-image: linear-gradient(#000 30%, transparent); }
+  .pic { position: relative; width: 11.5em; height: 11.5em; flex: none; border-radius: 50%; object-fit: cover; box-shadow: 0 1.1em 1.5em rgb(0 0 0 / 0.45); }
+  .hero .info { position: relative; }
+  .pair { display: flex; gap: 2.15em; margin-top: 2.15em; }
+  .pair.wide { gap: 1.85em; }
+  .grow, .latest.grow { flex: 1; min-width: 0; width: auto; }
+  .h.big0 { margin-bottom: 0.47em; }
+  .h.big0 b { font-size: 1.7em; }
+  .top { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .song { display: flex; align-items: center; gap: 0.92em; height: 3.54em; padding: 0 0.46em; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .song img { width: 2.6em; height: 2.6em; flex: none; border-radius: 0.38em; }
+  .latest { width: 30.8em; flex: none; display: flex; flex-direction: column; gap: 0.47em; }
+  .vid { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 0.62em; background: #000; }
+  .vid img { width: 100%; height: 100%; object-fit: cover; }
+  .vid.big { border-radius: 0.92em; }
+  .cap { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; gap: 0.23em; padding: 3em 1.23em 1.08em; color: #fff; background: linear-gradient(transparent, rgb(0 0 0 / 0.75)); }
+  .cap b { font-size: 1.15em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .cap span { font-size: 0.92em; opacity: 0.8; }
+
+  /* Channel: the banner 210 pt tall, sharp, fading out over its lower half; the picture 104 pt round over it. */
+  .chero { border-radius: 1.7em; overflow: hidden; }
+  .banner { display: block; width: 100%; height: 16.15em; object-fit: cover; -webkit-mask-image: linear-gradient(#000 50%, transparent); mask-image: linear-gradient(#000 50%, transparent); }
+  .cid { position: relative; display: flex; align-items: flex-end; gap: 1.4em; margin-top: -3.54em; padding: 0 1.85em; }
+  .avatar { width: 8em; height: 8em; flex: none; border-radius: 50%; box-shadow: 0 0 0 0.23em var(--w-bg), 0 0.77em 1.15em rgb(0 0 0 / 0.4); }
+  .cid .info { padding-bottom: 0.3em; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 1.08em; }
+  .cards.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .card b.two { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .card { display: flex; flex-direction: column; gap: 0.38em; min-width: 0; }
+  .card b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .dim { margin-top: -0.23em; font-size: 0.92em; }
+  .len { font-variant-numeric: tabular-nums; }
+  .vid .len { position: absolute; right: 0.46em; bottom: 0.46em; padding: 0.08em 0.46em; border-radius: 0.38em; font-size: 0.85em; font-weight: 600; color: #fff; background: rgb(0 0 0 / 0.65); }
+
+  /* Podcast: the head of an album's page (188 pt cover), the channel under the title in the accent colour. */
+  .head { display: flex; align-items: flex-end; gap: 1.85em; margin-bottom: 1.6em; }
+  .cover { width: 14.5em; height: 14.5em; flex: none; border-radius: 0.77em; box-shadow: 0 1.2em 1.5em rgb(0 0 0 / 0.3); }
+  .title { font-size: 2.46em; font-weight: 800; line-height: 1.15; }
+  .by { font-size: 1.15em; font-weight: 600; color: var(--ac); }
+  .tbl { display: flex; flex-direction: column; margin: 0 -0.5em; }
+  .tr { display: grid; grid-template-columns: 1.5fr 1fr 4.3em; gap: 1em; align-items: center; height: 3.54em; padding: 0 0.5em; border-radius: 0.45em; white-space: nowrap; }
+  .tr > span { overflow: hidden; text-overflow: ellipsis; }
+  .tr > .len, .th > span:last-child { text-align: right; }
+  .tr:nth-child(odd):not(.th) { background: light-dark(rgb(0 0 0 / 0.025), rgb(255 255 255 / 0.03)); }
+  .th { height: 1.9em; border-bottom: 0.08em solid var(--w-line); border-radius: 0; font-size: 0.88em; font-weight: 600; }
+  .tt { display: flex; align-items: center; gap: 0.77em; font-weight: 500; }
+  .tt img { width: 2.46em; height: 2.46em; flex: none; border-radius: 0.31em; object-fit: cover; }
+</style>
