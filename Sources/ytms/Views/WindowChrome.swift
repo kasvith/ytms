@@ -13,6 +13,8 @@ struct Sidebar: View {
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
     @Environment(Player.self) private var player
     @State private var signingIn = false
+    /// The Playlists heading's +: the New Playlist sheet, for an empty one.
+    @State private var makingPlaylist = false
     /// Bumped by ⌘F to put the cursor in the search field.
     @State private var searchFocusRequest = 0
 
@@ -33,11 +35,9 @@ struct Sidebar: View {
                         row(.artists, "Artists", "person")
                         row(.history, "History", "clock")
                         row(.downloads, "Downloads", "arrow.down.to.line")
-                        if !account.playlists.isEmpty {
-                            heading("Playlists")
-                            ForEach(account.playlists, id: \.browseID) { playlist in
-                                row(.collection(playlist.browseID), Text(verbatim: playlist.title), "music.note.list")
-                            }
+                        PlaylistsHeading(newPlaylist: newPlaylist)
+                        ForEach(account.playlists, id: \.browseID) { playlist in
+                            row(.collection(playlist.browseID), Text(verbatim: playlist.title), "music.note.list")
                         }
                     } else {
                         signInOffer.padding(.top, 14)
@@ -51,6 +51,7 @@ struct Sidebar: View {
         .padding(.vertical, 14)
         .frame(maxHeight: .infinity, alignment: .top)
         .modifier(PlayerSurface(cornerRadius: 22))
+        .sheet(isPresented: $makingPlaylist) { NewPlaylistSheet() }
         .sheet(isPresented: $signingIn) {
             SignInView { cookies in Task { await account.signIn(cookies: cookies) } }
         }
@@ -76,6 +77,8 @@ struct Sidebar: View {
                 .accessibilityHidden(true)
         }
     }
+
+    private func newPlaylist() { makingPlaylist = true }
 
     /// A top hit from the search suggestions: a song plays, an artist or album opens.
     private func open(_ hit: ShelfItem) {

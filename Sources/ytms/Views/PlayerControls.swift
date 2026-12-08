@@ -26,13 +26,14 @@ struct TransportButtons: View {
     }
 }
 
-/// The song now playing, as in Music: cover, title and artist, a like button, and a thin progress line
+/// The song now playing, as in Music: cover, title and artist, Save to Playlist and Like, and a thin progress line
 /// along the bottom. Under the pointer the artist line turns into the scrubber, with the times either
 /// side (SongScrubber); with VoiceOver or Switch Control on, it stays. Clicking the song opens Now Playing.
 struct NowPlayingLCD: View {
     /// Where the cover flies to and from Now Playing's.
     let cover: Namespace.ID
     @Environment(Player.self) private var player
+    @Environment(Account.self) private var account
     @Environment(\.showsNowPlaying) private var showsNowPlaying
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
@@ -72,6 +73,9 @@ struct NowPlayingLCD: View {
                         .transition(.opacity)
                 }
             }
+            SaveToPlaylistButton(song: player.current, answersShortcut: showsNowPlaying?.wrappedValue != true)
+                .buttonStyle(.borderless)
+                .frame(width: 28, height: 28)
             LikeButton(videoID: player.current?.videoID)
                 .buttonStyle(.borderless)
                 .frame(width: 28, height: 28)
@@ -82,7 +86,7 @@ struct NowPlayingLCD: View {
         .overlay(alignment: .bottom) {
             SeekBar(thickness: 2, height: 9)
                 .padding(.leading, 47)
-                .padding(.trailing, 41)
+                .padding(.trailing, account.isSignedIn ? 77 : 41)   // up to the + (signed in) or Like
                 .allowsHitTesting(false)   // the scrubber is the handle; this only shows the way
                 .accessibilityHidden(true)
                 .opacity(showsScrubber ? 0 : 1)

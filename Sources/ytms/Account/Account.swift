@@ -41,6 +41,8 @@ final class Account {
     private(set) var hasRestored = false
     /// The search field's Recent, this account's.
     let searches = RecentSearches()
+    /// Save to Playlist: its Recent, which playlists hold a song, the banner after a change.
+    @ObservationIgnored private(set) lazy var saver = PlaylistSaver(account: self)
 
     /// Signs back in with the saved session. Off the main thread: a Keychain read can wait on
     /// macOS's "allow access" dialog (every rebuild while ad-hoc signed), and the UI mustn't.
@@ -110,35 +112,27 @@ final class Account {
         }
     }
 
-    /// Adds a song to one of the account's playlists. One it has already isn't added again: YouTube
-    /// Music refuses it, and the alert says so.
-    func add(_ track: Track, to playlist: PlaylistCard) async {
-        do {
-            if try await ytm.addToPlaylist(playlist.browseID, videoID: track.videoID) {
-                devLog("added \(track.videoID) to \(playlist.browseID)")
-            } else {
-                devLog("\(track.videoID) is in \(playlist.browseID) already")
-                problem = "“\(track.title)” is already in “\(playlist.title)”."
-            }
-        } catch {
-            fail("add \(track.videoID) to \(playlist.browseID)", error)
-        }
-    }
-
-    /// Makes a playlist with a song in it, then reads the playlists again so the sidebar lists it.
-    func createPlaylist(title: String, description: String, privacy: PlaylistPrivacy, with track: Track) async {
+    /// Makes a playlist, with a song in it or empty, then reads the playlists again so the sidebar lists it
+    /// (first, while YouTube Music doesn't list it yet). Nil, and the alert says why, if YouTube says no.
+    func createPlaylist(title: String, description: String, privacy: PlaylistPrivacy,
+                        videoID: String? = nil) async -> PlaylistCard? {
         do {
             let id = try await ytm.createPlaylist(title: title, description: description, privacy: privacy,
-                                                  videoIDs: [track.videoID])
-            devLog("created playlist \(id) with \(track.videoID)")
-            try await loadPlaylists()
+                                                  videoIDs: videoID.map { [$0] } ?? [])
+            devLog("created playlist \(id) with \(videoID ?? "no songs")")
+            try? await loadPlaylists()
+            if let listed = playlists.first(where: { $0.browseID == "VL" + id }) { return listed }
+            let made = PlaylistCard(browseID: "VL" + id, title: title, subtitle: "", thumbnails: [], isEditable: true)
+            playlists.insert(made, at: 0)
+            return made
         } catch {
-            fail("new playlist with \(track.videoID)", error)
+            fail("new playlist with \(videoID ?? "no songs")", error)
+            return nil
         }
     }
 
     /// A change YouTube didn't make: in the log, and in the account's alert.
-    private func fail(_ what: String, _ error: any Error) {
+    func fail(_ what: String, _ error: any Error) {
         devLog("\(what) failed: \(error.localizedDescription)")
         problem = error.localizedDescription
     }
@@ -159,6 +153,7 @@ final class Account {
         liked = nil
         likedIDs = []
         playlists = []
+        saver.forget()
         isSignedIn = false
         await ytm.setAuth(nil)
     }

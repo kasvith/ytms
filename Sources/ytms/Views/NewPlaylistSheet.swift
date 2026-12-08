@@ -1,10 +1,12 @@
 import SwiftUI
 import YTMKit
 
-/// New Playlist, from a song's menu: its title, description and who can see it. The song goes in it.
+/// New Playlist: its title, description and who can see it. From a song's menu the song goes in it; from
+/// the sidebar's + it's made empty and opens.
 struct NewPlaylistSheet: View {
-    let track: Track
+    var track: Track?
     @Environment(Account.self) private var account
+    @Environment(\.page) private var page
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var details = ""
@@ -40,11 +42,21 @@ struct NewPlaylistSheet: View {
 
     private func cancel() { dismiss() }
 
-    /// Closes at once; YouTube's answer comes later, a failure as the account's alert.
+    /// Closes at once; YouTube's answer comes later (the banner, or the new playlist's page), a failure as
+    /// the account's alert.
     private func create() {
         let account = self.account, title = trimmedTitle, details = self.details, privacy = self.privacy
-        let track = self.track
-        Task { await account.createPlaylist(title: title, description: details, privacy: privacy, with: track) }
+        let page = self.page
+        if let track {
+            let song = QueueItem(track)
+            Task { await account.saver.create(title: title, description: details, privacy: privacy, with: song) }
+        } else {
+            Task {
+                guard let made = await account.createPlaylist(title: title, description: details, privacy: privacy)
+                else { return }
+                page?.wrappedValue = .collection(made.browseID)
+            }
+        }
         dismiss()
     }
 }

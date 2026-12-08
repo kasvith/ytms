@@ -8,6 +8,7 @@ struct CollectionView: View {
     @State private var page: CollectionPage?
     @State private var tracks: [Track] = []
     @State private var error: String?
+    @Environment(Account.self) private var account
 
     var body: some View {
         ScrollView {
@@ -35,7 +36,8 @@ struct CollectionView: View {
         }
         .navigationTitle(page?.title ?? "")
         .environment(\.playOrigin, page.map(card))
-        .task(id: browseID) { await load() }
+        // Again after a song is saved to it or taken out here; the old page stays up meanwhile.
+        .task(id: "\(browseID) \(account.saver.revision(of: browseID))") { await load() }
     }
 
     /// Its card in Recently played: "Album • Marsh", "Playlist • its owner".

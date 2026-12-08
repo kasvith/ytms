@@ -100,6 +100,7 @@ struct YTMSApp: App {
         .defaultLaunchBehavior(Self.opensMiniPlayer ? .suppressed : .presented)
         .commands {
             PlayerCommands(player: player)
+            SaveToPlaylistCommands(player: player, account: account)
             UpdateCommands(updates: updates)
         }
         // Its level and Spaces follow its ⋯ menu (MiniPlayerWindowStyle). Back at launch if it was open
@@ -165,6 +166,7 @@ struct YTMSApp: App {
         guard let scope else { return }
         player.recent.scope(to: scope)
         account.searches.scope(to: scope)
+        account.saver.scope(to: scope)
     }
 
     /// Downloads, the account and its playlists, once per launch, from whichever window opens first.

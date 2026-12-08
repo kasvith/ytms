@@ -10,10 +10,12 @@ struct MiniPlayerCover: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     @State private var hovering = false
+    /// Save to Playlist is open: the controls stay, or the + it hangs from would go with them.
+    @State private var saving = false
 
     var body: some View {
         let song = player.current
-        let showsControls = hovering || voiceOver || switchControl || song == nil
+        let showsControls = hovering || saving || voiceOver || switchControl || song == nil
         // The art behind, so a wide one (a live set's video still) fills the square without widening it.
         Color.clear
             .frame(width: 280, height: 280)
@@ -94,6 +96,9 @@ struct MiniPlayerCover: View {
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                SaveToPlaylistButton(song: player.current, arrowEdge: .top, isOpen: $saving)
+                    .font(.system(size: 15))
+                    .buttonStyle(GlyphButtonStyle(size: 28))
                 LikeButton(videoID: player.current?.videoID)
                     .font(.system(size: 15))
                     .buttonStyle(GlyphButtonStyle(size: 28))

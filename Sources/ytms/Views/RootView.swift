@@ -27,10 +27,13 @@ struct RootView: View {
     @State private var showsUpNext = false
     @State private var showsNowPlaying = false
     @State private var isFullScreen = false
+    /// ⇧⌘S: the + of the player on screen opens Save to Playlist.
+    @State private var savesToPlaylist = false
     /// Full screen's window buttons coming down with the menu bar.
     @State private var reveal = FullScreenReveal()
     @Environment(Account.self) private var account
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.undoManager) private var undoManager
     @State private var query = ""
     @State private var submittedQuery = ""
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
@@ -81,6 +84,9 @@ struct RootView: View {
                     }
                 }
                 .animation(.spring(duration: 0.4, bounce: 0.2), value: selection)
+                .overlay(alignment: .bottom) {   // above the floating bar, centred under the page
+                    if !showsNowPlaying { PlaylistChangeBanner().padding(.bottom, 22) }
+                }
                 // As in the design, the floating bar runs the whole width, under Up Next too.
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if style == .bar { PlayerBar(showsUpNext: $showsUpNext, cover: cover) }
@@ -138,12 +144,19 @@ struct RootView: View {
             }
         }
         .animation(.spring(duration: 0.4, bounce: 0.15), value: showsNowPlaying)
+        .overlay(alignment: .bottom) {
+            if showsNowPlaying { PlaylistChangeBanner().padding(.bottom, 22) }
+        }
         .environment(\.showsNowPlaying, $showsNowPlaying)
         .environment(\.isFullScreen, isFullScreen)
         .environment(reveal)
         .environment(\.page, $selection)
+        .environment(\.saveToPlaylistRequest, $savesToPlaylist)
         .sheet(item: Bindable(account).newPlaylistSong, content: NewPlaylistSheet.init)
         .focusedSceneValue(\.nowPlaying, $showsNowPlaying)
+        .focusedSceneValue(\.saveToPlaylist, $savesToPlaylist)
+        // Save to Playlist's changes go on this window's undo list, wherever they were made.
+        .onChange(of: undoManager, initial: true) { account.saver.undoManager = undoManager }
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: .devUI)) { note in
             let ask = note.userInfo ?? [:]

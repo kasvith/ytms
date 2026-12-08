@@ -28,6 +28,7 @@ import Testing
         #expect(JSON.object(body) == [
             "title": "Road trip", "description": "For bdriving/b", "privacyStatus": "UNLISTED", "videoIds": ["vid1"],
         ], "< and > dropped: YouTube Music fails on them")
+        #expect(YTMClient.createBody(title: "Empty", description: "", privacy: .private, videoIDs: [])["videoIds"] == nil)
     }
 
     @Test func addAnswers() throws {
@@ -41,6 +42,26 @@ import Testing
         ]]]]]
         #expect(try YTMClient.added(toast) == false)
         #expect(throws: EditRefused(status: "STATUS_FAILED")) { try YTMClient.added(["status": "STATUS_FAILED"]) }
+    }
+
+    @Test func removeBody() {
+        #expect(JSON.object(YTMClient.removeBody(playlistID: "VLPLabc", videoID: "vid1")) == [
+            "playlistId": "PLabc",
+            "actions": [["action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID", "removedVideoId": "vid1"]],
+        ], "by the song alone: no entry id needed")
+    }
+
+    /// youtube.com's Save to playlist: every playlist, ticked or not, nested where the dialog puts them.
+    @Test func playlistsHoldingTheSong() {
+        let option = { (id: String, has: String) -> JSON in
+            ["playlistAddToOptionRenderer": ["playlistId": .string(id), "containsSelectedVideos": .string(has)]]
+        }
+        let answer: JSON = ["contents": [["addToPlaylistRenderer": ["playlists": [
+            option("PLa", "ALL"), option("VLPLb", "ALL"), option("PLc", "NONE"),
+        ]]]]]
+        #expect(YTMClient.holding(answer) == ["PLa", "PLb"], "ticked ones, without VL")
+        #expect(YTMClient.holding(["contents": [["addToPlaylistRenderer": ["playlists": [option("PLc", "NONE")]]]]]) == [])
+        #expect(YTMClient.holding(["contents": []]) == nil, "no playlists listed: no answer, not none")
     }
 
     @Test func createAnswers() throws {

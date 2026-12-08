@@ -26,6 +26,9 @@ struct SidebarPlayerCard: View {
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                SaveToPlaylistButton(song: player.current, arrowEdge: .top,
+                                     answersShortcut: showsNowPlaying?.wrappedValue != true)
+                    .buttonStyle(GlyphButtonStyle(size: 28))
                 LikeButton(videoID: player.current?.videoID)
                     .buttonStyle(GlyphButtonStyle(size: 28))
             }

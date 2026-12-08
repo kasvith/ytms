@@ -185,6 +185,8 @@ private struct PlayerColumn: View {
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                SaveToPlaylistButton(song: player.current, answersShortcut: true)
+                    .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))
                 LikeButton(videoID: player.current?.videoID)
                     .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))
                 MoreMenu(item: player.current)

@@ -1,15 +1,17 @@
 import SwiftUI
 
 /// The mini player's strip, for a corner of the screen: the cover, the song, Play and Next, with a
-/// hairline of progress along the bottom. Under the pointer it adds Like, Previous and ⋯.
+/// hairline of progress along the bottom. Under the pointer it adds Save to Playlist, Like, Previous and ⋯.
 struct MiniPlayerStrip: View {
     @Environment(Player.self) private var player
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     @State private var hovering = false
+    /// Save to Playlist is open: the + it hangs from stays.
+    @State private var saving = false
 
     var body: some View {
-        let showsMore = hovering || voiceOver || switchControl
+        let showsMore = hovering || saving || voiceOver || switchControl
         HStack(spacing: 8) {
             ArtworkView(url: player.current?.artworkURL)
                 .frame(width: 44, height: 44)
@@ -27,6 +29,8 @@ struct MiniPlayerStrip: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 2)
             if showsMore {
+                SaveToPlaylistButton(song: player.current, isOpen: $saving)
+                    .buttonStyle(GlyphButtonStyle(size: 28))
                 LikeButton(videoID: player.current?.videoID)
                     .buttonStyle(GlyphButtonStyle(size: 28))
                 Button("Previous", systemImage: "backward.fill", action: player.previous)
