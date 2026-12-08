@@ -51,15 +51,9 @@ final class Account {
         hasRestored = true
     }
 
-    /// The dev build's first launch starts from the released app's session (it asks for the Keychain password
-    /// once), then keeps its own.
-    @concurrent nonisolated private static func savedCookies() async -> String? {
-        #if DEBUG
-        Keychain.string(for: key) ?? Keychain.string(for: key, in: Keychain.released)
-        #else
-        Keychain.string(for: key)
-        #endif
-    }
+    /// This build's own session only: the dev build signs in on its own. A copy of the released app's session
+    /// ended within hours, most likely as the two apps each refreshed one Google session's cookies.
+    @concurrent nonisolated private static func savedCookies() async -> String? { Keychain.string(for: key) }
 
     func signIn(cookies: String) async {
         problem = nil
