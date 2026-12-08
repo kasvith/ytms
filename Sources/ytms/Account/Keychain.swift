@@ -3,9 +3,14 @@ import Security
 
 /// One generic-password item per key, for this app only.
 enum Keychain {
-    private static let service = "com.kasvith.ytms"
+    /// The released app's items.
+    static let released = "com.kasvith.ytms"
+    /// This build's own: the dev build's apart from the released app's. Sharing one, each build rewrote it for
+    /// itself whenever it saved, and the other asked for the Keychain password at its next launch.
+    private static let service = Bundle.main.bundleIdentifier ?? released
 
-    static func string(for key: String) -> String? {
+    /// The value saved for `key`; in `service`, another build's (once, to start from its session).
+    static func string(for key: String, in service: String = service) -> String? {
         var result: CFTypeRef?
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,

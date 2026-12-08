@@ -51,7 +51,15 @@ final class Account {
         hasRestored = true
     }
 
-    @concurrent nonisolated private static func savedCookies() async -> String? { Keychain.string(for: key) }
+    /// The dev build's first launch starts from the released app's session (it asks for the Keychain password
+    /// once), then keeps its own.
+    @concurrent nonisolated private static func savedCookies() async -> String? {
+        #if DEBUG
+        Keychain.string(for: key) ?? Keychain.string(for: key, in: Keychain.released)
+        #else
+        Keychain.string(for: key)
+        #endif
+    }
 
     func signIn(cookies: String) async {
         problem = nil
