@@ -149,6 +149,13 @@ export const features = ([
     points: ['Choose songs as in Finder: click, ⇧-click, ⌘-click or ⌘A', 'Songs already in a playlist aren’t added twice', 'New Playlist… with ⌘N, the sidebar’s + or in the popover, and Save Queue as Playlist… in Up Next'],
   },
   {
+    id: 'builder',
+    since: '0.0.12',
+    title: 'Build your own playlists',
+    body: 'Drag songs onto one of your playlists in the sidebar from a song list, a card, History or the cover that’s playing. On the playlist, drag rows by their handles, several at once, or use Move Up (⌥⌘↑) and Move Down (⌥⌘↓); ⌫ takes songs out and ⌘Z puts them back. The pencil beside Shuffle changes the name, the description and who can see it, and Add Songs searches YouTube Music, with its suggestions for the playlist.',
+    points: ['Every change shows at once, while YouTube Music catches up', 'Sort by YouTube Music’s own orders, saved on the playlist', 'Rename, Copy Link, Share or Delete Playlist… from its row in the sidebar'],
+  },
+  {
     id: 'links',
     since: '0.0.11',
     title: 'Play any YouTube link',

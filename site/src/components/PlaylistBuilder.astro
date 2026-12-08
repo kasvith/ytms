@@ -1,0 +1,203 @@
+---
+// The playlist builder (0.0.12), from the app canvas's Playlists page (boards 3, 5 and 6): one of your own
+// playlists, with a handle on every row and Sort on Manual ordering (off the right edge, as the window goes on).
+// "Reorder": two rows chosen and dragged, the drop line where they'll go and what the pointer carries, with its
+// count. "To a playlist": a row dragged onto another playlist in the sidebar, which fills with the accent colour.
+// "Edit Details": the pencil's popover (name, description, who can see it). The segmented control under it sets
+// data-mode. Playlist names are made up. The window is in 11 px ems for the app's 13 pt.
+import Icon from './Icon.astro';
+import { albums as A, nowPlaying as now } from '../data/site';
+
+const songs = [
+  { t: now.t, a: now.a, al: A.home },
+  { t: 'Next to Me', a: A.surrender.a, al: A.surrender, r: true },
+  { t: 'Wide Awake', a: A.goodbye.a, al: A.goodbye, r: true },
+  { t: 'Florence', a: A.lailonie.a, al: A.lailonie, d: true },
+  { t: 'New Sky', a: A.solace.a, al: A.solace },
+  { t: 'Black Hole', a: A.breathing.a, al: A.breathing },
+  { t: 'Innerbloom', a: A.bloom.a, al: A.bloom },
+  { t: 'Borderline', a: A.slowRush.a, al: A.slowRush },
+];
+const mosaic = [A.surrender, A.home, A.goodbye, A.lailonie].map((x) => x.src);
+const handle = 'M5 8h14M5 12h14M5 16h14';   // line.3.horizontal
+const pencil = 'M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16zM13.5 6.5l4 4';
+const lock = 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z';
+const pointer = 'M5 3l14 9.5-6.2 1.2 3.6 6.8-2.6 1.4-3.6-6.9L5 19z';
+---
+
+<div class="scene relative w-full overflow-hidden rounded-2xl sm:rounded-3xl">
+  <div id="builder-demo" class="mac stage" data-mode="reorder" role="img" aria-label={`The ytms window on Night drive, a playlist of your own, with a handle on every song. Reorder: Next to Me and Wide Awake chosen and dragged below New Sky, with the line where they will go. To a playlist: Florence dragged onto Deep focus in the sidebar, which lights up to take it. Edit Details: the popover from the pencil beside Shuffle, with the name, a description, and who can see it: Private, Unlisted or Public.`}>
+    <img class="wash" src={A.goodbye.src} alt="" />
+    <div class="win">
+      <div class="side">
+        <div class="dots"><i></i><i></i><i></i></div>
+        <div class="field"><Icon name="search" /><span>Search</span></div>
+        <span class="nav">Home</span><span class="nav">Explore</span>
+        <span class="sec">Library</span>
+        <span class="nav">Liked songs</span><span class="nav">Albums</span><span class="nav">History</span>
+        <span class="sec row">Playlists<Icon name="plus" class="ic add" /></span>
+        <span class="nav on">Night drive</span><span class="nav">Late night coding</span><span class="nav">Sunday slow</span><span class="nav target">Deep focus</span>
+      </div>
+      <div class="main">
+        <div class="player g">
+          <img src={now.album.src} alt="" /><span class="lines"><b>{now.t}</b><span>{now.a} — {now.album.t}</span></span>
+          <Icon name="like" class="ic" />
+        </div>
+        <div class="head">
+          <span class="mos">{mosaic.map((c) => <img src={c} alt="" />)}</span>
+          <div class="info">
+            <span class="kick">Playlist · by you</span>
+            <b class="title">Night drive</b>
+            <span class="dim">Long roads after dark</span>
+            <span class="dim meta"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={lock} /></svg>Private · 17 songs · 1 hr, 8 min</span>
+            <div class="btns">
+              <span class="b play"><Icon name="play" class="ic fill" />Play</span>
+              <span class="b"><Icon name="shuffle" />Shuffle</span>
+              <span class="b"><Icon name="plus" />Add Songs</span>
+              <span class="b round pen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={pencil} /></svg></span>
+              <span class="b round"><svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="18" cy="12" r="1.6" /></svg></span>
+              <span class="sort">Manual ordering<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 9 4-4 4 4M8 15l4 4 4-4" /></svg></span>
+            </div>
+          </div>
+        </div>
+        <div class="tbl">
+          <div class="tr th"><span></span><span>Title</span><span>Artist</span><span>Album</span><span>Time</span></div>
+          {songs.map((s, i) => (
+            <div class:list={['tr', { r: s.r, d: s.d, cur: i === 0 }]}>
+              <svg class="ic hd" viewBox="0 0 24 24" aria-hidden="true"><path d={handle} /></svg>
+              <span class="tt"><img src={s.al.src} alt="" />{s.t}</span><span>{s.a}</span><span>{s.al.t}</span><span></span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <!-- Reorder: the drop line below New Sky, and the two songs on the pointer. -->
+      <i class="line reorder"></i>
+      <div class="card reorder" style="left: 22em; top: 32.6em">
+        <img src={A.surrender.src} alt="" /><span class="pn"><b>Next to Me</b><small>{A.surrender.a}</small></span><span class="count">2</span>
+        <svg class="cursor" viewBox="0 0 24 24" aria-hidden="true"><path d={pointer} /></svg>
+      </div>
+
+      <!-- To a playlist: Florence over Deep focus. -->
+      <div class="card drag" style="left: 8.3em; top: 29.2em">
+        <img src={A.lailonie.src} alt="" /><span class="pn"><b>Florence</b><small>{A.lailonie.a}</small></span>
+        <svg class="cursor at" viewBox="0 0 24 24" aria-hidden="true"><path d={pointer} /></svg>
+      </div>
+
+      <!-- Edit Details: the pencil's popover. -->
+      <div class="pop edit">
+        <svg class="arr" viewBox="0 0 22 10" aria-hidden="true"><path d="M0 10C6 10 8 1 11 1s5 9 11 9z" /></svg>
+        <span class="lab">Name</span>
+        <span class="tf on">Night drive<i class="caret"></i></span>
+        <span class="lab">Description</span>
+        <span class="tf area">Long roads after dark</span>
+        <span class="lab">Who can see it</span>
+        {[['Private', 'Only you', true], ['Unlisted', 'Anyone with the link'], ['Public', 'Anyone']].map(([l, h, on]) => (
+          <span class="radio"><i class:list={{ on }}></i><span>{l}<small>{h}</small></span></span>
+        ))}
+        <span class="pbtns"><span class="pbtn">Cancel</span><span class="pbtn def">Save</span></span>
+      </div>
+    </div>
+  </div>
+</div>
+<div role="group" aria-label="Playlist" class="seg mt-4 w-max">
+  <button type="button" data-set="mode=reorder" data-target="builder-demo" aria-pressed="true">Reorder</button>
+  <button type="button" data-set="mode=drag" data-target="builder-demo" aria-pressed="false">To a playlist</button>
+  <button type="button" data-set="mode=edit" data-target="builder-demo" aria-pressed="false">Edit Details</button>
+</div>
+
+<style>
+  .stage { position: relative; aspect-ratio: 600 / 500; font-size: calc(100cqw / 60); overflow: hidden; }
+  .wash { position: absolute; inset: -25%; width: 150%; height: 150%; max-width: none; object-fit: cover; filter: blur(6em) saturate(1.5); opacity: 0.7; }
+  /* Its sizes are in 11 px ems (font-size 1.1em): the app's 13 pt body. Wider and taller than the stage, as a
+     window that goes on past the edge. */
+  .win { position: absolute; left: 1.8em; top: 2.3em; width: 66em; height: 44em; display: flex; border-radius: 1.1em; overflow: hidden; font-size: 1.1em; background: color-mix(in srgb, var(--w-bg) 92%, transparent); box-shadow: 0 2.4em 6em var(--sh), 0 0 0 0.1em var(--w-line); }
+  .win :global(.ic) { width: 1em; height: 1em; stroke-width: 2.2; }
+  .win :global(.ic.fill) { fill: currentColor; stroke: none; }
+  .side { width: 13em; flex: none; display: flex; flex-direction: column; gap: 0.25em; padding: 1em 0.8em; background: var(--chip); border-right: 0.1em solid var(--w-line); }
+  .dots { display: flex; gap: 0.6em; margin: 0 0 1em 0.2em; }
+  .dots i { width: 0.92em; height: 0.92em; border-radius: 50%; background: #ff5f57; }
+  .dots i:nth-child(2) { background: #febc2e; }
+  .dots i:nth-child(3) { background: #28c840; }
+  .field { display: flex; align-items: center; gap: 0.5em; height: 2.2em; padding: 0 0.7em; margin-bottom: 0.7em; border-radius: 0.6em; background: var(--chip); color: var(--w-fg2); }
+  .field :global(.ic) { opacity: 0.7; }
+  .nav { display: flex; align-items: center; height: 2.2em; padding: 0 0.75em; border-radius: 0.75em; color: var(--w-fg2); white-space: nowrap; transition: background 0.3s, color 0.3s; }
+  .nav.on { background: var(--chip); color: var(--w-fg); font-weight: 600; }
+  /* A playlist about to take songs: the accent colour, as Finder's sidebar shows a folder about to take files. */
+  [data-mode="drag"] .target { background: var(--ac); color: #fff; font-weight: 600; }
+  .sec { margin: 0.8em 0 0.2em 0.75em; font-size: 0.88em; font-weight: 600; color: var(--w-fg2); }
+  .sec.row { display: flex; align-items: center; justify-content: space-between; margin-right: 0.4em; }
+  .sec :global(.add) { width: 1.15em; height: 1.15em; }
+  .main { flex: 1; min-width: 0; padding: 1em 1.45em; }
+  .player { display: flex; align-items: center; gap: 0.8em; width: 25em; height: 2.6em; padding: 0 0.8em 0 0.35em; border-radius: 1.3em; }
+  .player img { width: 1.9em; height: 1.9em; border-radius: 0.35em; }
+  .player > :global(.ic) { width: 1.1em; height: 1.1em; color: var(--w-fg2); }
+  .lines { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.15; }
+  .lines b { font-size: 0.96em; }
+  .lines span, .dim, .kick, .th, .pn small, .radio small { color: var(--w-fg2); }
+  .lines span { font-size: 0.88em; }
+
+  .head { display: flex; align-items: flex-end; gap: 1.5em; margin: 1.6em 0 1.2em; }
+  .mos { display: grid; grid-template-columns: 1fr 1fr; width: 8em; height: 8em; flex: none; overflow: hidden; border-radius: 0.6em; box-shadow: 0 1em 1.6em rgb(0 0 0 / 0.3); }
+  .mos img { width: 100%; height: 100%; object-fit: cover; }
+  .info { display: flex; flex-direction: column; gap: 0.2em; min-width: 0; flex: 1; white-space: nowrap; }
+  .kick { font-size: 0.92em; font-weight: 600; }
+  .title { font-size: 2.3em; font-weight: 800; line-height: 1.15; }
+  .meta { display: flex; align-items: center; gap: 0.3em; }
+  .meta .ic { width: 0.85em; height: 0.85em; }
+  .btns { display: flex; align-items: center; gap: 0.6em; margin-top: 0.6em; }
+  .b { display: inline-flex; align-items: center; gap: 0.4em; height: 2.3em; padding: 0 0.95em; border-radius: 1.15em; font-weight: 600; background: var(--chip); box-shadow: 0 0 0 0.06em var(--w-line); }
+  .b.play { color: #fff; background: var(--ac); box-shadow: none; }
+  .b.round { width: 2.3em; padding: 0; justify-content: center; }
+  [data-mode="edit"] .pen { background: color-mix(in srgb, var(--w-fg) 22%, transparent); }
+  .sort { display: inline-flex; align-items: center; gap: 0.3em; margin-left: auto; color: var(--w-fg2); }
+  .sort .ic { width: 0.8em; height: 0.8em; }
+
+  .tbl { display: flex; flex-direction: column; margin: 0 -0.5em; }
+  .tr { display: grid; grid-template-columns: 1.4em 1.6fr 1fr 1fr 3.5em; gap: 1em; align-items: center; height: 2.9em; padding: 0 0.5em; border-radius: 0.45em; white-space: nowrap; transition: background 0.3s, color 0.3s; }
+  .tr > span { overflow: hidden; text-overflow: ellipsis; }
+  .tr:nth-child(odd):not(.th) { background: light-dark(rgb(0 0 0 / 0.025), rgb(255 255 255 / 0.03)); }
+  .th { height: 1.9em; border-bottom: 0.08em solid var(--w-line); border-radius: 0; font-size: 0.88em; font-weight: 600; }
+  .hd { color: var(--w-fg2); }
+  .tt { display: flex; align-items: center; gap: 0.7em; font-weight: 500; }
+  .tt img { width: 2.1em; height: 2.1em; flex: none; border-radius: 0.3em; }
+  .cur .tt { color: var(--ac); font-weight: 600; }
+  .tr > span:not(.tt) { color: var(--w-fg2); }
+  /* Rows chosen, as macOS draws them in a focused list. */
+  [data-mode="reorder"] .r, [data-mode="drag"] .d { background: #0a64d6 !important; color: #fff; }
+  [data-mode="reorder"] .r > *, [data-mode="drag"] .d > * { color: #fff !important; }
+  [data-mode="reorder"] .r + .r { border-top-left-radius: 0; border-top-right-radius: 0; }
+  [data-mode="reorder"] .r:has(+ .r) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+
+  /* The three states fade into each other. */
+  .reorder, .drag, .edit { transition: opacity 0.3s, translate 0.3s; }
+  [data-mode="reorder"] :is(.drag, .edit), [data-mode="drag"] :is(.reorder, .edit), [data-mode="edit"] :is(.reorder, .drag) { opacity: 0; translate: 0 0.5em; pointer-events: none; }
+
+  /* The drop line: the accent, between New Sky and Black Hole. */
+  .line { position: absolute; left: 15em; width: 50em; top: 32.2em; height: 0.2em; border-radius: 0.1em; background: var(--ac); }
+  /* What the pointer carries: the song picked up, and how many go when it's more than one. */
+  .card { position: absolute; display: flex; align-items: center; gap: 0.77em; width: 23em; height: 3.55em; padding: 0 0.77em; box-sizing: border-box; border-radius: 0.6em; background: light-dark(rgb(246 246 248 / 0.9), rgb(52 52 60 / 0.9)); -webkit-backdrop-filter: blur(2em); backdrop-filter: blur(2em); box-shadow: 0 1em 2.4em var(--sh), 0 0 0 0.06em var(--rim); }
+  .card img { width: 2.45em; height: 2.45em; border-radius: 0.3em; }
+  .pn { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.25; }
+  .pn b { font-weight: 500; }
+  .pn small { font-size: 0.92em; }
+  .count { min-width: 1.55em; height: 1.55em; padding: 0 0.45em; box-sizing: border-box; border-radius: 0.8em; display: grid; place-items: center; font-size: 0.85em; font-weight: 700; color: #fff; background: #ff3b30; }
+  .cursor { position: absolute; left: 3.2em; top: 1.2em; width: 1.9em; height: 1.9em; fill: #000; stroke: #fff; stroke-width: 1.4; stroke-linejoin: round; }
+  .cursor.at { left: 0.3em; top: 0.7em; }
+
+  .pop { position: absolute; left: 30.6em; top: 17.6em; display: flex; flex-direction: column; width: 22.3em; padding: 1.23em; box-sizing: border-box; border-radius: 0.95em; background: light-dark(rgb(246 246 248 / 0.95), rgb(40 40 47 / 0.96)); -webkit-backdrop-filter: blur(3em); backdrop-filter: blur(3em); box-shadow: 0 1.4em 4em var(--sh), 0 0 0 0.08em var(--rim); }
+  .arr { position: absolute; top: -0.8em; left: 15.7em; width: 1.8em; height: 0.85em; fill: light-dark(rgb(246 246 248 / 0.95), rgb(40 40 47 / 0.96)); }
+  .lab { margin: 0 0 0.4em; font-size: 0.92em; font-weight: 600; color: var(--w-fg2); }
+  .tf { display: flex; align-items: center; height: 1.85em; margin-bottom: 0.92em; padding: 0 0.6em; border-radius: 0.45em; background: light-dark(#fff, rgb(255 255 255 / 0.08)); box-shadow: inset 0 0 0 0.06em var(--w-line); }
+  .tf.on { box-shadow: 0 0 0 0.23em color-mix(in srgb, #0a64d6 50%, transparent), inset 0 0 0 0.08em #0a64d6; }
+  .tf.area { align-items: flex-start; height: 4.2em; padding-top: 0.3em; }
+  .caret { width: 0.08em; height: 1.1em; margin-left: 0.06em; background: var(--w-fg); }
+  .radio { display: flex; align-items: flex-start; gap: 0.6em; padding: 0.23em 0; line-height: 1.25; }
+  .radio > span { display: flex; flex-direction: column; }
+  .radio small { font-size: 0.85em; }
+  .radio i { width: 1.08em; height: 1.08em; margin-top: 0.1em; flex: none; border-radius: 50%; background: light-dark(#fff, rgb(255 255 255 / 0.12)); box-shadow: inset 0 0 0 0.08em var(--w-line); }
+  .radio i.on { background: #fff; box-shadow: inset 0 0 0 0.31em #0a64d6; }
+  .pbtns { display: flex; justify-content: flex-end; gap: 0.6em; margin-top: 0.92em; }
+  .pbtn { display: inline-flex; align-items: center; height: 1.85em; padding: 0 0.85em; border-radius: 0.55em; background: light-dark(#fff, rgb(255 255 255 / 0.14)); box-shadow: 0 0 0 0.04em var(--w-line), 0 0.04em 0.08em rgb(0 0 0 / 0.2); }
+  .pbtn.def { color: #fff; background: var(--ac); box-shadow: none; }
+</style>
