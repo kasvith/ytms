@@ -43,6 +43,8 @@ public struct Track: Sendable, Hashable, Identifiable, Codable {
     public var setVideoID: String?
     /// What a card shows under it in place of who it's by: a podcast episode's "11K views • Nov 26".
     public var note: String?
+    /// Formatted play count shown on album/artist rows (e.g. "2.7B plays"), when present.
+    public var plays: String?
 
     public init(videoID: String, title: String, artists: [BrowseLink], album: BrowseLink?, duration: TimeInterval?,
                 thumbnails: [Thumbnail], isExplicit: Bool, isVideo: Bool = false) {

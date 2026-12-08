@@ -243,11 +243,15 @@ enum Pages {
         let album = detail.first { pageType($0["navigationEndpoint"]) == "MUSIC_PAGE_TYPE_ALBUM" }
             .flatMap { run in run["text"].string.map { BrowseLink(name: $0, browseID: browseID(run)) } }
         let duration = detail.lazy.compactMap { $0["text"].string.flatMap(parseDuration) }.first
+        let plays = detail.lazy.compactMap(\.["text"].string)
+            .first { $0.hasSuffix(" plays") || $0.hasSuffix(" play") }
         // ATV is a song with album art; OMV (official video) and UGC (upload) are 16:9 videos.
         let type = watch["watchEndpointMusicSupportedConfigs"]["watchEndpointMusicConfig"]["musicVideoType"].string
-        return Track(videoID: videoID, title: title, artists: artists, album: album, duration: duration,
-                     thumbnails: thumbnails, isExplicit: explicit,
-                     isVideo: type == "MUSIC_VIDEO_TYPE_OMV" || type == "MUSIC_VIDEO_TYPE_UGC")
+        var result = Track(videoID: videoID, title: title, artists: artists, album: album, duration: duration,
+                           thumbnails: thumbnails, isExplicit: explicit,
+                           isVideo: type == "MUSIC_VIDEO_TYPE_OMV" || type == "MUSIC_VIDEO_TYPE_UGC")
+        result.plays = plays
+        return result
     }
 
     // MARK: Small readers
