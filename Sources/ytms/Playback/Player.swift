@@ -252,12 +252,14 @@ final class Player {
             publishNowPlaying()
         }
         // Smart: the fade ends where the music does, not after a silent outro.
-        let musicEnd = fadeSettings.start == .smart ? min(duration, musicEnds[n] ?? duration) : duration
+        let musicEnd = settings.start == .smart ? min(duration, musicEnds[n] ?? duration) : duration
         let left = (musicEnd - position) / Double(sound.speed)   // seconds, at this speed
-        guard fade == nil, isPlaying, let ready, let i = index, duration > 0,
-              let length = Crossfade.length(reason: .natural, settings: fadeSettings,
-                                            sameAlbum: sameAlbum(i, ready.index)),
-              left <= length else { return }
+        guard fade == nil, isPlaying, let ready, let i = index, duration > 0 else { return }
+        let sameAlbum = sameAlbum(i, ready.index)
+        // Whether AirPlay rules the fade out (`fadeSettings` asks each deck) only once one could start.
+        guard let length = Crossfade.length(reason: .natural, settings: settings, sameAlbum: sameAlbum),
+              left <= length, Crossfade.length(reason: .natural, settings: fadeSettings, sameAlbum: sameAlbum) != nil
+        else { return }
         crossfade(to: ready, length: max(0.1, left))
     }
 
