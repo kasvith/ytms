@@ -75,6 +75,15 @@ extension YTMClient {
     public func related(_ browseID: String) async throws -> RelatedPage {
         Pages.related(try await call("browse", ["browseId": .string(browseID)]))
     }
+
+    /// A song's description / credits (including ℗ copyright lines on official YouTube Music tracks).
+    public func trackDescription(videoID: String) async throws -> String? {
+        let response = try await player(videoID, as: .visionOS, visitorData: await anonymousVisitorData())
+        let raw = (response["videoDetails"]["shortDescription"].string
+            ?? response["microformat"]["playerMicroformatRenderer"]["description"]["simpleText"].string)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return raw?.isEmpty == false ? raw : nil
+    }
 }
 
 extension Pages {
