@@ -19,11 +19,17 @@ extension EnvironmentValues {
 /// window's edges, the bar of controls across the top of the content, the page under it, and
 /// Up Next as a glass panel beside the page.
 struct RootView: View {
+    private static let panelAnimation = Animation.snappy(duration: 0.3)
+    private static let sidebarWidth: CGFloat = 244
+    private static let sidebarInset: CGFloat = 8
+    private static let collapsedLeadingInset = WindowChrome.sideInset
+
     @State private var selection = SidebarItem.atLaunch
     /// Pages visited before and after this one, for Back and Forward.
     @State private var back: [SidebarItem] = []
     @State private var forward: [SidebarItem] = []
     @State private var traveling = false
+    @State private var showsSidebar = true
     @State private var showsUpNext = false
     @State private var showsNowPlaying = false
     @State private var isFullScreen = false
@@ -40,26 +46,32 @@ struct RootView: View {
     @Environment(\.undoManager) private var undoManager
     @State private var query = ""
     @State private var submittedQuery = ""
+    @State private var searchFocusRequest = 0
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
     @FocusState private var pageHasFocus: Bool
     @Namespace private var cover
 
     var body: some View {
         HStack(spacing: 0) {
-            Sidebar(selection: $selection, query: $query, search: search, cover: cover, showsUpNext: $showsUpNext)
-                .frame(width: 244)
-                .padding(8)
-                .followsMenuBar(reveal)   // full screen: the window buttons land in its top row
-                .zIndex(1)   // over the page while the cover flies back into its player card
-            VStack(spacing: 10) {
+            if showsSidebar {
+                Sidebar(selection: $selection, query: $query, searchFocusRequest: searchFocusRequest,
+                        search: search, cover: cover, showsUpNext: $showsUpNext)
+                    .frame(width: Self.sidebarWidth)
+                    .padding(Self.sidebarInset)
+                    .followsMenuBar(reveal)   // full screen: the window buttons land in its top row
+                    .zIndex(1)   // over the page while the cover flies back into its player card
+                    .transition(.slide(from: .leading, reduceMotion: reduceMotion).animation(Self.panelAnimation))
+            }
+            VStack(spacing: WindowChrome.panelGap) {
                 TopBar(canGoBack: !back.isEmpty, canGoForward: !forward.isEmpty,
                        goBack: { travel(from: &back, to: &forward) },
                        goForward: { travel(from: &forward, to: &back) },
+                       showsSidebar: showsSidebar, showSidebar: { showsSidebar = true },
                        showsUpNext: $showsUpNext, cover: cover)
-                    .padding(.top, 12)
+                    .padding(.top, WindowChrome.topInset)
                     // Full screen: below the menu bar, on a sheet of blur over the page.
                     .background(alignment: .bottom) {
-                        MenuBarBackdrop(reveal: reveal, barHeight: 56).padding(.horizontal, -16)
+                        MenuBarBackdrop(reveal: reveal, barHeight: WindowChrome.topInset + WindowChrome.toolbarHeight).padding(.horizontal, -16)
                     }
                     .followsMenuBar(reveal)
                     .zIndex(1)   // over the page while the cover flies back into it
@@ -69,9 +81,11 @@ struct RootView: View {
                         .transition(.rise(reduceMotion: reduceMotion))
                         .padding(.horizontal, 4)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        // Up Next coming or going: the page takes its new width at once and only the
-                        // panel moves. Animated, a grid reflowed mid-way and its cards wobbled.
+                        .scrollBounceBehavior(.basedOnSize)
+                        // Up Next or Sidebar coming or going: the page takes its new width at once and
+                        // only the panel moves. Animated, a grid reflowed mid-way and its cards wobbled.
                         .transaction(value: showsUpNext) { $0.animation = nil }
+                        .transaction(value: showsSidebar) { $0.animation = nil }
                         // The window's first focus, and again on each new page (its old one going
                         // took focus with it): not the search field (Space would type into it) nor,
                         // with keyboard navigation on, Shuffle. defaultFocus alone loses.
@@ -83,9 +97,9 @@ struct RootView: View {
                     if showsUpNext {
                         // Built only while it shows: hidden, it still rebuilt on every queue change.
                         UpNextView { showsUpNext = false }
-                            .linkDrop(.addToQueue, cornerRadius: 24)
-                            .frame(width: 304)
-                            .padding(.bottom, 16)
+                            .linkDrop(.addToQueue, cornerRadius: WindowChrome.panelCornerRadius)
+                            .frame(width: WindowChrome.panelWidth)
+                            .padding(.bottom, WindowChrome.sideInset)
                             .transition(.slide(reduceMotion: reduceMotion))
                     }
                 }
@@ -98,32 +112,48 @@ struct RootView: View {
                     if style == .bar { PlayerBar(showsUpNext: $showsUpNext, cover: cover) }
                 }
             }
-            .padding(.leading, 8)
-            .padding(.trailing, 16)
+            .padding(.leading, showsSidebar ? Self.sidebarInset : Self.collapsedLeadingInset)
+            .padding(.trailing, WindowChrome.sideInset)
         }
-        .animation(.snappy(duration: 0.3), value: showsUpNext)
+        .animation(Self.panelAnimation, value: showsUpNext)
+        .overlay(alignment: .topLeading) {
+            if showsSidebar && !showsNowPlaying {
+                SidebarToggle(showsSidebar: true) { showsSidebar = false }
+                    .padding(.top, 16)
+                    .padding(.leading, 206)
+                    .followsMenuBar(reveal)
+            }
+        }
         .background { WindowWash() }
-        .ignoresSafeArea()
-        .toolbar {
-            // A toolbar so the window's close, minimise and zoom buttons sit 26 pt in, inside the
-            // sidebar panel, rather than 16 pt in, across its rounded corner. Its one item, just after
-            // them, takes clicks there: Now Playing's close button, an empty spot otherwise. In full
-            // screen the toolbar only comes down with the menu bar, bringing this Close beside the
-            // window's buttons; Now Playing shows its own until then, and that one takes Esc.
-            ToolbarItem {
-                ZStack {
-                    FullScreenToolbarHook(reveal: reveal)
-                        .frame(width: 1, height: 1)
-                        .accessibilityHidden(true)
-                    if showsNowPlaying {
-                        Button("Close Now Playing", systemImage: "chevron.down") { showsNowPlaying = false }
-                            .keyboardShortcut(isFullScreen ? nil : .cancelAction)
-                    }
+        .background {
+            Button("Search") {
+                if showsSidebar {
+                    searchFocusRequest += 1
+                } else {
+                    showsSidebar = true
+                    Task { @MainActor in searchFocusRequest += 1 }
                 }
             }
-            .sharedBackgroundVisibility(showsNowPlaying ? .visible : .hidden)
+            .keyboardShortcut("f")
+            .buttonStyle(.plain)
+            .opacity(0)
+            .accessibilityHidden(true)
+        }
+        .ignoresSafeArea()
+        .toolbar {
+            // Keep a permanent 1×1 principal item so macOS always uses the tall toolbar titlebar
+            // (locking the traffic lights to x=19..79, y=19..33 in every state and avoiding any
+            // titlebar-height jump when Now Playing closes), without overlapping the collapsed
+            // sidebar toggle or Now Playing's close button at x=104..140.
+            ToolbarItem(placement: .principal) {
+                FullScreenToolbarHook(reveal: reveal)
+                    .frame(width: 1, height: 1)
+                    .accessibilityHidden(true)
+            }
+            .sharedBackgroundVisibility(.hidden)
         }
         .toolbar(removing: .title)
+        .toolbarVisibility(.visible, for: .windowToolbar)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         // Full screen: no band (FullScreenToolbarHook). The window buttons come down with the menu
         // bar; the sidebar and the bar of controls move down for them, the page stays still.
@@ -224,23 +254,32 @@ private struct WindowWash: View {
     var body: some View {
         Color.canvas
             .overlay(alignment: .top) {
-                Color.clear
-                    .frame(height: 470)
-                    .overlay(alignment: .top) {
-                        ArtworkView(url: player.current?.artworkURL)
-                            .frame(height: 620)
-                            .padding(.horizontal, -120)   // wider than the window, so the blur has no edge
-                            .offset(y: -220)
-                            .blur(radius: 80)
-                            .saturation(1.3)
-                            .opacity(0.45)
-                            .id(player.current?.artworkURL)
-                            .transition(.opacity)
-                    }
-                    .mask(LinearGradient(stops: [.init(color: .black, location: 0),
-                                                 .init(color: .clear, location: 0.92)],
-                                         startPoint: .top, endPoint: .bottom))
-                    .animation(.easeInOut(duration: 0.8), value: player.current?.artworkURL)
+                GeometryReader { geo in
+                    let width = max(geo.size.width + 240, 240)
+                    let base: CGFloat = 160
+                    let scale = width / base
+                    let artHeight = 620 / scale
+                    let blurPad = 80 / scale
+                    // Blurred small, flattened, then scaled up (as in NowPlayingView's LivingArtwork):
+                    // avoids running a live 80 pt blur across the window behind every 120 Hz scroll frame.
+                    ArtworkView(url: player.current?.artworkURL)
+                        .frame(width: base, height: artHeight)
+                        .padding(.bottom, blurPad)
+                        .blur(radius: blurPad)
+                        .saturation(1.3)
+                        .drawingGroup()
+                        .scaleEffect(scale, anchor: .topLeading)
+                        .offset(x: -120, y: -220)
+                        .opacity(0.45)
+                        .id(player.current?.artworkURL)
+                        .transition(.opacity)
+                }
+                .frame(height: 470)
+                .clipped()
+                .mask(LinearGradient(stops: [.init(color: .black, location: 0),
+                                             .init(color: .clear, location: 0.92)],
+                                     startPoint: .top, endPoint: .bottom))
+                .animation(.easeInOut(duration: 0.8), value: player.current?.artworkURL)
             }
             .accessibilityHidden(true)
     }

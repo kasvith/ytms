@@ -6,6 +6,7 @@ import YTMKit
 struct Sidebar: View {
     @Binding var selection: SidebarItem
     @Binding var query: String
+    let searchFocusRequest: Int
     let search: () -> Void
     let cover: Namespace.ID
     @Binding var showsUpNext: Bool
@@ -16,8 +17,6 @@ struct Sidebar: View {
     /// The Playlists heading's +: the New Playlist sheet, for an empty one.
     @Environment(\.newPlaylist) private var newPlaylistSheet
     @Environment(\.openLink) private var openLink
-    /// Bumped by ⌘F to put the cursor in the search field.
-    @State private var searchFocusRequest = 0
     @State private var searchClearRequest = 0
     /// The playlist whose name is being changed in its row.
     @State private var renaming: String?
@@ -30,8 +29,9 @@ struct Sidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Color.clear
-                .frame(height: 26)   // the window's close, minimise and zoom buttons sit here
+                .frame(height: 40)   // the window's buttons sit here; top-right holds the sidebar toggle
                 .titleBarArea()
+                .padding(.trailing, 42)
             searchField.padding(.bottom, 10)
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
@@ -63,8 +63,11 @@ struct Sidebar: View {
                         signInOffer.padding(.top, 14)
                     }
                 }
+                .scrollTargetLayout()
             }
             .scrollIndicators(.never)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollTargetBehavior(.viewAligned)
             if style == .sidebar { SidebarPlayerCard(cover: cover, showsUpNext: $showsUpNext) }
         }
         .padding(.horizontal, 10)
@@ -100,13 +103,6 @@ struct Sidebar: View {
         .padding(.horizontal, 10)
         .frame(height: 32)
         .background(.fill.tertiary, in: .capsule)
-        .background {
-            Button("Search") { searchFocusRequest += 1 }
-                .keyboardShortcut("f")
-                .buttonStyle(.plain)
-                .opacity(0)
-                .accessibilityHidden(true)
-        }
     }
 
     private func clearSearch() { searchClearRequest += 1 }
@@ -211,46 +207,111 @@ struct Sidebar: View {
     }
 }
 
+enum WindowChrome {
+    static let topInset: CGFloat = 12
+    static let toolbarHeight: CGFloat = 44
+    static let panelGap: CGFloat = 10
+    static let sideInset: CGFloat = 16
+    static let panelWidth: CGFloat = 304
+    static let panelCornerRadius: CGFloat = 24
+}
+
 /// The bar across the top of the content: Back and Forward, the player's groups in the middle,
 /// Settings and the account at the end. Its empty parts act as a title bar: drag, double-click to zoom.
 struct TopBar: View {
+    /// Available bar width below which Shuffle, Repeat, Lyrics and Mini Player fold into More so the
+    /// song display keeps enough room without clipping the window.
+    static let compactThreshold: CGFloat = 790
+    /// Room for the traffic lights, the 36 pt sidebar button, and its 10 pt trailing gap.
+    static let hiddenSidebarLeadingInset: CGFloat = 134
+    /// In full screen only the button and trailing gap need space.
+    static let fullScreenHiddenSidebarLeadingInset: CGFloat = 46
+
     let canGoBack: Bool
     let canGoForward: Bool
     let goBack: () -> Void
     let goForward: () -> Void
+    let showsSidebar: Bool
+    let showSidebar: () -> Void
     @Binding var showsUpNext: Bool
     /// Where the cover flies between the bar and Now Playing.
     let cover: Namespace.ID
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
+    @Environment(\.isFullScreen) private var isFullScreen
+    @Environment(\.showsNowPlaying) private var showsNowPlaying
 
     var body: some View {
-        HStack(spacing: 10) {
-            GlassGroup {
-                Button("Back", systemImage: "chevron.left", action: goBack)
-                    .disabled(!canGoBack)
-                    .keyboardShortcut("[")
-                Button("Forward", systemImage: "chevron.right", action: goForward)
-                    .disabled(!canGoForward)
-                    .keyboardShortcut("]")
+        HStack(spacing: 0) {
+            if !showsSidebar {
+                let inset = isFullScreen ? Self.fullScreenHiddenSidebarLeadingInset : Self.hiddenSidebarLeadingInset
+                if showsNowPlaying?.wrappedValue == true {
+                    Color.clear.frame(width: inset)
+                } else {
+                    SidebarToggle(showsSidebar: false, action: showSidebar)
+                        .padding(.leading, inset - SidebarToggle.size - 10)
+                        .padding(.trailing, 10)
+                        .layoutPriority(1)
+                }
             }
-            Spacer(minLength: 0)
-            if style == .toolbar {
-                GlassGroup { TransportButtons() }
-                NowPlayingLCD(cover: cover)
-                    .layoutPriority(1)   // its full width before the spaces either side
-                GlassGroup { PlayerExtras(showsUpNext: $showsUpNext) }
-            }
-            Spacer(minLength: 0)
-            SettingsLink { Label("Settings", systemImage: "gearshape") }
-                .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))
-            AccountButton()
-                .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))
+            controls
         }
         .labelStyle(.iconOnly)
-        .frame(height: 44)
-        .background {
-            Color.clear.titleBarArea()
+        .frame(height: WindowChrome.toolbarHeight)
+    }
+
+    private var controls: some View {
+        GeometryReader { geo in
+            let compact = geo.size.width < Self.compactThreshold
+            HStack(spacing: 0) {
+                GlassGroup {
+                    Button("Back", systemImage: "chevron.left", action: goBack)
+                        .disabled(!canGoBack)
+                        .keyboardShortcut("[")
+                    Button("Forward", systemImage: "chevron.right", action: goForward)
+                        .disabled(!canGoForward)
+                        .keyboardShortcut("]")
+                }
+                Spacer(minLength: 10)
+                    .frame(maxHeight: .infinity)
+                    .overlay { Color.clear.titleBarArea() }
+                if style == .toolbar {
+                    HStack(spacing: 10) {
+                        GlassGroup { TransportButtons(compact: compact) }
+                        NowPlayingLCD(cover: cover)
+                            .layoutPriority(1)
+                        GlassGroup { PlayerExtras(showsUpNext: $showsUpNext, compact: compact) }
+                    }
+                    .layoutPriority(1)   // full song display before the spacers either side
+                    Spacer(minLength: 10)
+                        .frame(maxHeight: .infinity)
+                        .overlay { Color.clear.titleBarArea() }
+                }
+                HStack(spacing: 10) {
+                    SettingsLink { Label("Settings", systemImage: "gearshape") }
+                        .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))
+                    AccountButton()
+                        .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
+    }
+}
+
+/// The same control sits on the sidebar when open and in its own toolbar slot when closed.
+struct SidebarToggle: View {
+    static let size: CGFloat = 36
+
+    let showsSidebar: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(showsSidebar ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.left", action: action)
+            .labelStyle(.iconOnly)
+            .buttonStyle(GlyphButtonStyle(size: Self.size, onGlass: !showsSidebar))
+            .foregroundStyle(.primary)
+            .keyboardShortcut("s", modifiers: [.command, .option])
+            .help(showsSidebar ? "Hide Sidebar (⌥⌘S)" : "Show Sidebar (⌥⌘S)")
     }
 }
 
