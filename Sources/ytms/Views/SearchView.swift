@@ -11,7 +11,9 @@ struct SearchView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 24) {
+            // Not lazy: a few sections, and a lazy stack round the shelves' lazy grids never settled for some
+            // results ("argy"): the page relaid itself out without end, the app spinning at full CPU.
+            VStack(alignment: .leading, spacing: 24) {
                 Picker("Show", selection: $filter) {
                     Text("All").tag(SearchFilter?.none)
                     ForEach(SearchFilter.allCases, id: \.self) { Text($0.rawValue.capitalized).tag(Optional($0)) }
@@ -35,7 +37,7 @@ struct SearchView: View {
                     }
                 }
                 ForEach(results?.sections ?? []) { section in
-                    VStack(alignment: .leading) {   // one view per section: keeps the lazy stack's fast path
+                    VStack(alignment: .leading) {
                         if section.items.allSatisfy({ $0.track != nil }) {
                             trackList(section)
                         } else {
