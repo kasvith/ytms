@@ -2,6 +2,16 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.13] - 2026-12-08
+
+### Features
+
+- A live stream shows LIVE where a song shows its times, and a red dot before the artist where there's little room; its bar sits full, nothing seeks in it, and Control Center shows it live
+
+### Bug Fixes
+
+- The menu bar panel opens under its icon, wherever macOS shows it: in the » overflow or on another screen's menu bar
+
 ## [0.0.12] - 2026-12-08
 
 ### Features
