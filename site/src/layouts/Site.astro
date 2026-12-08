@@ -42,6 +42,13 @@ const link = 'rounded-md hover:text-fg';
     <slot />
   </main>
 
+  <aside aria-labelledby="important" class="mx-auto max-w-6xl px-5 pb-10">
+    <div class="rounded-2xl bg-surface px-5 py-4 ring-1 ring-line sm:px-6">
+      <h2 id="important" class="text-sm font-semibold">Important</h2>
+      <p class="mt-1 leading-relaxed text-muted">{site.disclaimer}</p>
+    </div>
+  </aside>
+
   <footer class="border-t border-line">
     <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-3 px-5 py-8 text-sm text-muted">
       <p>ytms is made by <a href={site.author.url} class="rounded-sm text-fg underline underline-offset-4">{site.author.name}</a> and released under the MIT license.</p>
