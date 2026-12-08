@@ -27,5 +27,6 @@ struct PlainLyrics: View {
             .padding(.horizontal, inset)
             .padding(.vertical, 22 * scale)
         }
+        .contentMargins(.vertical, scale == 1 ? WindowChrome.panelCornerRadius : 0, for: .scrollIndicators)
     }
 }
