@@ -33,6 +33,24 @@ struct PlayerLiveTests {
         #expect(player.position < 10)
     }
 
+    /// Songs switched while the last is still loading: the decks are emptied off the main actor, so the switch
+    /// returns at once, and the new song plays.
+    @Test func switchesSongsWhileOneIsStillLoading() async throws {
+        let player = Player { [client] in try await client.stream(videoID: $0) }
+        player.volume = 0
+        player.play([QueueItem(videoID: "BSTsnWoslP4", title: "Bohemian Rhapsody", artist: "Queen")])
+        try await Task.sleep(for: .milliseconds(700))   // resolved, its bytes on their way
+        let asked = Date.now
+        player.play([QueueItem(videoID: "fJ9rUzIMcZQ", title: "Bohemian Rhapsody (Live Aid)", artist: "Queen"),
+                     QueueItem(videoID: "HgzGwKwLmgM", title: "Don't Stop Me Now", artist: "Queen")])
+        #expect(Date.now.timeIntervalSince(asked) < 0.05)
+        try await waitUntil(20) { player.position > 0.5 }
+        try await Task.sleep(for: .seconds(3))   // the next song readies on the other deck
+        player.next()
+        try await waitUntil(20) { player.index == 1 && player.fade == nil && player.position > 0.5 }
+        #expect(player.isPlaying)
+    }
+
     private func waitUntil(_ seconds: Double, _ condition: () -> Bool) async throws {
         let deadline = Date.now.addingTimeInterval(seconds)
         while !condition() {

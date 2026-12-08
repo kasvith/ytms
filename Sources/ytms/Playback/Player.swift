@@ -61,7 +61,10 @@ final class Player {
     @ObservationIgnored private var toppedUpFrom: String?
     /// The queue ran out while Autoplay was still fetching: play on when its songs arrive.
     @ObservationIgnored private var resumeAfterTopUp = false
-    @ObservationIgnored let decks = [AVPlayer(), AVPlayer()]
+    /// The two players. Emptying one swaps in a new one (`clear(deck:)`), so don't hold on to them.
+    @ObservationIgnored private(set) var decks: [AVPlayer] = []
+    /// Each deck's periodic time observer, to take off its player when it's cleared.
+    @ObservationIgnored private var tickers: [Any?] = [nil, nil]
     @ObservationIgnored private var active = 0
     @ObservationIgnored private var gains: [Float] = [1, 0]
     /// Each deck's song's `loudnessDb`, for Match loudness: a loud song is turned down on its own deck.
@@ -90,13 +93,7 @@ final class Player {
         self.musicEdge = musicEdge
         self.radio = radio
         self.report = report
-        for (n, deck) in decks.enumerated() {
-            deck.volume = 0
-            deck.defaultRate = sound.speed   // what play() starts at
-            deck.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.tick(deck: n) }
-            }
-        }
+        for n in 0..<2 { install(deck: n) }
         NotificationCenter.default.addObserver(
             forName: AVPlayerItem.didPlayToEndTimeNotification, object: nil, queue: .main
         ) { [weak self] note in
@@ -199,7 +196,7 @@ final class Player {
         cancelFade()
         preparing?.cancel()
         ready = nil
-        for d in decks { d.pause(); d.replaceCurrentItem(with: nil) }
+        for n in decks.indices { clear(deck: n) }
         index = i
         position = seconds
         duration = queue[i].duration ?? 0
@@ -238,9 +235,9 @@ final class Player {
 
     // MARK: - Decks
 
-    private func tick(deck n: Int) {
+    private func tick(deck n: Int, at time: CMTime) {
         guard n == active, let item = decks[n].currentItem else { return }
-        position = decks[n].currentTime().seconds
+        position = time.seconds
         reportIfDue(deck: n)
         if let askedAt, position > 0 {
             devLog(String(format: "playing after %.2fs", Date.now.timeIntervalSince(askedAt)))
@@ -282,7 +279,7 @@ final class Player {
         ready = nil
         guard let n = nextIndex() else { return }
         let deck = 1 - active, gen = generation, videoID = queue[n].videoID
-        decks[deck].replaceCurrentItem(with: nil)
+        clear(deck: deck)
         preparing = Task { [weak self] in
             guard let self, let stream = try? await self.resolve(videoID),
                   gen == self.generation, !Task.isCancelled else { return }
@@ -338,9 +335,7 @@ final class Player {
 
     /// Starts the ready deck at once, no fade.
     private func cut(to target: (index: Int, deck: Int)) {
-        let old = active
-        decks[old].pause()
-        decks[old].replaceCurrentItem(with: nil)
+        clear(deck: active)
         active = target.deck
         index = target.index
         ready = nil
@@ -384,8 +379,7 @@ final class Player {
         fading?.cancel()
         fading = nil
         self.fade = nil
-        decks[fade.fromDeck].pause()
-        decks[fade.fromDeck].replaceCurrentItem(with: nil)
+        clear(deck: fade.fromDeck)
         active = fade.toDeck
         index = fade.to
         setGains(deck: fade.toDeck, to: 1)
@@ -423,6 +417,35 @@ final class Player {
     }
 }
 
+// MARK: - Clearing decks
+
+extension Player {
+    /// A new, empty player on deck `n`, silent until its gains are set.
+    private func install(deck n: Int) {
+        let deck = AVPlayer()
+        deck.volume = 0
+        deck.defaultRate = sound.speed   // what play() starts at
+        tickers[n] = deck.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10),
+                                                  queue: .main) { [weak self, weak deck] time in
+            MainActor.assumeIsolated {
+                guard let self, let deck, self.decks[n] === deck else { return }   // not a cleared one's last tick
+                self.tick(deck: n, at: time)
+            }
+        }
+        if decks.indices.contains(n) { decks[n] = deck } else { decks.append(deck) }
+    }
+
+    /// Stops and empties deck `n`: a new player takes its place at once, and the old one is stopped, emptied
+    /// and let go off the main thread. AVFoundation can hold `replaceCurrentItem` and the item's release
+    /// until a download that's slow to come lets go, which froze the app while a song was loading.
+    private func clear(deck n: Int) {
+        let old = ClearedDeck(player: decks[n], ticker: tickers[n], failure: failures[n])
+        failures[n] = nil
+        install(deck: n)
+        DispatchQueue.global(qos: .utility).async { old.empty() }
+    }
+}
+
 // MARK: - Sound and skipping back
 
 extension Player {
@@ -447,7 +470,7 @@ extension Player {
         let gen = generation, deck = 1 - active, videoID = queue[i].videoID
         preparing?.cancel()
         ready = nil
-        decks[deck].replaceCurrentItem(with: nil)
+        clear(deck: deck)
         preparing = Task { [weak self] in
             let stream = try? await self?.resolve(videoID)
             guard let self, gen == self.generation, !Task.isCancelled else { return }
@@ -623,5 +646,20 @@ extension Player {
 
     private func holds(_ item: ObjectIdentifier, on deck: Int) -> Bool {
         decks[deck].currentItem.map(ObjectIdentifier.init) == item
+    }
+}
+
+/// A deck's old player, handed whole to a background queue to stop and let go of: nothing on the main actor
+/// keeps it, so it's only ever touched there, one thread at a time.
+private struct ClearedDeck: @unchecked Sendable {
+    let player: AVPlayer
+    let ticker: Any?
+    let failure: NSKeyValueObservation?
+
+    func empty() {
+        player.pause()
+        if let ticker { player.removeTimeObserver(ticker) }
+        failure?.invalidate()
+        player.replaceCurrentItem(with: nil)
     }
 }
