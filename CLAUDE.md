@@ -30,6 +30,7 @@ swift run ytms              # launch the app unbundled (no Dock identity; fine f
 - **CI/Release:** `ci.yml` (build + test + lint, skips `site/**`); `release.yml` on a `v*` tag builds
   `ytms.app`, git-cliff notes, a GitHub Release (DMG + stable `ytms.zip` + `.sha256`), commits
   `CHANGELOG.md` (`[skip ci]`) and POSTs the `CF_DEPLOY_HOOK` secret so the site rebuilds.
+  `site.yml` POSTs the same hook on any main push that touches `site/**`.
 - **Commits** are conventional (`feat:`, `fix:`, `perf:` reach the notes; `docs/chore/ci/build/
   refactor/style/test` don't; `*(site)` scopes are left out of app release notes).
 - **Dev harness:** debug builds serve an MCP server on 127.0.0.1:47811 (`Sources/ytms/Dev/`), registered
