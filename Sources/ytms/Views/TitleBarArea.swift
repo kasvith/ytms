@@ -22,9 +22,10 @@ private struct TitleBarDragArea: NSViewRepresentable {
         /// A title bar drags its window even before it's in front.
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-        /// Nor by its hidden title bar, a press on a toolbar button included. Code can still move it.
+        /// Keep `window.isMovable = true` so macOS window tiling (Move & Resize / Fill & Arrange
+        /// on the green zoom button) stays enabled; only background dragging stays off.
         override func viewDidMoveToWindow() {
-            window?.isMovable = false
+            window?.isMovableByWindowBackground = false
         }
 
         override func mouseDown(with event: NSEvent) {

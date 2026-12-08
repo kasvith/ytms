@@ -38,6 +38,8 @@ struct SearchField: NSViewRepresentable {
         // Return searches; a click elsewhere only leaves the field. Sent then too, an emptied field searched for
         // nothing, which YouTube Music refuses (HTTP 400).
         field.cell?.sendsActionOnEndEditing = false
+        context.coordinator.focusRequest = focusRequest
+        context.coordinator.clearRequest = clearRequest
         return field
     }
 
@@ -47,7 +49,11 @@ struct SearchField: NSViewRepresentable {
         if field.currentEditor() == nil, field.stringValue != text { field.stringValue = text }
         if context.coordinator.focusRequest != focusRequest {
             context.coordinator.focusRequest = focusRequest
-            field.window?.makeFirstResponder(field)
+            if let window = field.window {
+                window.makeFirstResponder(field)
+            } else {
+                Task { @MainActor in field.window?.makeFirstResponder(field) }
+            }
         }
         if context.coordinator.clearRequest != clearRequest {
             context.coordinator.clearRequest = clearRequest
