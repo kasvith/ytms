@@ -139,6 +139,23 @@ final class Player {
         editQueue { $0.remove(atOffsets: IndexSet(keep)) }
     }
 
+    /// Clears all upcoming songs after the currently playing one.
+    func clearUpcoming() {
+        let base = (index ?? -1) + 1
+        guard base < queue.count else { return }
+        editQueue { $0.removeSubrange(base...) }
+    }
+
+    /// Inserts a single song at a specific queue position without replacing the rest of the queue.
+    func insert(_ item: QueueItem, at offset: Int) {
+        if index == nil {
+            queue.insert(item, at: 0)
+            start(0)
+        } else {
+            editQueue { $0.insert(item, at: min(offset, $0.count)) }
+        }
+    }
+
     /// Applies a queue edit, then finds the playing song again and reloads what's next.
     private func editQueue(_ edit: (inout [QueueItem]) -> Void) {
         if fade != nil { finishFade() }

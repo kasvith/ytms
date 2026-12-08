@@ -6,6 +6,9 @@ import YTMKit
 /// like, dislike, add it to a playlist or download it, go to its artist or album, copy or share its link.
 struct SongMenu: View {
     let track: Track
+    var showsPlayNext = true
+    var showsAddToQueue = true
+    var showsRating = true
     @Environment(Player.self) private var player
     @Environment(Account.self) private var account
     @Environment(Downloads.self) private var downloads
@@ -14,8 +17,12 @@ struct SongMenu: View {
     @Environment(\.playlistRowShaping) private var shaping
 
     var body: some View {
-        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward", action: playNext)
-        Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward", action: addToQueue)
+        if showsPlayNext {
+            Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward", action: playNext)
+        }
+        if showsAddToQueue {
+            Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward", action: addToQueue)
+        }
         Button("Start Radio", systemImage: "dot.radiowaves.left.and.right", action: startRadio)
         Divider()
         if let shaping {
@@ -23,10 +30,12 @@ struct SongMenu: View {
             Divider()
         }
         if account.isSignedIn {
-            let liked = account.likedIDs.contains(track.videoID)
-            Button(liked ? "Remove from Liked Songs" : "Like",
-                   systemImage: liked ? "hand.thumbsup.slash" : "hand.thumbsup", action: toggleLike)
-            Button("Dislike", systemImage: "hand.thumbsdown", action: dislike)
+            if showsRating {
+                let liked = account.likedIDs.contains(track.videoID)
+                Button(liked ? "Remove from Liked Songs" : "Like",
+                       systemImage: liked ? "hand.thumbsup.slash" : "hand.thumbsup", action: toggleLike)
+                Button("Dislike", systemImage: "hand.thumbsdown", action: dislike)
+            }
             AddToPlaylistMenu(tracks: [track])
         }
         let downloaded = downloads.contains(track.videoID)
@@ -41,7 +50,7 @@ struct SongMenu: View {
         }
         Divider()
         Button("Copy Link", systemImage: "link", action: copyLink)
-        ShareLink(item: link)
+        ShareLink(item: link) { Text("Share…") }
         if let shaping {
             Divider()
             PlaylistRemoveItem(shaping: shaping)

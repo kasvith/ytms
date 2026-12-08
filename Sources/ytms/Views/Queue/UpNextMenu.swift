@@ -11,6 +11,9 @@ struct UpNextMenu: View {
         Menu {
             Button("Save Queue as Playlist…", systemImage: "text.badge.plus", action: saveQueue)
                 .disabled(newPlaylist == nil || player.queue.isEmpty || !account.isSignedIn)
+            Divider()
+            Button("Clear Queue", systemImage: "trash", role: .destructive) { player.clearUpcoming() }
+                .disabled((player.index ?? -1) + 1 >= player.queue.count)
         } label: {
             Label("Up Next Options", systemImage: "ellipsis")
         }
