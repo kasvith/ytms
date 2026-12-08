@@ -2,6 +2,23 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.11] - 2026-12-08
+
+### Features
+
+- Save the playing song to a playlist from anywhere
+- Select songs and save them to a playlist together
+- Play any YouTube or YouTube Music link
+- Clear the search field with its ⓧ or Escape
+
+### Bug Fixes
+
+- The window moves by Now Playing's top bar again
+- Searching no longer freezes the app
+- The app no longer freezes while a song is slow to load
+- A page no longer says its load was cancelled
+- Clicking away from the search field no longer searches
+
 ## [0.0.10] - 2026-12-07
 
 ### Features
