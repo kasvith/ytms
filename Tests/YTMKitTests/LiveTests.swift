@@ -160,3 +160,36 @@ struct LiveAuth {
         #expect(await session.cookieHeader != before)
     }
 }
+
+/// Links looked up as pasted: `YTMS_LIVE=1 swift test --filter LiveLinks`.
+@Suite(.serialized, .enabled(if: isLive, "set YTMS_LIVE=1 to run against YouTube Music"))
+struct LiveLinks {
+    func open(_ text: String) async throws -> LinkTarget { try await live.open(try #require(YouTubeLink(text))) }
+
+    @Test func aSongAVideoAndATime() async throws {
+        let song = try await open("https://music.youtube.com/watch?v=\(liveSong)&si=abc")
+        #expect(song.item == .track(try #require(song.queue.isEmpty ? song.item.song : nil)))
+        let set = try await open("https://youtu.be/fJ9rUzIMcZQ?t=1m30s&si=x")
+        #expect(set.item.song?.videoID == "fJ9rUzIMcZQ" && set.start == 90)
+        print("link: \(String(describing: set.item.song))")
+    }
+
+    @Test func pages() async throws {
+        let artist = try await open("https://www.youtube.com/@anjunadeep")
+        guard case .artist(let a) = artist.item else { Issue.record("not an artist: \(artist.item)"); return }
+        print("link: @anjunadeep → \(a.browseID) \(a.name)")
+        let album = try await open("https://music.youtube.com/browse/MPREb_bHfHGoy7vuv")
+        print("link: album → \(album.item)")
+        let mix = try await open("https://music.youtube.com/watch?list=RDAMVM\(liveSong)")
+        #expect(mix.queue.count > 10, "a mix plays")
+    }
+
+    @Test func aPrivateVideoSaysSo() async throws {
+        await #expect(throws: YTMError.self) { try await open("https://www.youtube.com/watch?v=aaaaaaaaaaa") }
+        do { _ = try await open("https://www.youtube.com/watch?v=aaaaaaaaaaa") } catch { print("link: \(error.localizedDescription)") }
+    }
+}
+
+private extension ShelfItem {
+    var song: Track? { if case .track(let track) = self { track } else { nil } }
+}

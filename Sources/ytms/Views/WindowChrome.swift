@@ -62,6 +62,7 @@ struct Sidebar: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
             SearchField(text: $query, focusRequest: searchFocusRequest, search: search, open: open,
+                        link: { target, action in target.perform(action, on: player) { selection = $0 } },
                         recent: account.searches)
             Text("⌘F").font(.system(size: 11)).foregroundStyle(.secondary).accessibilityHidden(true)
         }

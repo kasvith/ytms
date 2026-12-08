@@ -104,6 +104,7 @@ struct YTMSApp: App {
         .commands {
             PlayerCommands(player: player, account: account)
             SaveToPlaylistCommands(player: player, account: account)
+            OpenLinkCommands()
             UpdateCommands(updates: updates)
         }
         // Its level and Spaces follow its ⋯ menu (MiniPlayerWindowStyle). Back at launch if it was open

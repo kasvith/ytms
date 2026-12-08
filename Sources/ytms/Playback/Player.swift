@@ -105,15 +105,15 @@ final class Player {
 
     // MARK: - Commands
 
-    /// Replaces the queue and starts playing `items[index]`; `recording` goes into Recently played.
-    func play(_ items: [QueueItem], startingAt index: Int = 0, from source: String? = nil,
+    /// Replaces the queue and starts playing `items[index]`, `seconds` in; `recording` goes into Recently played.
+    func play(_ items: [QueueItem], startingAt index: Int = 0, at seconds: Double = 0, from source: String? = nil,
               recording played: ShelfItem? = nil) {
         if let played { recent.add(played) }
         forgetTopUp()
         self.source = source
         queue = items
         unshuffled = items
-        start(index)
+        start(index, at: seconds)
         if isShuffled { reshuffle() }
     }
 

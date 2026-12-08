@@ -31,6 +31,8 @@ struct RootView: View {
     @State private var savesToPlaylist = false
     /// The New Playlist sheet, from ⌘N, the sidebar's +, a song menu or Save Queue as Playlist….
     @State private var newPlaylist: NewPlaylistRequest?
+    /// The Open Link sheet, from File › Open Link… (⌘U) or ⌘V with a link copied.
+    @State private var openLink: OpenLinkRequest?
     /// Full screen's window buttons coming down with the menu bar.
     @State private var reveal = FullScreenReveal()
     @Environment(Account.self) private var account
@@ -77,9 +79,11 @@ struct RootView: View {
                         .focusEffectDisabled()
                         .focused($pageHasFocus)
                         .task(id: selection) { pageHasFocus = true }
+                        .linkDrop(.play, cornerRadius: 16)
                     if showsUpNext {
                         // Built only while it shows: hidden, it still rebuilt on every queue change.
                         UpNextView { showsUpNext = false }
+                            .linkDrop(.addToQueue, cornerRadius: 24)
                             .frame(width: 304)
                             .padding(.bottom, 16)
                             .transition(.slide(reduceMotion: reduceMotion))
@@ -155,10 +159,14 @@ struct RootView: View {
         .environment(\.page, $selection)
         .environment(\.saveToPlaylistRequest, $savesToPlaylist)
         .environment(\.newPlaylist, $newPlaylist)
+        .environment(\.openLink, $openLink)
         .sheet(item: $newPlaylist, content: NewPlaylistSheet.init)
+        .sheet(item: $openLink, content: OpenLinkSheet.init)
+        .background { PasteLinkMonitor { openLink = OpenLinkRequest(text: $0) } }
         .focusedSceneValue(\.nowPlaying, $showsNowPlaying)
         .focusedSceneValue(\.saveToPlaylist, $savesToPlaylist)
         .focusedSceneValue(\.newPlaylist, $newPlaylist)
+        .focusedSceneValue(\.openLink, $openLink)
         // Save to Playlist's changes go on this window's undo list, wherever they were made.
         .onChange(of: undoManager, initial: true) { account.saver.undoManager = undoManager }
         #if DEBUG

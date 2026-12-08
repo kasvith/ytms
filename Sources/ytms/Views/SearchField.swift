@@ -3,9 +3,10 @@ import YTMKit
 
 /// The sidebar's search field: an AppKit text field, for AppKit's own suggestions menu under it
 /// (`NSTextSuggestionsDelegate`). Your recent searches, YouTube Music's completions with the typed
-/// part bold, and its top hits with their pictures. ↑↓ choose; Return runs the row chosen or, with
-/// none, searches for what's typed; Escape closes the menu. SwiftUI's `textInputSuggestions` only
-/// fills in text, so an artist couldn't open its page from it.
+/// part bold, and its top hits with their pictures; for a pasted YouTube link, what it is and what it
+/// offers. ↑↓ choose; Return runs the row chosen or, with none, searches for what's typed (plays or
+/// opens a link); Escape closes the menu. SwiftUI's `textInputSuggestions` only fills in text, so an
+/// artist couldn't open its page from it.
 struct SearchField: NSViewRepresentable {
     @Binding var text: String
     /// Changed to put the cursor in the field (⌘F).
@@ -14,6 +15,8 @@ struct SearchField: NSViewRepresentable {
     let search: () -> Void
     /// A top hit chosen: a song plays, an artist or album opens.
     let open: (ShelfItem) -> Void
+    /// A pasted link's row chosen, or Return on a link: what it does.
+    let link: (LinkTarget, LinkAction) -> Void
     /// The account's recent searches, for the menu's Recent.
     let recent: RecentSearches
 

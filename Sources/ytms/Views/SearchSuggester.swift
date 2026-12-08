@@ -6,27 +6,51 @@ import YTMKit
     enum Row: Hashable {
         case search(String)
         case hit(ShelfItem)
+        /// A pasted link, looked up: one of what it offers.
+        case link(LinkTarget, LinkAction)
     }
     typealias SuggestionItemType = Row
 
     var parent: SearchField?
     var focusRequest = 0
     private var lookup: Task<Void, Never>?
+    /// The last link looked up, for Return with no row chosen.
+    private var lastLink: (text: String, target: LinkTarget)?
 
     func controlTextDidChange(_ note: Notification) {
         if let field = note.object as? NSTextField { parent?.text = field.stringValue }
     }
 
-    /// Return with no row chosen.
+    /// Return with no row chosen. A link does what its first row does; one that won't play is searched for.
     @objc func submit(_ field: NSTextField) {
-        parent?.recent.add(field.stringValue)
-        parent?.text = field.stringValue
+        let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let link = YouTubeLink(text) {
+            if let last = lastLink, last.text == text, let first = last.target.actions.first {
+                return parent?.link(last.target, first) ?? ()
+            }
+            Task {
+                if let target = try? await ytm.open(link), let first = target.actions.first {
+                    parent?.link(target, first)
+                } else {
+                    search(text)
+                }
+            }
+            return
+        }
+        search(field.stringValue)
+    }
+
+    /// Full results for `text`, which goes into Recent unless it's a link.
+    private func search(_ text: String) {
+        if YouTubeLink(text) == nil { parent?.recent.add(text) }
+        parent?.text = text
         parent?.search()
     }
 
     func textField(_ field: NSTextField, provideUpdatedSuggestions respond: @escaping (ItemResponse) -> Void) {
         lookup?.cancel()
-        let typed = field.stringValue.trimmingCharacters(in: .whitespaces)
+        let typed = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let link = YouTubeLink(typed) { return suggest(link, typed: typed, respond: respond) }
         let recent = parent?.recent.matching(typed) ?? []
         var now = Self.response(typed: typed, recent: recent)
         guard !typed.isEmpty else { return respond(now) }
@@ -52,11 +76,54 @@ import YTMKit
 
     func textField(_ field: NSTextField, didSelect item: Item) {
         switch item.representedValue {
-        case .search(let query):
+        case .search(let query):   // for a link, Search for its text: not the link
             field.stringValue = query
-            submit(field)
+            search(query)
         case .hit(let hit):
             parent?.open(hit)
+        case .link(let target, let action):
+            parent?.link(target, action)
+        }
+    }
+
+    /// A pasted link: what it is, under From the Link, with what it offers, then a search for its text. One
+    /// that won't play says why.
+    private func suggest(_ link: YouTubeLink, typed: String, respond: @escaping (ItemResponse) -> Void) {
+        var search = Item(representedValue: .search(typed), title: String(localized: "Search for “\(typed)”"))
+        search.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
+        var waiting = ItemResponse(itemSections: [ItemSection(title: String(localized: "From the Link"), items: [])])
+        waiting.phase = .intermediate
+        respond(waiting)
+        lookup = Task {
+            let rows: [Item]
+            do {
+                let target = try await ytm.open(link)
+                let art = await Self.art(for: [target.item]).first ?? nil
+                guard !Task.isCancelled else { return }
+                lastLink = (typed, target)
+                let actions = target.actions
+                var main = Item(representedValue: .link(target, actions[0]),
+                                attributedTitle: Self.title(target.item.title, weight: .semibold))
+                main.secondaryTitle = target.kind
+                main.image = art
+                rows = [main] + actions.dropFirst().map { action in
+                    var row = Item(representedValue: .link(target, action), title: action.title)
+                    row.image = NSImage(systemSymbolName: action.symbol, accessibilityDescription: nil)
+                    return row
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                var row = Item(representedValue: .search(typed), attributedTitle: Self.title(
+                    linkFailure(error), weight: .semibold))
+                row.secondaryTitle = String(localized: "Return searches for the link instead")
+                row.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
+                rows = [row]
+            }
+            var response = ItemResponse(itemSections: [
+                ItemSection(title: String(localized: "From the Link"), items: rows), ItemSection(items: [search]),
+            ])
+            response.phase = .final
+            respond(response)
         }
     }
 
