@@ -17,8 +17,9 @@ credit (name and GitHub link) is the only one. The app mockups are HTML replicas
   off the site.
 - **Unreleased features** get `since: 'x.y.z'` in `src/data/site.ts`: `shipped()` hides them until
   `CHANGELOG.md` has that version, so the site can be pushed before the release. Rows whose `since` is the latest
-  release show "New in x.y.z". The site never tags a release; `release.yml` does, and its rebuild reaches the site
-  through `CF_DEPLOY_HOOK`. Otherwise deploying (`pnpm deploy`, Cloudflare) is the owner's step.
+  release show "New in x.y.z". The site never tags a release. A push to main that changes `site/` deploys it
+  (`site.yml` POSTs `CF_DEPLOY_HOOK`), and so does a release (`release.yml`), so a push is a deploy: build and
+  check before pushing. Deploying by hand (`pnpm deploy`, Cloudflare) is the owner's step.
 - **Pictures** live in `src/assets/` and show through `<Image>` from `astro:assets`, or `getImage()` for a CSS
   background (`albums.*.art`), so the build serves WebP with width and height. `pic('name')` in `site.ts` finds
   one in `src/assets/art/`. Give `width` only when the source is far bigger than twice its largest display size.
