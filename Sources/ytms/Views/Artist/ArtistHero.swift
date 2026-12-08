@@ -69,6 +69,7 @@ struct ArtistHero: View {
                     LinearGradient(stops: [.init(color: .black, location: 0.3), .init(color: .clear, location: 1)],
                                    startPoint: .top, endPoint: .bottom)
                 }
+                .drawingGroup()
                 .accessibilityHidden(true)
         }
         .clipShape(.rect(cornerRadius: 22))

@@ -8,7 +8,6 @@ struct HomeView: View {
     @State private var shelves: [Shelf] = []
     @State private var continuation: String?
     @State private var error: String?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(Player.self) private var player
     /// Cards across, from the width: six in a 1280-pt window (988 pt of page).
     @State private var columns = 6
@@ -26,14 +25,13 @@ struct HomeView: View {
                 ForEach(shelves) { shelf in
                     let first = recent.isEmpty && shelf.id == shelves.first?.id
                     ShelfView(shelf: shelf, eyebrow: first ? greeting : nil, columns: columns, startsRadio: true)
-                        .transition(.rise(reduceMotion: reduceMotion))
                         .task { if shelf.id == shelves.last?.id { await loadMore() } }
                 }
             }
             .padding(.horizontal, 4)
             .padding(.bottom, 24)
-            .onGeometryChange(for: Int.self) { ShelfView.columns(across: $0.size.width) } action: { columns = $0 }
         }
+        .onGeometryChange(for: Int.self) { ShelfView.columns(across: $0.size.width - 8) } action: { columns = $0 }
         .overlay {
             if recent.isEmpty, shelves.isEmpty { feedStatus }   // with Recently played up, it goes under it
         }
@@ -78,7 +76,8 @@ struct HomeView: View {
         do {
             let page = try await ytm.home(chip: chip)
             if chip == nil { chips = page.chips }
-            withAnimation(.spring(duration: 0.4, bounce: 0.2)) { shelves = page.shelves }
+            // Lay out the incoming shelves without animating the nested grids' placement.
+            shelves = page.shelves
             continuation = page.continuation
         } catch {
             self.error = error.localizedDescription
@@ -90,7 +89,7 @@ struct HomeView: View {
         continuation = nil
         do {
             let page = try await ytm.home(continuation: token)
-            withAnimation(.spring(duration: 0.4, bounce: 0.2)) { shelves += page.shelves }
+            shelves += page.shelves
             continuation = page.continuation
         } catch {
             continuation = token   // tried again when the last shelf next appears

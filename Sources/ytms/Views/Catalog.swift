@@ -184,17 +184,26 @@ struct CardView: View {
         if let track = item.track, track.isVideo {
             let url = URL(string: "https://i.ytimg.com/vi/\(track.videoID)/mqdefault.jpg")
             // Each layer bounded by Color.clear: a filled image draws past its own frame.
-            ZStack {
-                Color.clear
-                    .overlay { ArtworkView(url: url) }
-                    .scaleEffect(1.3)
-                    .blur(radius: 16)
-                    .brightness(-0.25)
-                Color.clear
-                    .aspectRatio(16 / 9, contentMode: .fit)
-                    .overlay { ArtworkView(url: url) }
-                    .clipped()
+            // One fetch/decode for both layers, with the blurred backdrop flattened for 120 Hz scrolling.
+            AsyncImage(url: url) { phase in
+                if let image = phase.image {
+                    ZStack {
+                        Color.clear
+                            .overlay { image.resizable().scaledToFill() }
+                            .scaleEffect(1.3)
+                            .blur(radius: 16)
+                            .brightness(-0.25)
+                            .drawingGroup()
+                        Color.clear
+                            .aspectRatio(16 / 9, contentMode: .fit)
+                            .overlay { image.resizable().scaledToFill() }
+                            .clipped()
+                    }
+                } else {
+                    Rectangle().fill(.quaternary)
+                }
             }
+            .accessibilityHidden(true)
             .background(.black)
             .overlay(alignment: .bottomTrailing) {
                 if let duration = item.track?.duration {
@@ -306,7 +315,7 @@ struct ShelfView: View {
 
     /// Cards across a page `width` wide: one per 160 pt, but no more than the 10 a shelf mostly holds,
     /// so on a wide screen they grow instead of leaving the row's end empty.
-    static func columns(across width: CGFloat) -> Int {
+    nonisolated static func columns(across width: CGFloat) -> Int {
         min(10, max(3, Int((width + 18) / 160)))
     }
 

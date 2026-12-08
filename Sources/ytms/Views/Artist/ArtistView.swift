@@ -47,9 +47,9 @@ struct ArtistView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)   // the width a lazy stack took: the columns go by it
                 .padding(.horizontal, 4)
                 .padding(.bottom, 24)
-                .onGeometryChange(for: Int.self) { ShelfView.columns(across: $0.size.width) } action: { columns = $0 }
             }
         }
+        .onGeometryChange(for: Int.self) { ShelfView.columns(across: $0.size.width - 8) } action: { columns = $0 }
         .overlay {
             if let error {
                 ContentUnavailableView("Couldn't load this artist", systemImage: "wifi.exclamationmark",
