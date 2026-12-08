@@ -16,3 +16,14 @@ struct OpenLinkRequest: Identifiable {
     let id = UUID()
     var text = ""
 }
+
+extension View {
+    /// The window's Open Link sheet for `request`: File › Open Link… (⌘U), ⌘V with a link copied, a dropped
+    /// link that won't play.
+    func openLinkSheet(_ request: Binding<OpenLinkRequest?>) -> some View {
+        environment(\.openLink, request)
+            .sheet(item: request, content: OpenLinkSheet.init)
+            .background { PasteLinkMonitor { request.wrappedValue = OpenLinkRequest(text: $0) } }
+            .focusedSceneValue(\.openLink, request)
+    }
+}

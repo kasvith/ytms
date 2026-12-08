@@ -57,7 +57,8 @@ struct OpenLinkSheet: View {
         guard let link = YouTubeLink(text) else { return }
         try? await Task.sleep(for: .milliseconds(250))   // a pause in the typing
         guard !Task.isCancelled else { return }
-        let result = await Result { try await ytm.open(link) }
+        let result: Result<LinkTarget, any Error>
+        do { result = .success(try await ytm.open(link)) } catch { result = .failure(error) }
         if !Task.isCancelled { found = result }
     }
 

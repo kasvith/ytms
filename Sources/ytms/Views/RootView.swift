@@ -159,44 +159,16 @@ struct RootView: View {
         .environment(\.page, $selection)
         .environment(\.saveToPlaylistRequest, $savesToPlaylist)
         .environment(\.newPlaylist, $newPlaylist)
-        .environment(\.openLink, $openLink)
         .sheet(item: $newPlaylist, content: NewPlaylistSheet.init)
-        .sheet(item: $openLink, content: OpenLinkSheet.init)
-        .background { PasteLinkMonitor { openLink = OpenLinkRequest(text: $0) } }
+        .openLinkSheet($openLink)
         .focusedSceneValue(\.nowPlaying, $showsNowPlaying)
         .focusedSceneValue(\.saveToPlaylist, $savesToPlaylist)
         .focusedSceneValue(\.newPlaylist, $newPlaylist)
-        .focusedSceneValue(\.openLink, $openLink)
         // Save to Playlist's changes go on this window's undo list, wherever they were made.
         .onChange(of: undoManager, initial: true) { account.saver.undoManager = undoManager }
         #if DEBUG
-        .onReceive(NotificationCenter.default.publisher(for: .devUI)) { note in
-            let ask = note.userInfo ?? [:]
-            switch ask["page"] as? String {
-            case "home": selection = .home
-            case "explore": selection = .explore
-            case "liked": selection = .liked
-            case "search": selection = .search
-            case "history": selection = .history
-            case "downloads": selection = .downloads
-            case "albums": selection = .albums
-            case "artists": selection = .artists
-            case let id? where id.hasPrefix("VL") || id.hasPrefix("MPRE"): selection = .collection(id)
-            case let id? where id.hasPrefix("UC"): selection = .artist(id)
-            default: break
-            }
-            if let open = ask["upNext"] as? Bool { showsUpNext = open }
-            if let open = ask["nowPlaying"] as? Bool { showsNowPlaying = open }
-            if let tab = ask["tab"] as? String { UserDefaults.standard.set(tab, forKey: "nowPlayingTab") }
-            if let typed = ask["query"] as? String {   // typed in the search field, then Return
-                query = typed
-                search()
-            }
-        }
-        .onChange(of: selection, initial: true) { DevTrace.note("page: \(selection)") }
-        .onChange(of: submittedQuery) { DevTrace.note("search: \(submittedQuery)") }
-        .onChange(of: showsNowPlaying) { DevTrace.note("Now Playing \(showsNowPlaying ? "opened" : "closed")") }
-        .onChange(of: showsUpNext) { DevTrace.note("Up Next \(showsUpNext ? "opened" : "closed")") }
+        .modifier(DevWindowHooks(selection: $selection, showsUpNext: $showsUpNext, showsNowPlaying: $showsNowPlaying,
+                                 query: $query, submittedQuery: submittedQuery, search: search))
         #endif
     }
 
