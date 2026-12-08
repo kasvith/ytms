@@ -1,14 +1,19 @@
 import SwiftUI
+import YTMKit
 
 /// Shuffle, Previous, Play/Pause, Next, Repeat. Each place sets how its toggles look.
 struct TransportButtons: View {
     /// Play as a filled accent circle, as the floating bar and the sidebar card have it.
     var prominentPlay = false
+    /// Narrow toolbar: Previous, Play/Pause, Next only (Shuffle and Repeat move into More).
+    var compact = false
     @Environment(Player.self) private var player
 
     var body: some View {
         @Bindable var player = player
-        Toggle("Shuffle", systemImage: "shuffle", isOn: $player.isShuffled)
+        if !compact {
+            Toggle("Shuffle", systemImage: "shuffle", isOn: $player.isShuffled)
+        }
         Button("Previous", systemImage: "backward.fill", action: player.previous)
         if prominentPlay {
             playButton.buttonStyle(ProminentPlayStyle())
@@ -16,7 +21,9 @@ struct TransportButtons: View {
             playButton.imageScale(.large)
         }
         Button("Next", systemImage: "forward.fill", action: player.next)
-        Toggle("Repeat", systemImage: "repeat", isOn: $player.repeatAll)
+        if !compact {
+            Toggle("Repeat", systemImage: "repeat", isOn: $player.repeatAll)
+        }
     }
 
     private var playButton: some View {
@@ -48,8 +55,9 @@ struct NowPlayingLCD: View {
         HStack(spacing: 8) {
             Button(action: open) {
                 FlyingCover(cover: cover, cornerRadius: 9)   // concentric with the surface: 14 − the 5 pt inset
+                    .frame(width: 34, height: 34)
+                    .contentShape(.rect(cornerRadius: 9))
             }
-            .frame(width: 34, height: 34)
             .buttonStyle(.plain)
             .accessibilityLabel("Open Now Playing")
             Button(action: open) {
@@ -78,15 +86,17 @@ struct NowPlayingLCD: View {
                         .transition(.opacity)
                 }
             }
-            SaveToPlaylistButton(song: player.current, answersShortcut: showsNowPlaying?.wrappedValue != true)
-                .buttonStyle(.borderless)
-                .frame(width: 28, height: 28)
+            if account.isSignedIn {
+                SaveToPlaylistButton(song: player.current, answersShortcut: showsNowPlaying?.wrappedValue != true)
+                    .buttonStyle(.borderless)
+                    .frame(width: 28, height: 28)
+            }
             LikeButton(videoID: player.current?.videoID)
                 .buttonStyle(.borderless)
                 .frame(width: 28, height: 28)
         }
         .padding(.horizontal, 5)
-        .frame(minWidth: 200, maxWidth: 400)
+        .frame(minWidth: 220, maxWidth: 400)
         .frame(height: 44)
         .overlay(alignment: .bottom) {
             SeekBar(thickness: 2, height: 9)
@@ -97,6 +107,11 @@ struct NowPlayingLCD: View {
                 .opacity(showsScrubber ? 0 : 1)
         }
         .modifier(PlayerSurface(cornerRadius: 14))
+        .contextMenu {
+            if let song = player.current {
+                SongMenu(track: Track(song), showsPlayNext: false, showsAddToQueue: false)
+            }
+        }
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: showsScrubber)
         .help(player.lastError ?? "")
@@ -122,16 +137,41 @@ struct NowPlayingLCD: View {
 }
 
 /// The group after the song (the toolbar's, the sidebar card's): Lyrics, Up Next, Mini Player,
-/// AirPlay, Volume.
+/// AirPlay, Volume; in a narrow toolbar, Shuffle, Repeat, Lyrics and Mini Player move into More.
 struct PlayerExtras: View {
     @Binding var showsUpNext: Bool
+    var compact = false
+    @Environment(Player.self) private var player
 
     var body: some View {
-        LyricsButton()
+        if !compact { LyricsButton() }
         UpNextToggle(showsUpNext: $showsUpNext)
-        MiniPlayerButton()
+        if !compact { MiniPlayerButton() }
         AirPlayButton()
         VolumeButton()
+        if compact { compactMoreMenu }
+    }
+
+    @ViewBuilder private var compactMoreMenu: some View {
+        @Bindable var player = player
+        Menu {
+            Group {
+                Toggle("Shuffle", systemImage: "shuffle", isOn: $player.isShuffled)
+                Toggle("Repeat", systemImage: "repeat", isOn: $player.repeatAll)
+                Divider()
+                LyricsButton()
+                MiniPlayerButton()
+            }
+            .labelStyle(.titleAndIcon)
+            .toggleStyle(.automatic)
+        } label: {
+            Label("More", systemImage: "ellipsis")
+                .foregroundStyle(player.isShuffled || player.repeatAll
+                                 ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .help("Shuffle, Repeat, Lyrics, Mini Player")
     }
 }
 
