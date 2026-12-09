@@ -93,7 +93,7 @@ swift run ytms                 # launch unbundled (dev)
 ./scripts/package.sh --open    # assemble and open dist/ytms.app
 ```
 
-See [`CLAUDE.md`](CLAUDE.md) for the layout and [`PLAN.md`](PLAN.md) for the design and roadmap.
+See [`AGENTS.md`](AGENTS.md) for the layout and [`PLAN.md`](PLAN.md) for the design and roadmap.
 
 ## Development & releases
 
