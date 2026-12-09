@@ -98,6 +98,20 @@ final class Changes: @unchecked Sendable {
         #expect(YTMClient.accountInfo(["actions": []], isPremium: nil) == nil)
     }
 
+    @Test func accountList() throws {
+        // `account/accounts_list` as YouTube Music sent it (names, ids and pictures replaced): the account's own
+        // channel, with its Google ID, then two brand channels it manages, each with the page to act as.
+        let list = YTMClient.accountList(try fixture("accounts_list"))
+        #expect(list.accountID == "100000000000000000000")
+        #expect(list.channels == [
+            BrandChannel(pageID: "100000000000000000001", name: "Ada Records", handle: "@adarecords",
+                         photo: URL(string: "https://yt3.ggpht.com/example-1=s108-c-k-c0x00ffffff-no-rj")),
+            BrandChannel(pageID: "100000000000000000002", name: "Ada Live", handle: "@adalive",
+                         photo: URL(string: "https://yt3.ggpht.com/example-2=s108-c-k-c0x00ffffff-no-rj")),
+        ])
+        #expect(YTMClient.accountList(["actions": []]) == AccountList(accountID: nil, channels: []))
+    }
+
     @Test func premiumLogo() {
         func browse(_ icon: String, _ tooltip: String) -> JSON {
             ["topbar": ["desktopTopbarRenderer": ["logo": ["topbarLogoRenderer": [

@@ -2,13 +2,26 @@ import CryptoKit
 import SwiftUI
 import YTMKit
 
-/// The signed-in YouTube account, if any. The session's cookies live in the Keychain, and every
-/// change (Set-Cookie, rotation) is written back, so the saved copy never goes stale.
+/// The YouTube accounts signed in on this Mac, and the one requests go as. Each account's session (its cookies) is
+/// its own Keychain item, and every change (Set-Cookie, rotation) is written back, so the saved copy never goes stale.
 @MainActor @Observable
 final class Account {
+    /// Who's signed in, as `identity`: the account's own or one of its brand channels.
     private(set) var info: AccountInfo?
-    private(set) var isSignedIn = false
+    /// Every Google account signed in on this Mac, in the order they were added.
+    private(set) var accounts: [SavedAccount] = Account.stored([SavedAccount].self, "accounts") ?? [] {
+        didSet { Self.store(accounts, "accounts") }
+    }
+    /// Whom requests go as, and whose library the window shows; nil signed out.
+    private(set) var identity: Identity? {
+        didSet { Self.store(identity, "identity") }
+    }
+    var isSignedIn: Bool { identity != nil }
+    /// The account `identity` is, or is a channel of.
+    var current: SavedAccount? { accounts.first { $0.id == identity?.account } }
     var problem: String?
+    /// The problem is a session that ended: its alert offers Sign In….
+    private(set) var sessionEnded = false
     /// Liked Music, newest first; nil until it has loaded.
     private(set) var liked: [Track]?
     /// Which songs are liked, for every like button; changes at once, before YouTube answers.
@@ -23,18 +36,24 @@ final class Account {
     /// For `.alert(isPresented:)`: dismissing the alert clears the problem.
     var showsProblem: Bool {
         get { problem != nil }
-        set { if !newValue { problem = nil } }
+        set {
+            if !newValue {
+                problem = nil
+                sessionEnded = false
+            }
+        }
     }
 
-    nonisolated private static let key = "youtube-cookies"
     /// Keychain writes, in order and off the main thread and the request path: a write can wait on
     /// macOS asking whether ytms may use its own item, and nothing else should wait with it.
     nonisolated private static let saving = DispatchQueue(label: "ytms.keychain", qos: .utility)
 
-    nonisolated private static func save(_ cookies: String?) {
+    nonisolated private static func save(_ cookies: String?, as key: String) {
         saving.async { Keychain.set(cookies, for: key) }
     }
     @ObservationIgnored private var session: YouTubeSession?
+    /// Switching to an account: a newer switch cancels it, so the old account's library never lands on the new one.
+    @ObservationIgnored private var activation: Task<Void, Never>?
 
     @ObservationIgnored private var restored = false
     /// The saved session has been tried; until then, signed out may only mean "not yet".
@@ -44,40 +63,112 @@ final class Account {
     /// Save to Playlist: its Recent, which playlists hold a song, the banner after a change.
     @ObservationIgnored private(set) lazy var saver = PlaylistSaver(account: self)
 
-    /// Signs back in with the saved session. Off the main thread: a Keychain read can wait on
-    /// macOS's "allow access" dialog (every rebuild while ad-hoc signed), and the UI mustn't.
+    /// Signs back in as whoever was in use. Off the main thread: a Keychain read can wait on macOS's "allow access"
+    /// dialog (every rebuild while ad-hoc signed), and the UI mustn't.
     func restore() async {
         guard !restored else { return }
         restored = true
-        if let saved = await Self.savedCookies() { await signIn(cookies: saved) }
+        // The one session ytms kept before it took several accounts becomes the first.
+        var first: String?
+        if accounts.isEmpty, let cookies = await Self.cookies(for: SavedAccount(id: "").key) {
+            accounts = [SavedAccount(id: "")]
+            first = cookies
+        }
+        if let saved = Self.stored(Identity.self, "identity"), accounts.contains(where: { $0.id == saved.account }) {
+            await use(saved, cookies: first)
+        } else if let account = accounts.first {
+            await use(Identity(account: account.id), cookies: first)
+        }
         hasRestored = true
     }
 
-    /// This build's own session only: the dev build signs in on its own. A copy of the released app's session
+    /// This build's own sessions only: the dev build signs in on its own. A copy of the released app's session
     /// ended within hours, most likely as the two apps each refreshed one Google session's cookies.
-    @concurrent nonisolated private static func savedCookies() async -> String? { Keychain.string(for: key) }
+    @concurrent nonisolated private static func cookies(for key: String) async -> String? { Keychain.string(for: key) }
 
+    /// A new account, from the sign-in sheet: it's the one in use after it. Signing in again to an account that's
+    /// already here replaces it.
     func signIn(cookies: String) async {
+        let added = SavedAccount(id: UUID().uuidString)
+        Self.save(cookies, as: added.key)
+        accounts.append(added)
+        await use(Identity(account: added.id), cookies: cookies)
+    }
+
+    /// Requests go as `identity` from now on: the song plays on, and the library, likes and Home load as its.
+    func use(_ identity: Identity, cookies: String? = nil) async {
+        activation?.cancel()
+        let switching = Task { await activate(identity, cookies: cookies) }
+        activation = switching
+        await switching.value
+    }
+
+    private func activate(_ identity: Identity, cookies given: String?) async {
+        guard let saved = accounts.first(where: { $0.id == identity.account }) else { return }
         problem = nil
-        Self.save(cookies)
-        let session = YouTubeSession(cookies: cookies) { Account.save($0) }
+        var cookies = given
+        if cookies == nil { cookies = await Self.cookies(for: saved.key) }
+        guard let cookies else { return await ended(saved) }
+        guard !Task.isCancelled else { return }
+        let key = saved.key
+        let session = YouTubeSession(cookies: cookies, pageID: identity.pageID) { Account.save($0, as: key) }
         self.session = session
+        forgetLibrary()
         await ytm.setAuth(session)
         await session.startRotating()
-        isSignedIn = true
+        guard !Task.isCancelled else { return }   // a newer switch is under way: it sets whose identity this is
+        self.identity = identity
         isLoadingLibrary = true
-        defer { isLoadingLibrary = false }
+        defer { if self.session === session { isLoadingLibrary = false } }
         do {
-            info = try await ytm.account()
+            let info = try await ytm.account()
+            guard !Task.isCancelled else { return }
+            self.info = info
+            if identity.pageID == nil { remember(info, as: saved.id) }
+            async let list = try? ytm.accountList()
             async let loadingPlaylists: Void = retrying("load playlists") { try await self.loadPlaylists() }
             await retrying("load Liked Songs") { try await self.loadLiked() }   // like buttons show unliked until then
             await loadingPlaylists
+            let listed = await list
+            guard !Task.isCancelled, let index = accounts.firstIndex(where: { $0.id == saved.id }) else { return }
+            if let listed {
+                accounts[index].channels = listed.channels
+                accounts[index].googleID = listed.accountID ?? accounts[index].googleID
+            }
+            forgetTwins(of: accounts[index])
         } catch YTMError.signedOut {
-            await signOut()
-            problem = "Your YouTube session ended. Sign in again."
+            if !Task.isCancelled { await ended(saved) }
         } catch {
-            problem = error.localizedDescription
+            if !Task.isCancelled { problem = error.localizedDescription }
         }
+    }
+
+    /// The account's own name, picture and Premium, for the menu while another is in use.
+    private func remember(_ info: AccountInfo, as id: String) {
+        guard let index = accounts.firstIndex(where: { $0.id == id }) else { return }
+        accounts[index].name = info.name
+        accounts[index].handle = info.handle
+        accounts[index].photo = info.photo
+        accounts[index].isPremium = info.isPremium ?? accounts[index].isPremium
+    }
+
+    /// Another entry for the same Google account, signed in to again, goes with its session. The same account is the
+    /// same Google ID, or the same channel handle; a name alone isn't, as two accounts can share one.
+    private func forgetTwins(of saved: SavedAccount) {
+        let twins = accounts.filter { other in
+            other.id != saved.id && (saved.googleID != nil && other.googleID == saved.googleID
+                || saved.handle != nil && other.handle == saved.handle)
+        }
+        for twin in twins { Self.save(nil, as: twin.key) }
+        accounts.removeAll { twins.contains($0) }
+    }
+
+    /// A session Google no longer knows: the account goes, and the alert says so and offers to sign in again.
+    private func ended(_ saved: SavedAccount) async {
+        await signOut(saved.id)
+        problem = saved.name.isEmpty ? "Your YouTube session ended. Sign in again."
+            : "Your YouTube session for \(saved.name) ended. Sign in again."
+        sessionEnded = true
     }
 
     /// A library read at sign-in, tried again after `pause` and twice that: YouTube Music now and then answers one
@@ -104,13 +195,16 @@ final class Account {
     /// Reads Liked Music again: on sign-in and whenever Liked Songs opens.
     func loadLiked() async throws {
         let tracks = try await ytm.likedSongs()
+        try Task.checkCancellation()   // another account since
         liked = tracks
         likedIDs = Set(tracks.map(\.videoID))
     }
 
     /// Reads the account's playlists, every page: on sign-in.
     func loadPlaylists() async throws {
-        playlists = try await ytm.playlists().filter { $0.browseID != "VLLM" }
+        let lists = try await ytm.playlists().filter { $0.browseID != "VLLM" }
+        try Task.checkCancellation()   // another account since
+        playlists = lists
     }
 
     /// Renames one of the account's playlists: the sidebar and its page show the new name at once, and the old one
@@ -205,76 +299,40 @@ final class Account {
             .map { String(format: "%02x", $0) }.joined()
     }
 
+    /// Signs out of the account in use.
     func signOut() async {
-        Self.save(nil)
+        if let id = identity?.account { await signOut(id) }
+    }
+
+    /// Forgets an account and its session on this Mac. The one in use: the next one is, or none and ytms is signed
+    /// out.
+    func signOut(_ id: String) async {
+        guard let gone = accounts.first(where: { $0.id == id }) else { return }
+        Self.save(nil, as: gone.key)
+        accounts.removeAll { $0.id == id }
+        guard identity?.account == id else { return }
+        if let next = accounts.first { return await use(Identity(account: next.id)) }
+        activation?.cancel()
         session = nil
+        identity = nil
+        forgetLibrary()
+        await ytm.setAuth(nil)
+    }
+
+    /// The account and library shown, before another's load.
+    private func forgetLibrary() {
         info = nil
         liked = nil
         likedIDs = []
         playlists = []
         saver.forget()
-        isSignedIn = false
-        await ytm.setAuth(nil)
     }
-}
 
-/// The toolbar's account button: the account's picture, with Sign Out in its menu; Sign In when signed out.
-struct AccountButton: View {
-    @Environment(Account.self) private var account
-    @State private var signingIn = false
-
-    var body: some View {
-        @Bindable var account = account
-        Group {
-            if account.isSignedIn {
-                Menu {
-                    if let info = account.info {
-                        Text(info.name)
-                        if info.isPremium == true { Text("YouTube Premium") }
-                    }
-                    Divider()
-                    Button("Sign Out") { Task { await account.signOut() } }
-                } label: {
-                    Avatar(info: account.info)
-                }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
-                .accessibilityLabel("Account")
-            } else {
-                Button("Sign In", systemImage: "person.crop.circle") { signingIn = true }
-                    .help("Sign in with your Google account")
-            }
-        }
-        .sheet(isPresented: $signingIn) {
-            SignInView { cookies in Task { await account.signIn(cookies: cookies) } }
-        }
-        .alert("YouTube account", isPresented: $account.showsProblem, presenting: account.problem) { _ in
-            if !account.isSignedIn { Button("Sign In…") { signingIn = true } }
-            Button("OK", role: .cancel) {}
-        } message: { Text($0) }
+    nonisolated private static func stored<Value: Decodable>(_: Value.Type, _ key: String) -> Value? {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
     }
-}
 
-/// The account's picture in a circle; its initial on a purple gradient until the picture loads.
-struct Avatar: View {
-    let info: AccountInfo?
-
-    var body: some View {
-        AsyncImage(url: info?.photo?.artwork(size: 144)) { image in   // YouTube sends a small one
-            image.resizable().scaledToFill()
-        } placeholder: {
-            LinearGradient(colors: [Color(red: 0.37, green: 0.36, blue: 0.9),
-                                    Color(red: 0.75, green: 0.35, blue: 0.95)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-                .overlay {
-                    Text(info?.name.first.map(String.init) ?? "")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(.white)
-                }
-        }
-        .frame(width: 36, height: 36)
-        .clipShape(.circle)
-        .contentShape(.circle)
+    nonisolated private static func store(_ value: some Encodable, _ key: String) {
+        UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: key)
     }
 }

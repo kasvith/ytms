@@ -22,7 +22,7 @@ struct SignInView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
             HStack {
-                Text("ytms keeps your session in your Keychain, on this Mac only.")
+                Text("ytms keeps each account’s session in your Keychain, on this Mac only.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Spacer()

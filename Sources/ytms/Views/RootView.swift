@@ -194,6 +194,16 @@ struct RootView: View {
             }
         }
         .onChange(of: selection) { _, page in page.remember() }
+        .onChange(of: account.identity) { old, new in
+            // Another account: Home, and Back starts over (a page of the last one's may not be this one's).
+            guard old != nil, new != nil else { return }
+            if selection != .home {
+                traveling = true
+                selection = .home
+            }
+            back.removeAll()
+            forward.removeAll()
+        }
         .overlay {
             if showsNowPlaying {
                 // A quick fade, while the cover flies between the bar and its place here.
@@ -227,19 +237,19 @@ struct RootView: View {
     }
 
     /// Which page shows, and what builds it anew in place (`page`'s ids).
-    private var pageIdentity: [AnyHashable] { [selection, account.isSignedIn, account.restrictedMode] }
+    private var pageIdentity: [AnyHashable] { [selection, account.identity, account.restrictedMode] }
 
     @ViewBuilder private var page: some View {
         switch selection {
         case .home:
-            // Signing in or out reloads Home, as does Restricted Mode.
-            HomeView().id([account.isSignedIn, account.restrictedMode])
+            // Signing in or out, or another account, reloads Home, as does Restricted Mode.
+            HomeView().id([account.identity as AnyHashable, account.restrictedMode])
         case .liked:
             LikedSongsView()
         case .albums:
-            LibraryView(section: .albums, title: "Albums").id(account.isSignedIn)
+            LibraryView(section: .albums, title: "Albums").id(account.identity)
         case .artists:
-            LibraryView(section: .artists, title: "Artists").id(account.isSignedIn)
+            LibraryView(section: .artists, title: "Artists").id(account.identity)
         case .history:
             HistoryView()
         case .downloads:

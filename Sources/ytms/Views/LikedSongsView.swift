@@ -40,7 +40,7 @@ struct LikedSongsView: View {
             }
         }
         .navigationTitle("Liked Songs")
-        .task(id: account.isSignedIn) {
+        .task(id: account.identity) {
             error = nil
             guard account.isSignedIn else { return }
             do { try await account.loadLiked() } catch { self.error = error.localizedDescription }

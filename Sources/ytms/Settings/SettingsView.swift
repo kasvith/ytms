@@ -17,7 +17,7 @@ struct SettingsView: View {
             Tab("Sound", systemImage: "speaker.wave.2", value: .sound) { SoundPane() }
             Tab("Lyrics", systemImage: "quote.bubble", value: .lyrics) { LyricsPane() }
             Tab("Downloads", systemImage: "arrow.down.to.line", value: .downloads) { DownloadsPane() }
-            Tab("Account", systemImage: "person.crop.circle", value: .account) { AccountPane() }
+            Tab("Accounts", systemImage: "person.crop.circle", value: .account) { AccountPane() }
         }
         .frame(width: 600)
         // The window's first focus, and again on each pane: with keyboard navigation on, the first

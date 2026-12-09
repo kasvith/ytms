@@ -49,7 +49,7 @@ struct HistoryView: View {
             }
         }
         .navigationTitle("History")
-        .task(id: account.isSignedIn) { await load() }
+        .task(id: account.identity) { await load() }
     }
 
     private func load() async {

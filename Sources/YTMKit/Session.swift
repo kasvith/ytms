@@ -162,7 +162,68 @@ public struct AccountInfo: Sendable, Hashable {
     public let isPremium: Bool?
 }
 
+/// A brand channel the signed-in Google account manages. Requests go as it with `YouTubeSession(pageID:)`.
+public struct BrandChannel: Sendable, Hashable, Codable {
+    public let pageID: String
+    public let name: String
+    public let handle: String?
+    public let photo: URL?
+
+    public init(pageID: String, name: String, handle: String?, photo: URL?) {
+        self.pageID = pageID
+        self.name = name
+        self.handle = handle
+        self.photo = photo
+    }
+}
+
+/// The signed-in Google account as YouTube Music's account switcher lists it: its ID and the brand channels it manages.
+public struct AccountList: Sendable, Hashable {
+    /// Google's (obfuscated) ID for the account: the same on every sign-in, so a second sign-in to it can be told
+    /// from another account with the same name. Nil if the list didn't say.
+    public let accountID: String?
+    public let channels: [BrandChannel]
+}
+
 extension YTMClient {
+    /// The signed-in Google account's ID and the brand channels it manages, from YouTube Music's account switcher.
+    public func accountList() async throws -> AccountList {
+        guard auth != nil else { throw YTMError.signedOut }
+        return Self.accountList(try await call("account/accounts_list", [:]))
+    }
+
+    /// Each `accountItem` that names a page to act as (`pageIdToken`) is a brand channel; the one that doesn't is the
+    /// account itself, with its ID in `accountStateToken`. A sign-in here holds one Google account, so every page
+    /// listed is one of its channels.
+    static func accountList(_ list: JSON) -> AccountList {
+        var items: [JSON] = []
+        func collect(_ value: JSON) {
+            switch value {
+            case .object(let object):
+                for (key, child) in object { if key == "accountItem" { items.append(child) } else { collect(child) } }
+            case .array(let array): array.forEach(collect)
+            default: break
+            }
+        }
+        collect(list)
+        var accountID: String?
+        var channels: [BrandChannel] = []
+        for item in items {
+            let tokens = item["serviceEndpoint"]["selectActiveIdentityEndpoint"]["supportedTokens"].array
+            guard let pageID = tokens.lazy.compactMap({ $0["pageIdToken"]["pageId"].string }).first else {
+                accountID = accountID ?? tokens.lazy.compactMap { $0["accountStateToken"]["obfuscatedGaiaId"].string }
+                    .first
+                continue
+            }
+            guard let name = Pages.text(item["accountName"]), !channels.contains(where: { $0.pageID == pageID })
+            else { continue }
+            let photo = item["accountPhoto"]["thumbnails"].array.last?["url"].string.flatMap(URL.init(string:))
+            channels.append(BrandChannel(pageID: pageID, name: name, handle: Pages.text(item["channelHandle"]),
+                                         photo: photo))
+        }
+        return AccountList(accountID: accountID, channels: channels)
+    }
+
     /// The signed-in account. Also learns whether it has Premium, which picks the stream path.
     public func account() async throws -> AccountInfo {
         guard auth != nil else { throw YTMError.signedOut }

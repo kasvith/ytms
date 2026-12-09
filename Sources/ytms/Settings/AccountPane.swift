@@ -8,16 +8,27 @@ struct AccountPane: View {
 
     var body: some View {
         Form {
-            Section {
-                if account.isSignedIn {
-                    SignedInRow()
-                } else {
+            if account.accounts.isEmpty {
+                Section {
                     LabeledContent {
                         Button("Sign In…", action: signIn)
                     } label: {
                         Text("Not signed in")
                         Text("Your library, likes and mixes come with your Google account.")
                     }
+                }
+            } else {
+                Section {
+                    ForEach(account.accounts) { AccountRow(saved: $0) }
+                    HStack {
+                        Spacer()
+                        Button("Add Account…", action: signIn)
+                    }
+                } header: {
+                    Text("Accounts")
+                } footer: {
+                    Text("The account picture in the toolbar switches between them. Each account’s session stays in "
+                         + "your Keychain, on this Mac only. Downloads and settings are shared.")
                 }
             }
             Section("History and content") {
@@ -36,7 +47,7 @@ struct AccountPane: View {
         .sheet(isPresented: $signingIn) { SignInView(onSignedIn: finishSignIn) }
     }
 
-    /// As the toolbar's Sign In does: Google's page in a sheet, then the session it hands back.
+    /// As the toolbar's Sign In and Add Account… do: Google's page in a sheet, then the session it hands back.
     private func signIn() {
         signingIn = true
     }
