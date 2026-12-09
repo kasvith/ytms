@@ -377,6 +377,10 @@ extension DevHarness {
             },
             // Input and what's on screen (DevTrace), with the log's lines, newest last.
             "events": DevTrace.shared.recent(40).map { "\(Self.time($0.at)) \($0.text)" },
+            // Each window's first responder and where it sits: where keyboard focus (and its ring) is.
+            "focus": NSApp.windows.filter { $0.isVisible && !$0.className.contains("StatusBar") }.map { window in
+                "\(window.identifier?.rawValue ?? window.title): \(DevTrace.focus(in: window))"
+            },
         ]
     }
 

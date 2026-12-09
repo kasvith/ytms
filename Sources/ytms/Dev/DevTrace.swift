@@ -50,6 +50,13 @@ final class DevTrace: @unchecked Sendable {
             let count = event.clickCount > 1 ? " ×\(event.clickCount)" : ""
             let target = Self.target(of: event), window = Self.window(event.window)
             add("\(button)\(count)\(Self.modifiers(event)) at \(target) in \(window)")
+            // Where keyboard focus went: once the click is handled, and once a page it opened has settled.
+            Task { @MainActor [weak self, weak clicked = event.window] in
+                for pause in [0.1, 0.6] {
+                    try? await Task.sleep(for: .seconds(pause))
+                    self?.add("focus \(Self.focus(in: clicked))")
+                }
+            }
         case .scrollWheel:
             // A gesture says when it begins; a wheel doesn't, so once a second while it turns.
             if event.phase == .began || (event.phase.isEmpty && event.momentumPhase.isEmpty
@@ -81,6 +88,15 @@ final class DevTrace: @unchecked Sendable {
         if window is NSPanel || window.className.contains("Popover") { return "a \(window.className)" }
         let id = window.identifier?.rawValue ?? ""
         return id.isEmpty ? (window.title.isEmpty ? window.className : window.title) : id
+    }
+
+    /// A window's first responder and where it sits, from the window's bottom left: where keyboard focus, and
+    /// its ring, is. SwiftUI's own focus shows as the window's hosting view.
+    @MainActor static func focus(in window: NSWindow?) -> String {
+        guard let responder = window?.firstResponder else { return "none" }
+        let view = responder as? NSView
+        let place = view.map { " at \($0.convert($0.bounds, to: nil).integral)" } ?? ""
+        return "\(type(of: responder))".prefix(40) + place
     }
 
     /// A shortcut or a key that does something (Return, Escape, arrows…); nil for typing.
