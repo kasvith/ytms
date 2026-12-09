@@ -2,6 +2,34 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.15] - 2026-12-09
+
+### Features
+
+- Add collapsible sidebar with stable window chrome and row-edge snapping
+- *(YTMKit)* Fetch track credits/description and parse album track play counts
+- Add flippable artwork details card, responsive Now Playing layout, and Mini Player info
+- Add History/Up Next queue sections, Clear Queue, and consistent SongMenu
+- View › Hide Sidebar (⌃⌘S) toggles the sidebar
+- ytms runs on macOS 15 too, with Liquid Glass where macOS 26 has it and frosted materials before
+- The soft blur under the top bar runs on behind the sidebar to the window's edge
+- Switch between YouTube accounts and their brand channels from the account picture's menu; Settings › Accounts lists every sign-in, and today's session becomes the first account
+
+### Bug Fixes
+
+- Adapt toolbar controls to narrow windows and fix artwork hitbox
+- Removing a song from Up Next during a crossfade keeps the one fading in
+- In full screen, Now Playing's header comes down with the menu bar on frosted glass, above Up Next
+- Now Playing's Up Next is the window's list, so it reorders and drags onto playlists the same way
+- The Mini Player's Up Next is the same list as the window's and Now Playing's, with History and drag to reorder
+- The sidebar's playlists and Liked Songs are asked for again when YouTube Music fails them at sign-in, and an alert says so if it keeps failing
+- The page keeps keyboard focus when it's built again at launch, so with keyboard navigation on there's no focus ring on Home
+
+### Performance
+
+- Flatten window and card blurs for smooth 120Hz scrolling
+- Covers are decoded once, off the main thread, so resizing the window or going full screen no longer stalls it
+
 ## [0.0.14] - 2026-12-08
 
 ### Features
@@ -125,7 +153,7 @@ All notable changes to ytms are documented here.
 
 ### Features
 
-- Ytms checks for updates every 5 minutes, so a fix reaches you soon after it's out
+- ytms checks for updates every 5 minutes, so a fix reaches you soon after it's out
 
 ### Bug Fixes
 
@@ -135,7 +163,7 @@ All notable changes to ytms are documented here.
 
 ### Features
 
-- Ytms opens on what was playing, paused where you left it
+- ytms opens on what was playing, paused where you left it
 - Home starts with Recently played: the albums, playlists and artists you played from, kept for each account
 - Search suggests as you type: your recent searches, then YouTube Music's, then the top artists, albums and songs
 - Full screen without the title band: the menu bar brings the window's buttons down on glass, and Now Playing's controls fade while the pointer rests
@@ -148,7 +176,7 @@ All notable changes to ytms are documented here.
 
 ### Bug Fixes
 
-- Ytms crashed on every Mac but the one that built it, looking for its challenge solver
+- ytms crashed on every Mac but the one that built it, looking for its challenge solver
 
 ## [0.0.1] - 2026-12-07
 
