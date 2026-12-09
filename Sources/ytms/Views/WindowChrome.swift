@@ -214,6 +214,8 @@ enum WindowChrome {
     static let sideInset: CGFloat = 16
     static let panelWidth: CGFloat = 304
     static let panelCornerRadius: CGFloat = 24
+    /// The middle of the window's close, minimise and zoom buttons (y 19–33): the sidebar button is level with it.
+    static let windowButtonsMidY: CGFloat = 26
 }
 
 /// The bar across the top of the content: Back and Forward, the player's groups in the middle,
@@ -248,6 +250,9 @@ struct TopBar: View {
                     SidebarToggle(showsSidebar: false, action: showSidebar)
                         .padding(.leading, inset - SidebarToggle.size - 10)
                         .padding(.trailing, 10)
+                        // Level with the window's buttons beside it, 8 pt above the bar's middle.
+                        .offset(y: WindowChrome.windowButtonsMidY - WindowChrome.topInset
+                                    - WindowChrome.toolbarHeight / 2)
                         .layoutPriority(1)
                 }
             }
