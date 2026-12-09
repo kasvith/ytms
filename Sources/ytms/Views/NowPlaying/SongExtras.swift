@@ -61,21 +61,27 @@ final class SongExtras {
         } catch {}
     }
 
-    func loadRelated(for videoID: String?) async {
-        guard let videoID else { return }
+    func loadRelated(for song: QueueItem?) async {
+        guard let song else { return }
+        let videoID = song.videoID
         begin(videoID)
         if case .success = related { return }   // a failure is tried again the next time the tab shows
         related = nil
         do {
             let id = try await tabIDs(videoID).relatedID
             var value: RelatedPage? = if let id { try await ytm.related(id) } else { nil }
-            if value.map({ $0.shelves.isEmpty && $0.about == nil }) ?? true,
+            // The artist's own albums are the cover's Artist tab (as its About), not Related.
+            value = value.map { page in
+                RelatedPage(shelves: page.shelves.filter { !Self.isArtistDiscography($0, artist: song.artist) },
+                            about: page.about)
+            }
+            if value?.shelves.isEmpty ?? true,
                let similar = try? await ytm.radio(videoID: videoID).tracks.filter({ $0.videoID != videoID }),
                !similar.isEmpty {
                 // YouTube Music has nothing related (a long live set, an upload): its radio is what's like it, what
                 // its Autoplay plays after it.
                 value = RelatedPage(shelves: [Shelf(title: String(localized: "Similar to this"),
-                                                    items: similar.map(ShelfItem.track))], about: nil)
+                                                    items: similar.map(ShelfItem.track))], about: value?.about)
             }
             if videoID == self.videoID { related = .success(value) }
         } catch where !Task.isCancelled && videoID == self.videoID {
@@ -130,6 +136,15 @@ final class SongExtras {
         } catch where !Task.isCancelled && videoID == self.videoID {
             artistDetails = .failure(error)
         } catch {}
+    }
+
+    /// The artist's discography shelf: titled with their name, or "More from …".
+    private static func isArtistDiscography(_ shelf: Shelf, artist: String) -> Bool {
+        guard let title = shelf.title?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
+            return false
+        }
+        let artist = artist.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return title.hasPrefix("more from ") || (!artist.isEmpty && title == artist)
     }
 
     /// Starts over when another song plays.

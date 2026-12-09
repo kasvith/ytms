@@ -130,8 +130,8 @@ struct RootView: View {
                 if showsSidebar {
                     searchFocusRequest += 1
                 } else {
-                    showsSidebar = true
-                    Task { @MainActor in searchFocusRequest += 1 }
+                    // Once it's in: a SearchField takes the count it's made with as already seen.
+                    withAnimation(Self.panelAnimation) { showsSidebar = true } completion: { searchFocusRequest += 1 }
                 }
             }
             .keyboardShortcut("f")
@@ -151,6 +151,14 @@ struct RootView: View {
                     .accessibilityHidden(true)
             }
             .sharedBackgroundVisibility(.hidden)
+            // Now Playing's Close, just after the window's buttons: the toolbar takes clicks there. In full
+            // screen it comes down with the menu bar, beside them, while the header's steps back (NowPlayingView).
+            if showsNowPlaying {
+                ToolbarItem(placement: .navigation) {
+                    Button("Close Now Playing", systemImage: "chevron.down") { showsNowPlaying = false }
+                        .keyboardShortcut(isFullScreen ? nil : .cancelAction)
+                }
+            }
         }
         .toolbar(removing: .title)
         .toolbarVisibility(.visible, for: .windowToolbar)

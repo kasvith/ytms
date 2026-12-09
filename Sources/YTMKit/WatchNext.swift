@@ -78,7 +78,12 @@ extension YTMClient {
 
     /// A song's description / credits (including ℗ copyright lines on official YouTube Music tracks).
     public func trackDescription(videoID: String) async throws -> String? {
-        let response = try await player(videoID, as: .visionOS, visitorData: await anonymousVisitorData())
+        let response: JSON
+        do {
+            response = try await player(videoID, as: .visionOS, visitorData: await anonymousVisitorData())
+        } catch YTMError.loginRequired, YTMError.ageRestricted, YTMError.premiumOnly, YTMError.unplayable {
+            return nil   // refused to this anonymous client, though the account plays it: no credits to show
+        }
         let raw = (response["videoDetails"]["shortDescription"].string
             ?? response["microformat"]["playerMicroformatRenderer"]["description"]["simpleText"].string)?
             .trimmingCharacters(in: .whitespacesAndNewlines)

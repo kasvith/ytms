@@ -179,6 +179,7 @@ struct PlayerExtras: View {
 struct LyricsButton: View {
     @Environment(\.showsNowPlaying) private var showsNowPlaying
     @AppStorage("nowPlayingTab") private var tab = NowPlayingTab.upNext
+    @AppStorage("nowPlayingShowsPanel") private var showsPanel = true
 
     var body: some View {
         Button("Lyrics", systemImage: "quote.bubble", action: open)
@@ -186,6 +187,7 @@ struct LyricsButton: View {
 
     private func open() {
         tab = .lyrics
+        showsPanel = true   // collapsed by clicking its tab, it opens again
         showsNowPlaying?.wrappedValue = true
     }
 }

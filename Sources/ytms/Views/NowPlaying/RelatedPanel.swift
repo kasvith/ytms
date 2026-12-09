@@ -9,12 +9,7 @@ struct RelatedPanel: View {
     var body: some View {
         let videoID = player.current?.videoID
         let related = extras.related(for: videoID)
-        let artistName = player.current?.artist.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let shelves: [Shelf] = if case .success(let page?)? = related {
-            page.shelves.filter { !Self.isArtistDiscography($0, artistName: artistName) }
-        } else {
-            []
-        }
+        let shelves: [Shelf] = if case .success(let page?)? = related { page.shelves } else { [] }
         ScrollView {
             if !shelves.isEmpty {
                 VStack(alignment: .leading, spacing: 24) {   // not lazy round the shelves' lazy grids, as Search
@@ -41,17 +36,6 @@ struct RelatedPanel: View {
                                        description: Text("Songs and artists like this one show here."))
             }
         }
-        .task(id: videoID) { await extras.loadRelated(for: videoID) }
-    }
-
-    /// The current artist's own discography shelf (titled "$ARTIST_NAME" or "More from …") belongs
-    /// in the Artist tab on the artwork card, not Related.
-    private static func isArtistDiscography(_ shelf: Shelf, artistName: String?) -> Bool {
-        guard let title = shelf.title?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
-            return false
-        }
-        if title.hasPrefix("more from ") { return true }
-        if let artistName, !artistName.isEmpty, title == artistName { return true }
-        return false
+        .task(id: videoID) { await extras.loadRelated(for: player.current) }   // its own shelves left out
     }
 }
