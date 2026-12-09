@@ -250,9 +250,6 @@ struct TopBar: View {
                     SidebarToggle(showsSidebar: false, action: showSidebar)
                         .padding(.leading, inset - SidebarToggle.size - 10)
                         .padding(.trailing, 10)
-                        // Level with the window's buttons beside it, 8 pt above the bar's middle.
-                        .offset(y: WindowChrome.windowButtonsMidY - WindowChrome.topInset
-                                    - WindowChrome.toolbarHeight / 2)
                         .layoutPriority(1)
                 }
             }
@@ -308,14 +305,23 @@ struct SidebarToggle: View {
 
     let showsSidebar: Bool
     let action: () -> Void
+    @Environment(\.isFullScreen) private var isFullScreen
+    @Environment(FullScreenReveal.self) private var reveal: FullScreenReveal?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        // Placed level with the bar; lifted level with the window's buttons (8 pt) while they show:
+        // in full screen, only while the menu bar brings them down.
+        let lift = isFullScreen && reveal?.isShown != true
+            ? 0 : WindowChrome.windowButtonsMidY - WindowChrome.topInset - WindowChrome.toolbarHeight / 2
         Button(showsSidebar ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.left", action: action)
             .labelStyle(.iconOnly)
             .buttonStyle(GlyphButtonStyle(size: Self.size, onGlass: !showsSidebar))
             .foregroundStyle(.primary)
             .keyboardShortcut("s", modifiers: [.command, .option])
             .help(showsSidebar ? "Hide Sidebar (⌥⌘S)" : "Show Sidebar (⌥⌘S)")
+            .offset(y: lift)
+            .animation(reduceMotion ? nil : FullScreenReveal.slide, value: lift)
     }
 }
 
