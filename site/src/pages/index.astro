@@ -20,7 +20,7 @@ import MiniPlayer from '../components/MiniPlayer.astro';
 import ReleaseNotes from '../components/ReleaseNotes.astro';
 import Icon from '../components/Icon.astro';
 import Keys from '../components/Keys.astro';
-import { site, release, firstReleased, features, integrations, highlights, faqs, nowPlaying, macOS15, minMacOS } from '../data/site';
+import { site, release, firstReleased, features, integrations, highlights, faqs, nowPlaying, minMacOS } from '../data/site';
 
 const id = (name: string) => `${site.url}/#${name}`;
 const ogImage = { '@type': 'ImageObject', url: `${site.url}/og.png`, width: 1200, height: 630 };
@@ -198,7 +198,7 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
         <InstallCard />
         <div>
           <h3 class="text-lg font-semibold">Or build it from source</h3>
-          <p class="mt-2 leading-relaxed text-muted">{macOS15 ? 'You need Xcode 26.' : 'You need Xcode and macOS 26.'}</p>
+          <p class="mt-2 leading-relaxed text-muted">You need Xcode 26.</p>
           <pre class="mt-4 overflow-x-auto rounded-xl bg-[#1d1d1f] p-4 font-mono text-[13px] leading-relaxed text-white ring-1 ring-white/10"><code>git clone {site.repo}
 cd ytms
 ./scripts/package.sh --open</code></pre>

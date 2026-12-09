@@ -5,7 +5,7 @@ import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import AppWindow from '../components/AppWindow.astro';
 import Icon from '../components/Icon.astro';
-import { nowPlaying as now } from '../data/site';
+import { nowPlaying as now, minMacOS } from '../data/site';
 
 const tiles = [
   { icon: 'crossfade', label: 'Crossfade' },
@@ -30,7 +30,7 @@ const tiles = [
           <defs><linearGradient id="sunset" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9b54" /><stop offset=".55" stop-color="#e2478f" /><stop offset="1" stop-color="#5b3ad6" /></linearGradient></defs>
           <g fill="none" stroke="url(#sunset)" stroke-width="2.8" stroke-linecap="round"><path d="M18.7 4C18.7 9.8 12 10.3 12 15.3" opacity=".55" /><path d="M5.3 4C5.3 9.8 12 10.3 12 15.3V20" /></g>
         </svg>
-        Free · open source · macOS 26
+        Free · open source · macOS {minMacOS}
       </p>
     </div>
     <AppWindow class="absolute left-[610px] top-[84px] w-[1000px]" />
