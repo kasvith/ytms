@@ -32,12 +32,14 @@ struct FlippableArtwork: View {
             front
                 .opacity(flipped ? 0 : 1)
                 .allowsHitTesting(!flipped)
+                .accessibilityHidden(flipped)
             ArtworkInfoSheet(extras: extras, systemColorScheme: systemColorScheme, isPresented: flipped) {
                 flipped = false
             }
             .rotation3DEffect(.degrees(reduceMotion ? 0 : 180), axis: (x: 0, y: 1, z: 0))
             .opacity(flipped ? 1 : 0)
             .allowsHitTesting(flipped)
+            .accessibilityHidden(!flipped)
         }
         .rotation3DEffect(.degrees(reduceMotion ? 0 : (flipped ? 180 : 0)),
                           axis: (x: 0, y: 1, z: 0), perspective: 0.45)
@@ -377,17 +379,14 @@ struct ArtworkInfoSheet: View {
         }
     }
 
-    /// Queues clicked album tracks sequentially right after the current song, deduplicating repeats.
+    /// Queues clicked album tracks right after the current song, in the order clicked: after the run of
+    /// ones queued here that's still there (read from the queue, so removed ones don't count), once each.
     private func queueTrackNext(_ track: Track) {
-        if queuedNextIDs.contains(track.videoID) { return }
-        if queuedNextIDs.isEmpty {
-            player.playNext([QueueItem(track)])
-        } else {
-            let base = (player.index ?? -1) + 1
-            let insertAt = min(base + queuedNextIDs.count, player.queue.count)
-            player.insert(QueueItem(track), at: insertAt)
-        }
+        let after = (player.index ?? -1) + 1
+        let run = player.queue[after...].prefix { queuedNextIDs.contains($0.videoID) }
+        guard !run.contains(where: { $0.videoID == track.videoID }) else { return }
         queuedNextIDs.append(track.videoID)
+        player.insert(QueueItem(track), at: after + run.count)
     }
 
     private static func parsePlayCount(_ raw: String?) -> Double? {
@@ -412,7 +411,7 @@ struct ArtworkInfoSheet: View {
         case .album:
             await extras.loadAlbumDetails(for: song)
         case .artist:
-            await extras.loadRelated(for: song?.videoID)
+            await extras.loadRelated(for: song)
             await extras.loadArtistDetails(for: song)
         }
     }

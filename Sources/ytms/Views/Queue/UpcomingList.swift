@@ -12,7 +12,8 @@ struct UpcomingList: View {
 
     var body: some View {
         let currentIndex = player.index ?? 0
-        let previous = currentIndex > 0 ? Array(player.queue.enumerated().prefix(currentIndex)) : []
+        // ponytail: the last 50 played, as below; more if anyone scrolls back for them.
+        let previous = Array(player.queue.enumerated().prefix(currentIndex).suffix(50))
         let base = (player.index ?? -1) + 1
         // ponytail: the next 200, so a whole library played as one queue stays quick to show and
         // reorder; more if anyone wants to reorder further down.

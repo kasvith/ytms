@@ -222,10 +222,9 @@ struct TopBar: View {
     /// Available bar width below which Shuffle, Repeat, Lyrics and Mini Player fold into More so the
     /// song display keeps enough room without clipping the window.
     static let compactThreshold: CGFloat = 790
-    /// Room for the traffic lights, the 36 pt sidebar button, and its 10 pt trailing gap.
+    /// Room for the traffic lights, the 36 pt sidebar button, and its 10 pt trailing gap. In full screen too:
+    /// the traffic lights come down with the menu bar, onto the bar.
     static let hiddenSidebarLeadingInset: CGFloat = 134
-    /// In full screen only the button and trailing gap need space.
-    static let fullScreenHiddenSidebarLeadingInset: CGFloat = 46
 
     let canGoBack: Bool
     let canGoForward: Bool
@@ -237,13 +236,12 @@ struct TopBar: View {
     /// Where the cover flies between the bar and Now Playing.
     let cover: Namespace.ID
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
-    @Environment(\.isFullScreen) private var isFullScreen
     @Environment(\.showsNowPlaying) private var showsNowPlaying
 
     var body: some View {
         HStack(spacing: 0) {
             if !showsSidebar {
-                let inset = isFullScreen ? Self.fullScreenHiddenSidebarLeadingInset : Self.hiddenSidebarLeadingInset
+                let inset = Self.hiddenSidebarLeadingInset
                 if showsNowPlaying?.wrappedValue == true {
                     Color.clear.frame(width: inset)
                 } else {
@@ -274,7 +272,8 @@ struct TopBar: View {
                 Spacer(minLength: 10)
                     .frame(maxHeight: .infinity)
                     .overlay { Color.clear.titleBarArea() }
-                if style == .toolbar {
+                // The sidebar style's player card hides with the sidebar: the bar has the player meanwhile.
+                if style == .toolbar || (style == .sidebar && !showsSidebar) {
                     HStack(spacing: 10) {
                         GlassGroup { TransportButtons(compact: compact) }
                         NowPlayingLCD(cover: cover)

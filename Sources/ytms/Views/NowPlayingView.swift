@@ -105,13 +105,20 @@ struct NowPlayingView: View {
         .modifier(IdleFade(isOn: isFullScreen))
     }
 
-    /// In the title bar: Close (at the exact same position as the collapsed sidebar button),
-    /// the panel's tabs, AirPlay, and Mini Player.
+    /// In the title bar: the panel's tabs, AirPlay, Mini Player. Close is the window toolbar's one
+    /// button, just after the window's own (RootView): the toolbar takes clicks there. In full screen,
+    /// where the toolbar only comes down with the menu bar, Close is here too, stepping back while the
+    /// menu bar brings the toolbar's down beside the window's buttons.
     private var header: some View {
         HStack(spacing: 10) {
-            Button("Close Now Playing", systemImage: "chevron.down") { showsNowPlaying?.wrappedValue = false }
-                .keyboardShortcut(.cancelAction)
-                .padding(.leading, isFullScreen ? 0 : TopBar.hiddenSidebarLeadingInset - SidebarToggle.size - 10)
+            if isFullScreen {
+                Button("Close Now Playing", systemImage: "chevron.down") { showsNowPlaying?.wrappedValue = false }
+                    .keyboardShortcut(.cancelAction)
+                    .opacity(reveal?.isShown == true ? 0 : 1)
+                    .allowsHitTesting(reveal?.isShown != true)
+                    .accessibilityHidden(reveal?.isShown == true)
+                    .animation(.easeOut(duration: 0.12), value: reveal?.isShown)
+            }
             Spacer()
             AirPlayButton(size: 36, onGlass: true)
             MiniPlayerButton()
@@ -141,6 +148,7 @@ struct NowPlayingView: View {
                             .contentShape(.capsule)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
             .padding(3)
@@ -378,7 +386,8 @@ private struct UpNextList: View {
 
     var body: some View {
         let currentIndex = player.index ?? 0
-        let previous = currentIndex > 0 ? Array(player.queue.enumerated().prefix(currentIndex)) : []
+        // ponytail: the last 50 played, as Up Next stops at 200 (UpcomingList); more if anyone scrolls back for them.
+        let previous = Array(player.queue.enumerated().prefix(currentIndex).suffix(50))
         let base = (player.index ?? -1) + 1
         let upcoming = Array(player.queue.enumerated().dropFirst(base))
         ScrollViewReader { scroller in
@@ -458,7 +467,7 @@ private struct UpNextList: View {
                 }
             }
             .padding(6)
-            .opacity(dimmed ? 0.55 : 1)
+            .opacity(dimmed ? 0.55 : item.isAutoplay ? 0.6 : 1)
             .contentShape(.rect)
             .modifier(RowHighlight())
         }
