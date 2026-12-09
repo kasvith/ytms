@@ -93,9 +93,10 @@ struct RootView: View {
                         .focusable()
                         .focusEffectDisabled()
                         .focused($pageHasFocus)
-                        // A moment after: asked for at once, it's ignored when the deployment target is macOS 15,
-                        // and focus stays where macOS put it (Back, with its ring).
-                        .task(id: selection) {
+                        // Again when it's built anew (Home, signing in at launch: its old one going took focus
+                        // with it, to the sidebar's first row). A moment after: asked for at once, it's ignored
+                        // when the deployment target is macOS 15, and focus stays where macOS put it.
+                        .task(id: pageIdentity) {
                             await Task.yield()
                             pageHasFocus = true
                         }
@@ -215,6 +216,9 @@ struct RootView: View {
                                  query: $query, submittedQuery: submittedQuery, search: search))
         #endif
     }
+
+    /// Which page shows, and what builds it anew in place (`page`'s ids).
+    private var pageIdentity: [AnyHashable] { [selection, account.isSignedIn, account.restrictedMode] }
 
     @ViewBuilder private var page: some View {
         switch selection {
