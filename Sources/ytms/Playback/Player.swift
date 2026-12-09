@@ -135,8 +135,8 @@ final class Player {
 
     /// Removes songs from the queue; the playing one stays.
     func remove(atOffsets offsets: IndexSet) {
-        let keep = offsets.filter { $0 != index }
-        editQueue { $0.remove(atOffsets: IndexSet(keep)) }
+        // `index` read in the edit, after a crossfade finishes: mid-fade, the song coming in is the one to keep.
+        editQueue { $0.remove(atOffsets: IndexSet(offsets.filter { $0 != index })) }
     }
 
     /// Applies a queue edit, then finds the playing song again and reloads what's next.
@@ -636,21 +636,14 @@ extension Player {
 // MARK: - Adding to the queue
 
 extension Player {
-    /// Clears all upcoming songs after the currently playing one.
+    /// Clears all upcoming songs after the currently playing one (read after a crossfade finishes, as `remove`).
     func clearUpcoming() {
-        let base = (index ?? -1) + 1
-        guard base < queue.count else { return }
-        editQueue { $0.removeSubrange(base...) }
+        editQueue { $0.removeSubrange(min((index ?? -1) + 1, $0.count)...) }
     }
 
-    /// Inserts a single song at a specific queue position without replacing the rest of the queue.
+    /// Inserts a song at `offset`, never before the playing one: a crossfade finishing moves that on a place.
     func insert(_ item: QueueItem, at offset: Int) {
-        if index == nil {
-            queue.insert(item, at: 0)
-            start(0)
-        } else {
-            editQueue { $0.insert(item, at: min(offset, $0.count)) }
-        }
+        editQueue { $0.insert(item, at: min(max(offset, (index ?? -1) + 1), $0.count)) }
     }
 
     /// Inserts songs right after the current one.
