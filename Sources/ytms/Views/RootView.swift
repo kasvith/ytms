@@ -24,6 +24,11 @@ struct RootView: View {
     private static let sidebarInset: CGFloat = 8
     private static let collapsedLeadingInset = WindowChrome.sideInset
 
+    /// From the page's leading edge to the window's: the sidebar's column and the insets around it.
+    private var pageReach: CGFloat {
+        4 + (showsSidebar ? Self.sidebarWidth + 3 * Self.sidebarInset : Self.collapsedLeadingInset)
+    }
+
     @State private var selection = SidebarItem.atLaunch
     /// Pages visited before and after this one, for Back and Forward.
     @State private var back: [SidebarItem] = []
@@ -80,6 +85,10 @@ struct RootView: View {
                     page
                         .id(selection)
                         .transition(.rise(reduceMotion: reduceMotion))
+                        // Its scroll view runs on under the sidebar to the window's edge, its content where it
+                        // was: the blur macOS draws under the top bar spans a scroll view, so it spans the window.
+                        .safeAreaPadding(.leading, pageReach)
+                        .padding(.leading, -pageReach)
                         .padding(.horizontal, 4)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .scrollBounceBehavior(.basedOnSize)
