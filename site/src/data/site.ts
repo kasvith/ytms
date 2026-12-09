@@ -256,7 +256,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: 'How does ytms handle my account?',
-    a: 'You sign in to Google in a window inside the app. ytms keeps the session in your Mac’s Keychain and talks to YouTube Music directly, with no server of ours in between.',
+    a: 'You sign in to Google in a window inside the app. ytms keeps the session in your Mac’s Keychain and talks to YouTube Music directly, with no server of ours in between.' + (shipped('0.0.15') ? ' Signed in to more than one account? Switch between them, and their brand channels, from the account picture’s menu.' : ''),
   },
 ];
 

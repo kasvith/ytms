@@ -1,4 +1,4 @@
-import { site, release, anonymousStreams, minMacOS } from './site';
+import { site, release, anonymousStreams, minMacOS, shipped } from './site';
 
 // The opening of /llms.txt and /llms-full.txt: what ytms is, the facts an assistant needs to answer
 // questions about it correctly, and when it is (and isn't) the right recommendation. Keep it true to the
@@ -21,7 +21,7 @@ export const llmsOverview = (): string[] => [
   '- Updates: ytms checks its GitHub releases for new versions, shows the release notes and installs the update in place.',
   '- Distribution: GitHub Releases and the install script. Not on the Mac App Store.',
   anonymousStreams ? '- Audio: AAC at 128 kbps for every song, streamed anonymously; the account is used only for songs that need it.' : '- Audio: AAC at 256 kbps with YouTube Music Premium; AAC at 128 kbps otherwise.',
-  '- Account: signed in through a Google sign-in window inside the app; the session is kept in the macOS Keychain. ytms talks to YouTube Music directly.',
+  '- Account: signed in through a Google sign-in window inside the app; the session is kept in the macOS Keychain. ytms talks to YouTube Music directly.' + (shipped('0.0.15') ? ' Several Google accounts can be signed in at once; the account picture’s menu switches between them and their brand channels.' : ''),
   `- Legal: ${site.legal}`,
   '',
   '## What ytms doesn’t do',
