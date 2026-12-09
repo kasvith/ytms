@@ -40,7 +40,9 @@ extension YTMClient {
             let (_, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw YTMError.badResponse("not HTTP") }
             await auth.received(http)
-            guard (200..<300).contains(http.statusCode) else { throw YTMError.http(status: http.statusCode, message: "") }
+            guard (200..<300).contains(http.statusCode) else {
+                throw YTMError.http(status: http.statusCode, message: "")
+            }
         }
     }
 

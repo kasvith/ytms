@@ -1,5 +1,5 @@
 #!/bin/sh
-# The lint CI runs, for local use too: the SwiftLint pinned in .swiftlint.yml, non-strict (only errors fail).
+# The lint CI runs, for local use too: the SwiftLint pinned in .swiftlint.yml, strict (a warning fails).
 # SwiftLint itself only warns about another version, so this refuses it.
 set -eu
 cd "$(dirname "$0")/.."
@@ -10,4 +10,4 @@ if [ "$have" != "$want" ]; then
     echo "Install that version, or move the pin and CI with it." >&2
     exit 1
 fi
-exec swiftlint lint "$@"
+exec swiftlint lint --strict "$@"

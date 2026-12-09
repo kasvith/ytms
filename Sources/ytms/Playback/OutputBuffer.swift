@@ -31,8 +31,8 @@ enum OutputBuffer {
         return current
     }
 
-    private static func get<T>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
-                               _ value: inout T) -> Bool {
+    private static func get<T: BitwiseCopyable>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
+                                                _ value: inout T) -> Bool {
         var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
                                                  mElement: kAudioObjectPropertyElementMain)
         var size = UInt32(MemoryLayout<T>.size)

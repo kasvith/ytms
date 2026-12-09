@@ -181,9 +181,11 @@ final class DevHarness {
         let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys])
         return data.flatMap { String(data: $0, encoding: .utf8) } ?? "\(value)"
     }
+}
 
-    // MARK: Tools
+// MARK: Tools
 
+extension DevHarness {
     private static let tools: [[String: Any]] = [
         tool("app_state", "Player (queue, position, fade, decks), account, crossfade settings, the app's log.", [:]),
         tool("search", "Search YouTube Music as the app does.", [
@@ -191,7 +193,8 @@ final class DevHarness {
             "filter": ["type": "string", "enum": SearchFilter.allCases.map(\.rawValue)],
         ], required: ["query"]),
         tool("home", "Home's shelves as the app gets them: each item's kind, title and cover (host, size).", [:]),
-        tool("play", "Replace the queue and play: a videoID, or the first song a search finds (all: every song it finds).", [
+        tool("play", "Replace the queue and play: a videoID, or the first song a search finds "
+             + "(all: every song it finds).", [
             "videoID": ["type": "string"], "query": ["type": "string"], "all": ["type": "boolean"],
         ]),
         tool("control", "Transport: toggle, next, previous, seek (with seconds), or volume (with level, 0–1).", [
@@ -205,14 +208,16 @@ final class DevHarness {
         tool("ui", "Show a page, open or close Up Next and Now Playing, as clicking them would; or put the main window "
              + "in or out of full screen; or open Settings on a pane.", [
             "page": ["type": "string",
-                     "description": "home, explore, liked, albums, artists, history, downloads, search, or an album (MPREb_…), playlist (VL…), podcast (MPSP…) or artist (UC…) id"],
+                     "description": "home, explore, liked, albums, artists, history, downloads, search, or an album "
+                        + "(MPREb_…), playlist (VL…), podcast (MPSP…) or artist (UC…) id"],
             "upNext": ["type": "boolean"], "nowPlaying": ["type": "boolean"],
             "query": ["type": "string", "description": "Search for this, as typing it in the search field and Return"],
             "zoom": ["type": "boolean", "description": "Zoom the main window as its green button does, or back"],
             "tab": ["type": "string", "enum": ["upNext", "lyrics", "related"], "description": "Now Playing's panel"],
             "menuBar": ["type": "boolean", "description": "Click the menu bar item: opens or closes its panel"],
             "fullScreen": ["type": "boolean", "description": "The main window in full screen, or not"],
-            "settings": ["type": "string", "enum": ["general", "appearance", "playback", "sound", "lyrics", "downloads", "account"],
+            "settings": ["type": "string",
+                         "enum": ["general", "appearance", "playback", "sound", "lyrics", "downloads", "account"],
                          "description": "Open Settings on this pane"],
         ]),
     ]
@@ -235,81 +240,97 @@ final class DevHarness {
 
     private func call(_ name: String, _ arguments: [String: Any]) async throws -> Any {
         switch name {
-        case "app_state":
-            return state()
-        case "search":
-            let filter = (arguments["filter"] as? String).flatMap(SearchFilter.init(rawValue:))
-            let results = try await ytm.search(arguments["query"] as? String ?? "", filter: filter)
-            return results.sections.map { section in
-                ["title": section.title ?? "", "items": section.items.prefix(10).map(Self.describe)]
-            }
-        case "home":
-            // Titles and covers only: a playlist's subtitle can carry the account's name.
-            return try await ytm.home().shelves.map { shelf in
-                ["title": shelf.title ?? "", "items": shelf.items.prefix(8).map { item in
-                    let cover = item.thumbnails.last.map { "\($0.url.host ?? "") \($0.width)×\($0.height)" } ?? "none"
-                    return "\(Self.describe(item).prefix { $0 != ":" }): \(item.title) [\(cover)]"
-                }] as [String: Any]
-            }
-        case "play":
-            var items: [QueueItem]
-            if let videoID = arguments["videoID"] as? String {
-                items = [QueueItem(videoID: videoID, title: videoID, artist: "")]
-            } else {
-                let found = try await ytm.search(arguments["query"] as? String ?? "", filter: .songs)
-                let tracks = found.sections.flatMap(\.items).compactMap(\.track)
-                guard let first = tracks.first else { throw DevError("no song found") }
-                items = (arguments["all"] as? Bool == true ? tracks : [first]).map(QueueItem.init)
-            }
-            player.play(items, from: arguments["query"] as? String)
-            return "playing \(items[0].title), \(items.count) queued"
-        case "ui":
-            if arguments["menuBar"] != nil { Self.clickStatusItem() }
-            if arguments["zoom"] as? Bool == true,   // as the green button or a double-click on the title bar
-               let main = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
-                main.zoom(nil)
-            }
-            if let full = arguments["fullScreen"] as? Bool,
-               let main = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }),
-               main.styleMask.contains(.fullScreen) != full {
-                main.toggleFullScreen(nil)
-            }
-            if let pane = arguments["settings"] as? String {
-                UserDefaults.standard.set(pane, forKey: "settingsTab")
-                NSApp.activate()
-                // Settings… in the app menu, as ⌘, would.
-                if let menu = NSApp.mainMenu?.items.first?.submenu,
-                   let i = menu.items.firstIndex(where: { $0.keyEquivalent == "," }) {
-                    menu.performActionForItem(at: i)
-                }
-            }
-            NotificationCenter.default.post(name: .devUI, object: nil, userInfo: arguments)
-            return "ok"
-        case "control":
-            switch arguments["action"] as? String {
-            case "toggle": player.togglePlay()
-            case "next": player.next()
-            case "previous": player.previous()
-            case "seek": player.seek(to: arguments["seconds"] as? Double ?? 0)
-            case "volume": player.volume = Float(arguments["level"] as? Double ?? 1)
-            default: throw DevError("unknown action")
-            }
-            return state()["player"] ?? [:]
-        case "raw":
-            let data = try await ytm.rawBrowse(arguments["browseID"] as? String, params: arguments["params"] as? String,
-                                               continuation: arguments["continuation"] as? String)
-            guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
-            object["responseContext"] = nil   // visitor data and experiment flags: nothing a parser reads
-            object["frameworkUpdates"] = nil
-            var text = String(decoding: try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]),
-                              as: UTF8.self)
-            // Never the account's own name: a library or playlist page can name its owner.
-            if let name = account.info?.name, !name.isEmpty { text = text.replacing(name, with: "Account Name") }
-            if let handle = account.info?.handle, !handle.isEmpty { text = text.replacing(handle, with: "@account") }
-            return ["json": text]
-        default:
-            throw DevError("no tool \(name)")
+        case "app_state": return state()
+        case "search": return try await search(arguments)
+        case "home": return try await home()
+        case "play": return try await play(arguments)
+        case "ui": return ui(arguments)
+        case "control": return try control(arguments)
+        case "raw": return try await raw(arguments)
+        default: throw DevError("no tool \(name)")
         }
+    }
+
+    private func search(_ arguments: [String: Any]) async throws -> Any {
+        let filter = (arguments["filter"] as? String).flatMap(SearchFilter.init(rawValue:))
+        let results = try await ytm.search(arguments["query"] as? String ?? "", filter: filter)
+        return results.sections.map { section in
+            ["title": section.title ?? "", "items": section.items.prefix(10).map(Self.describe)]
+        }
+    }
+
+    private func home() async throws -> Any {
+        // Titles and covers only: a playlist's subtitle can carry the account's name.
+        return try await ytm.home().shelves.map { shelf in
+            ["title": shelf.title ?? "", "items": shelf.items.prefix(8).map { item in
+                let cover = item.thumbnails.last.map { "\($0.url.host ?? "") \($0.width)×\($0.height)" } ?? "none"
+                return "\(Self.describe(item).prefix { $0 != ":" }): \(item.title) [\(cover)]"
+            }] as [String: Any]
+        }
+    }
+
+    private func play(_ arguments: [String: Any]) async throws -> Any {
+        var items: [QueueItem]
+        if let videoID = arguments["videoID"] as? String {
+            items = [QueueItem(videoID: videoID, title: videoID, artist: "")]
+        } else {
+            let found = try await ytm.search(arguments["query"] as? String ?? "", filter: .songs)
+            let tracks = found.sections.flatMap(\.items).compactMap(\.track)
+            guard let first = tracks.first else { throw DevError("no song found") }
+            items = (arguments["all"] as? Bool == true ? tracks : [first]).map(QueueItem.init)
+        }
+        player.play(items, from: arguments["query"] as? String)
+        return "playing \(items[0].title), \(items.count) queued"
+    }
+
+    private func ui(_ arguments: [String: Any]) -> Any {
+        if arguments["menuBar"] != nil { Self.clickStatusItem() }
+        if arguments["zoom"] as? Bool == true,   // as the green button or a double-click on the title bar
+           let main = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
+            main.zoom(nil)
+        }
+        if let full = arguments["fullScreen"] as? Bool,
+           let main = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }),
+           main.styleMask.contains(.fullScreen) != full {
+            main.toggleFullScreen(nil)
+        }
+        if let pane = arguments["settings"] as? String {
+            UserDefaults.standard.set(pane, forKey: "settingsTab")
+            NSApp.activate()
+            // Settings… in the app menu, as ⌘, would.
+            if let menu = NSApp.mainMenu?.items.first?.submenu,
+               let i = menu.items.firstIndex(where: { $0.keyEquivalent == "," }) {
+                menu.performActionForItem(at: i)
+            }
+        }
+        NotificationCenter.default.post(name: .devUI, object: nil, userInfo: arguments)
+        return "ok"
+    }
+
+    private func control(_ arguments: [String: Any]) throws -> Any {
+        switch arguments["action"] as? String {
+        case "toggle": player.togglePlay()
+        case "next": player.next()
+        case "previous": player.previous()
+        case "seek": player.seek(to: arguments["seconds"] as? Double ?? 0)
+        case "volume": player.volume = Float(arguments["level"] as? Double ?? 1)
+        default: throw DevError("unknown action")
+        }
+        return state()["player"] ?? [:]
+    }
+
+    private func raw(_ arguments: [String: Any]) async throws -> Any {
+        let data = try await ytm.rawBrowse(arguments["browseID"] as? String, params: arguments["params"] as? String,
+                                           continuation: arguments["continuation"] as? String)
+        guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+        object["responseContext"] = nil   // visitor data and experiment flags: nothing a parser reads
+        object["frameworkUpdates"] = nil
+        let sorted = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+        var text = String(bytes: sorted, encoding: .utf8) ?? ""
+        // Never the account's own name: a library or playlist page can name its owner.
+        if let name = account.info?.name, !name.isEmpty { text = text.replacing(name, with: "Account Name") }
+        if let handle = account.info?.handle, !handle.isEmpty { text = text.replacing(handle, with: "@account") }
+        return ["json": text]
     }
 
     private func state() -> [String: Any] {

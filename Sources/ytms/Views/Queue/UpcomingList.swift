@@ -69,11 +69,12 @@ struct UpcomingList: View {
                         }
                     }
                     .contentShape(.rect)
-                    .onDrop(of: [SongDrag.type],
-                            delegate: QueueRowDrop(rowHeight: Self.rowHeight, rows: upcoming.count, gap: $gap) { id, gap in
-                                guard let from = player.queue.firstIndex(where: { $0.id == id }) else { return }
-                                player.move(fromOffsets: [from], toOffset: base + gap)
-                            })
+                    .onDrop(of: [SongDrag.type], delegate: QueueRowDrop(
+                        rowHeight: Self.rowHeight, rows: upcoming.count, gap: $gap
+                    ) { id, gap in
+                        guard let from = player.queue.firstIndex(where: { $0.id == id }) else { return }
+                        player.move(fromOffsets: [from], toOffset: base + gap)
+                    })
                     .overlay(alignment: .topLeading) {
                         if let gap {
                             Capsule()

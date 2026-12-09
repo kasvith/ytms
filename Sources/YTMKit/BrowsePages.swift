@@ -95,10 +95,11 @@ extension Pages {
                 return .track(track)
             }, seeAll: shelf.seeAll)
         }
+        let radio = h["startRadioButton"]["buttonRenderer"]["navigationEndpoint"]["watchEndpoint"]["playlistId"]
         return ArtistPage(name: name, banner: thumbnails(h["thumbnail"]),
                           portrait: square.isEmpty ? thumbnails(h["foregroundThumbnail"]) : square,
                           shelves: shelves, songsPlaylist: songs,
-                          radio: h["startRadioButton"]["buttonRenderer"]["navigationEndpoint"]["watchEndpoint"]["playlistId"].string,
+                          radio: radio.string,
                           audience: text(h["monthlyListenerCount"]), channelID: subscribe["channelId"].string,
                           subscribers: text(subscribe["subscriberCountText"]),
                           isSubscribed: subscribe["subscribed"].bool ?? false,
@@ -128,7 +129,8 @@ extension Pages {
                 let wrapped = item["playlistPanelVideoWrapperRenderer"]["primaryRenderer"]["playlistPanelVideoRenderer"]
                 let r = wrapped.isNull ? item["playlistPanelVideoRenderer"] : wrapped
                 guard let videoID = r["videoId"].string, let title = text(r["title"]) else { return nil }
-                return track(videoID, title: title, detail: r["longBylineText"]["runs"].array + r["lengthText"]["runs"].array,
+                let detail = r["longBylineText"]["runs"].array + r["lengthText"]["runs"].array
+                return track(videoID, title: title, detail: detail,
                              labelled: false, thumbnails: thumbnailList(r["thumbnail"]["thumbnails"]),
                              explicit: isExplicit(r["badges"]), watch: r["navigationEndpoint"]["watchEndpoint"])
             }

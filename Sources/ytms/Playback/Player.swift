@@ -2,6 +2,10 @@ import AVFoundation
 import Observation
 import YTMKit
 
+// One file, past file_length: the queue and the decks are private(set) to it, and the code that moves them
+// stays where it can.
+// swiftlint:disable file_length
+
 /// Plays the queue on two decks: one plays, the other holds the next song ready. That gives
 /// instant skips, crossfades, and gapless albums (the ready deck starts the moment the other ends).
 @MainActor @Observable
@@ -114,8 +118,11 @@ final class Player {
         registerRemoteCommands()
     }
 
-    // MARK: - Commands
+}
 
+// MARK: - Commands
+
+extension Player {
     /// Replaces the queue and starts playing `items[index]`, `seconds` in; `recording` goes into Recently played.
     func play(_ items: [QueueItem], startingAt index: Int = 0, at seconds: Double = 0, from source: String? = nil,
               recording played: ShelfItem? = nil) {

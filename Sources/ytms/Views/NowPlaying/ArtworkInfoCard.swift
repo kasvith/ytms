@@ -143,7 +143,11 @@ struct ArtworkInfoSheet: View {
         }
         .onChange(of: player.current?.videoID) { _, _ in queuedNextIDs = [] }
     }
+}
 
+// MARK: Tabs
+
+extension ArtworkInfoSheet {
     @ViewBuilder private var tabContent: some View {
         switch tab {
         case .track:

@@ -229,7 +229,7 @@ enum Pages {
     /// label, on `labelled` rows).
     /// Artists are the linked ones anywhere in `detail`; with none linked, the names in `byline` ("Song • Queen •
     /// 2.7B plays"; a list row's second column, which an album's rows leave empty), not its plays or length.
-    static func track(_ videoID: String, title: String, detail: [JSON], byline: [JSON]? = nil, labelled: Bool,
+    static func track(_ videoID: String, title: String, detail: [JSON], byline: [JSON]? = nil, labelled: Bool = false,
                       thumbnails: [Thumbnail], explicit: Bool, watch: JSON = .null) -> Track {
         var artists = artistLinks(detail)
         if artists.isEmpty {

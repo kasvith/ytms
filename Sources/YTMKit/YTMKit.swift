@@ -140,7 +140,8 @@ public actor YTMClient {
 
     /// A `browse` response as it came (a page, or a `continuation`): the dev harness saves pages
     /// with it, to write parsers and fixtures from.
-    public func rawBrowse(_ browseID: String?, params: String? = nil, continuation: String? = nil) async throws -> Data {
+    public func rawBrowse(_ browseID: String?, params: String? = nil,
+                          continuation: String? = nil) async throws -> Data {
         var body: [String: JSON] = [:]
         if let browseID { body["browseId"] = .string(browseID) }
         if let params { body["params"] = .string(params) }

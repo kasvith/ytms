@@ -71,7 +71,8 @@ struct RootView: View {
                     .padding(.top, WindowChrome.topInset)
                     // Full screen: below the menu bar, on a sheet of blur over the page.
                     .background(alignment: .bottom) {
-                        MenuBarBackdrop(reveal: reveal, barHeight: WindowChrome.topInset + WindowChrome.toolbarHeight).padding(.horizontal, -16)
+                        MenuBarBackdrop(reveal: reveal, barHeight: WindowChrome.topInset + WindowChrome.toolbarHeight)
+                            .padding(.horizontal, -16)
                     }
                     .followsMenuBar(reveal)
                     .zIndex(1)   // over the page while the cover flies back into it

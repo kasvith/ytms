@@ -20,7 +20,7 @@ swift test                  # Swift Testing; YTMKit tests run offline against re
 swift run ytms              # launch the app unbundled (no Dock identity; fine for dev)
 ./scripts/package.sh        # build release + assemble and ad-hoc sign dist/ytms.app (--open to launch)
 ./scripts/package.sh --debug --open   # debug app dist/ytms-dev.app (com.kasvith.ytms.dev), dev harness
-./scripts/lint.sh          # CI's lint: the SwiftLint .swiftlint.yml pins, non-strict (only errors fail)
+./scripts/lint.sh          # CI's lint: the SwiftLint .swiftlint.yml pins, strict (a warning fails)
 ```
 
 - **Layout:** `Sources/YTMKit` (protocol, no UI), `Sources/ytms` (the app), `Tests/YTMKitTests`;
@@ -50,6 +50,10 @@ swift run ytms              # launch the app unbundled (no Dock identity; fine f
   may read through a sandbox exception (not an app group, so ad-hoc builds work too), and reloads the timelines.
   The buttons are `AudioPlaybackIntent`s in `Sources/WidgetShared`, so they run in the app's process;
   package.sh makes their `Metadata.appintents` with Xcode's `appintentsmetadataprocessor`.
+- **No warnings.** Every target treats compiler warnings as errors (Package.swift's `strict`), and lint.sh runs
+  SwiftLint `--strict`, so a warning fails `swift build` here and CI's build, test and lint jobs. Fix it where it
+  shows up, before committing. Silence one only where the fix is worse, with a comment saying why (Player.swift's
+  `file_length`: splitting it would undo the queue's `private(set)`).
 - **Tests never hit the network.** Parsers run against real responses saved under
   `Tests/YTMKitTests/Fixtures/`; live checks are opt-in (`YTMS_LIVE=1 swift test`).
 

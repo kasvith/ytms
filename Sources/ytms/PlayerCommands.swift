@@ -65,7 +65,7 @@ enum SpaceToPlay {
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.keyCode == 49,   // space
-                  event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
+                  event.modifierFlags.isDisjoint(with: .deviceIndependentFlagsMask),
                   !(event.window?.firstResponder is NSText) else { return event }
             player.togglePlay()
             return nil

@@ -31,7 +31,7 @@ struct DevWindowHooks: ViewModifier {
         case "downloads": selection = .downloads
         case "albums": selection = .albums
         case "artists": selection = .artists
-        case let id? where id.hasPrefix("VL") || id.hasPrefix("MPRE") || id.hasPrefix("MPSP"): selection = .collection(id)
+        case let id? where ["VL", "MPRE", "MPSP"].contains(where: id.hasPrefix): selection = .collection(id)
         case let id? where id.hasPrefix("UC"): selection = .artist(id)
         default: break
         }
