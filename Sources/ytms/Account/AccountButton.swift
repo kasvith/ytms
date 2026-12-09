@@ -63,8 +63,11 @@ enum AccountMenu {
             }
             item.subtitle = subtitle
             item.image = AvatarImages.image(photo, name: name)
-            // macOS 27 hides menu item images unless the item asks to show them.
-            if #available(macOS 27, *) { item.preferredImageVisibility = .visible }
+            // macOS 27 hides menu item images unless the item asks to show them (`preferredImageVisibility`
+            // `.visible`, 1). Asked by name: CI's Xcode 26 SDK doesn't declare it, and its build runs on macOS 27 too.
+            if item.responds(to: NSSelectorFromString("setPreferredImageVisibility:")) {
+                item.setValue(1, forKey: "preferredImageVisibility")
+            }
             if let premium { item.badge = NSMenuItemBadge(string: premium ? "Premium" : "Free") }
             return item
         }
