@@ -22,7 +22,7 @@ struct SyncedLyrics: View {
             VStack(alignment: .leading, spacing: textSize.scaled(16) * scale) {
                 // Room above the first line and below the last, so each can sit in the middle.
                 Color.clear.containerRelativeFrame(.vertical) { height, _ in height / 2 }
-                ForEach(lyrics.lines.enumerated(), id: \.offset) { n, line in
+                ForEach(Array(lyrics.lines.enumerated()), id: \.offset) { n, line in
                     SyncedLyricLine(line: line, isCurrent: n == current, distance: abs(n - focus),
                                     textSize: textSize, scale: scale)
                 }

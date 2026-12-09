@@ -18,7 +18,7 @@ struct ReleaseNotesEntry: View {
                     if !section.title.isEmpty {
                         Text(section.title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                     }
-                    ForEach(section.items.enumerated(), id: \.offset) { _, item in
+                    ForEach(Array(section.items.enumerated()), id: \.offset) { _, item in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text("•").foregroundStyle(.secondary).accessibilityHidden(true)
                             Text((try? AttributedString(markdown: item)) ?? AttributedString(item))

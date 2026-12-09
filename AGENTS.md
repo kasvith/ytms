@@ -6,8 +6,11 @@ points here.
 ## What this is
 
 **ytms** is a native macOS client for YouTube Music, in pure Swift: SwiftPM, SwiftUI (AppKit only
-where SwiftUI can't), **no third-party dependencies**. Deployment target is **macOS 26**, Apple
-silicon. `PLAN.md` is the design doc and roadmap; the clickable design is the canvas linked there.
+where SwiftUI can't), **no third-party dependencies**. Deployment target is **macOS 15**, Apple
+silicon; it's designed for macOS 26. A macOS 26 API goes behind `if #available(macOS 26, *)` with a macOS 15
+fallback (Style.swift's `glassCircle()`), or gets one path for both (`observeChanges` for `Observations`,
+`SignInWebView` for `WebView`). `PLAN.md` is the design doc and roadmap; the clickable design is the canvas
+linked there.
 
 `../ytm-rs` (GPL-3.0) is a **protocol reference only**: reuse facts (endpoints, headers, client
 ids, itags), never translate its code.
@@ -17,7 +20,7 @@ ids, itags), never translate its code.
 ```bash
 swift build                 # compile; the source of truth
 swift test                  # Swift Testing; YTMKit tests run offline against recorded fixtures
-swift run ytms              # launch the app unbundled (no Dock identity; fine for dev)
+swift run ytms              # launch the app unbundled (no Dock identity; its title bar is an old app's: see package.sh)
 ./scripts/package.sh        # build release + assemble and ad-hoc sign dist/ytms.app (--open to launch)
 ./scripts/package.sh --debug --open   # debug app dist/ytms-dev.app (com.kasvith.ytms.dev), dev harness
 ./scripts/lint.sh          # CI's lint: the SwiftLint .swiftlint.yml pins, strict (a warning fails)

@@ -13,7 +13,7 @@ struct PlainLyrics: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: textSize.scaled(16) * scale) {
-                ForEach(lyrics.lines.enumerated(), id: \.offset) { _, line in
+                ForEach(Array(lyrics.lines.enumerated()), id: \.offset) { _, line in
                     // The empty line between verses: a little more room, not a whole line's.
                     Text(line.text).frame(height: line.text.isEmpty ? textSize.scaled(8) * scale : nil)
                 }

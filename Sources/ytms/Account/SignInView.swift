@@ -6,7 +6,6 @@ import WebKit
 struct SignInView: View {
     let onSignedIn: (String) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var web: (page: WebPage, store: WKWebsiteDataStore)?
     @State private var done = false
 
     static let start = URL(string:
@@ -19,10 +18,8 @@ struct SignInView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack {
-                if let web { WebView(web.page) } else { ProgressView() }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            SignInWebView(start: Self.start, userAgent: Self.userAgent, onLoad: finishIfSignedIn)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
             HStack {
                 Text("ytms keeps your session in your Keychain, on this Mac only.")
@@ -35,27 +32,12 @@ struct SignInView: View {
             .padding(12)
         }
         .frame(width: 480, height: 700)
-        .onAppear(perform: open)
-        .onChange(of: web?.page.isLoading) { finishIfSignedIn() }
     }
 
-    /// The cookie store is non-persistent: ytms keeps the only copy of the session, so cookie
-    /// rotation never leaves a stale twin behind for Google to flag as stolen.
-    private func open() {
-        guard web == nil else { return }
-        let store = WKWebsiteDataStore.nonPersistent()
-        var configuration = WebPage.Configuration()
-        configuration.websiteDataStore = store
-        let page = WebPage(configuration: configuration)
-        page.customUserAgent = Self.userAgent
-        _ = page.load(URLRequest(url: Self.start))
-        web = (page, store)
-    }
-
-    private func finishIfSignedIn() {
-        guard let web, !done, !web.page.isLoading, web.page.url?.host == "music.youtube.com" else { return }
+    private func finishIfSignedIn(_ web: WKWebView) {
+        guard !done, web.url?.host == "music.youtube.com" else { return }
         Task {
-            let cookies = await web.store.httpCookieStore.allCookies()
+            let cookies = await web.configuration.websiteDataStore.httpCookieStore.allCookies()
                 .filter { Self.applies($0.domain, to: "music.youtube.com") }
             // Landing there signed out also gets here; only a signed-in session has SAPISID.
             guard !done, cookies.contains(where: { $0.name == "SAPISID" }) else { return }

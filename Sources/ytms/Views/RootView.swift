@@ -93,7 +93,12 @@ struct RootView: View {
                         .focusable()
                         .focusEffectDisabled()
                         .focused($pageHasFocus)
-                        .task(id: selection) { pageHasFocus = true }
+                        // A moment after: asked for at once, it's ignored when the deployment target is macOS 15,
+                        // and focus stays where macOS put it (Back, with its ring).
+                        .task(id: selection) {
+                            await Task.yield()
+                            pageHasFocus = true
+                        }
                         .linkDrop(.play, cornerRadius: 16)
                     if showsUpNext {
                         // Built only while it shows: hidden, it still rebuilt on every queue change.
@@ -151,7 +156,7 @@ struct RootView: View {
                     .frame(width: 1, height: 1)
                     .accessibilityHidden(true)
             }
-            .sharedBackgroundVisibility(.hidden)
+            .sharedBackgroundHidden()
             // Now Playing's Close, just after the window's buttons: the toolbar takes clicks there. In full
             // screen it comes down with the menu bar, beside them, while the header's steps back (NowPlayingView).
             if showsNowPlaying {

@@ -296,7 +296,7 @@ private struct Transport: View {
                     .frame(width: 62, height: 62)
                     .contentShape(.circle)
             }
-            .glassEffect(.regular.interactive(), in: .circle)
+            .glassCircle()
             .contentTransition(.symbolEffect(.replace))
             Button(action: player.next) {
                 Label("Next", systemImage: "forward.fill")
@@ -365,7 +365,7 @@ private struct MoreMenu: View {
         .menuStyle(.button)
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .glassCircle()
         .opacity(item == nil ? 0.4 : 1)
         .disabled(item == nil)
     }

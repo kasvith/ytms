@@ -42,9 +42,9 @@ enum DesktopWidgets {
         // Unbundled (`swift run`) there are no widgets to feed.
         guard Bundle.main.bundleIdentifier != nil else { return }
         Task {
-            // Observations fires on each of the player's 0.1 s ticks; `needsReload` lets only real changes through.
-            for await (snapshot, songs) in Observations({ state(player, account) }) {
-                guard snapshot.needsReload(from: shown) else { continue }
+            // This fires on each of the player's 0.1 s ticks; `needsReload` lets only real changes through.
+            await observeChanges { state(player, account) } _: { snapshot, songs in
+                guard snapshot.needsReload(from: shown) else { return }
                 shown = snapshot
                 await publish(snapshot, songs)
                 try? await Task.sleep(for: .seconds(1))   // what changes meanwhile arrives as one

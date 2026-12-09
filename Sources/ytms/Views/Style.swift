@@ -105,3 +105,37 @@ extension AnyTransition {
         reduceMotion ? .opacity : .opacity.combined(with: .offset(x: edge == .leading ? -28 : 28))
     }
 }
+
+// MARK: macOS 26 only
+
+extension View {
+    /// Now Playing's round buttons: interactive Liquid Glass; on macOS 15, a material circle.
+    @ViewBuilder func glassCircle() -> some View {
+        if #available(macOS 26, *) {
+            glassEffect(.regular.interactive(), in: .circle)
+        } else {
+            background(.ultraThinMaterial, in: .circle)
+        }
+    }
+
+    /// The window grows and shrinks from its top right. macOS 15 has no such anchor: there it keeps
+    /// its top left.
+    @ViewBuilder func resizeAnchoredTopTrailing() -> some View {
+        if #available(macOS 26, *) {
+            windowResizeAnchor(.topTrailing)
+        } else {
+            self
+        }
+    }
+}
+
+extension ToolbarContent {
+    /// No glass behind this item. macOS 15 draws none.
+    @ToolbarContentBuilder func sharedBackgroundHidden() -> some ToolbarContent {
+        if #available(macOS 26, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+    }
+}

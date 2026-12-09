@@ -68,8 +68,8 @@ extension CrossfadeSettings {
     }
 }
 
-/// Our own floating surfaces (player bar, sidebar card): Liquid Glass, or a solid window-colored
-/// fill when it's switched off in Settings or Reduce Transparency is on.
+/// Our own floating surfaces (player bar, sidebar card): Liquid Glass (on macOS 15, a material), or a
+/// solid window-colored fill when it's switched off in Settings or Reduce Transparency is on.
 struct PlayerSurface: ViewModifier {
     let cornerRadius: CGFloat
     @AppStorage("liquidGlass") private var liquidGlass = true
@@ -77,11 +77,12 @@ struct PlayerSurface: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius)
-        if liquidGlass && !reduceTransparency {
+        let glass = liquidGlass && !reduceTransparency
+        if #available(macOS 26, *), glass {
             content.glassEffect(.regular, in: shape)
         } else {
             content
-                .background(.windowBackground, in: shape)
+                .background(glass ? AnyShapeStyle(.regularMaterial) : AnyShapeStyle(.windowBackground), in: shape)
                 .overlay { shape.strokeBorder(.separator) }
                 .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
         }

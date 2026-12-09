@@ -25,7 +25,11 @@ APP_NAME="ytms"
 APP="$DIST/$APP_NAME.app"
 
 echo "▸ Building ${CONFIG}…"
-swift build -c "$CONFIG"
+# SwiftPM links through clang with --sysroot, which leaves clang without the SDK's version, so the binary
+# records the deployment target (15.0) as its SDK and macOS 26 lays the window out as an old app's: the
+# window's buttons above the toolbar's line. -isysroot gives clang the SDK, and the binary its version.
+SDK="$(xcrun --sdk macosx --show-sdk-path)"
+swift build -c "$CONFIG" -Xswiftc -Xclang-linker -Xswiftc -isysroot -Xswiftc -Xclang-linker -Xswiftc "$SDK"
 RELEASE_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
 
 echo "▸ Assembling $APP_NAME.app…"
@@ -79,7 +83,7 @@ if PROCESSOR="$(xcrun --find appintentsmetadataprocessor 2>/dev/null)"; then
            "IntentValueQuery", "Resolver"]' > "$META/protocols.json"
     ls "$PWD"/Sources/WidgetShared/*.swift > "$META/sources"
     xcrun swiftc -emit-module -emit-module-path "$META/WidgetShared.swiftmodule" -wmo -parse-as-library \
-        -swift-version 6 -module-name WidgetShared -target arm64-apple-macos26.0 \
+        -swift-version 6 -module-name WidgetShared -target arm64-apple-macos15.0 \
         -emit-const-values-path "$META/WidgetShared.swiftconstvalues" \
         -Xfrontend -const-gather-protocols-file -Xfrontend "$META/protocols.json" Sources/WidgetShared/*.swift
     echo "$META/WidgetShared.swiftconstvalues" > "$META/constvalues"
@@ -87,7 +91,7 @@ if PROCESSOR="$(xcrun --find appintentsmetadataprocessor 2>/dev/null)"; then
     "$PROCESSOR" --toolchain-dir "$(dirname "$(dirname "$(dirname "$PROCESSOR")")")" \
         --module-name WidgetShared --sdk-root "$(xcrun --sdk macosx --show-sdk-path)" \
         --xcode-version "$(xcodebuild -version | awk '/Build version/ {print $3}')" \
-        --platform-family macOS --deployment-target 26.0 --target-triple arm64-apple-macos26.0 \
+        --platform-family macOS --deployment-target 15.0 --target-triple arm64-apple-macos15.0 \
         --source-file-list "$META/sources" --swift-const-vals-list "$META/constvalues" \
         --metadata-file-list "$META/none" --static-metadata-file-list "$META/none" \
         --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization \

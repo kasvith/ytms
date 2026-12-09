@@ -29,7 +29,7 @@ struct MiniPlayerView: View {
                 }
                 .ignoresSafeArea()
             }
-            .windowResizeAnchor(.topTrailing)   // it opens top right: switching forms keeps it on screen
+            .resizeAnchoredTopTrailing()   // it opens top right: switching forms keeps it on screen
             .background { MiniPlayerWindowStyle(keepsOnTop: keepsOnTop, onAllSpaces: onAllSpaces) }
             .contextMenu { MiniPlayerMenu() }
             .containerBackground(glass ? AnyShapeStyle(.thinMaterial) : AnyShapeStyle(.windowBackground), for: .window)

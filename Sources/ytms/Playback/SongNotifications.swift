@@ -18,10 +18,10 @@ enum SongNotifications {
         guard available else { return }
         Task {
             var last: UUID?
-            for await song in Observations({ player.current }) {
-                guard let song, song.id != last else { continue }
+            await observeChanges { player.current } _: { song in
+                guard let song, song.id != last else { return }
                 last = song.id
-                guard UserDefaults.standard.bool(forKey: key), !NSApp.isActive else { continue }
+                guard UserDefaults.standard.bool(forKey: key), !NSApp.isActive else { return }
                 await post(song)
             }
         }

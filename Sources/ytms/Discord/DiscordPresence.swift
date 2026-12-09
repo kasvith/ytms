@@ -47,13 +47,12 @@ final class DiscordPresence {
             return
         }
         session = Task { await run() }
-        // Observations fires on each of the player's 0.1 s ticks; `flush` lets only real changes through.
+        // This fires on each of the player's 0.1 s ticks; `flush` lets only real changes through.
         watching = Task { [player] in
-            let activities = Observations {
+            await observeChanges {
                 DiscordActivity(song: player.current, isPlaying: player.isPlaying,
                                 position: player.position, duration: player.duration)
-            }
-            for await activity in activities {
+            } _: { activity in
                 wanted = activity
                 flush()
             }
