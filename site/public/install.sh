@@ -26,7 +26,6 @@ download() {
 main() {
     [ "$(uname -s)" = Darwin ] || fail "ytms is a macOS app."
     [ "$(uname -m)" = arm64 ] || fail "ytms needs a Mac with Apple silicon."
-    [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 26 ] || fail "ytms needs macOS 26 (Tahoe) or later."
 
     # Standard (non-admin) accounts can't write to /Applications; use ~/Applications instead.
     dest=${YTMS_DEST:-/Applications}
@@ -47,6 +46,10 @@ main() {
     (cd "$tmp" && shasum -a 256 -c ytms.zip.sha256 >/dev/null 2>&1) || fail "the download didn't match its checksum."
     ditto -x -k "$tmp/ytms.zip" "$tmp/new"
     [ -d "$tmp/new/ytms.app" ] || fail "the download didn't contain ytms.app."
+
+    # The app says which macOS it needs (LSMinimumSystemVersion), so this check follows each release.
+    need=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$tmp/new/ytms.app/Contents/Info.plist" 2>/dev/null) || need=0
+    [ "$(sw_vers -productVersion | cut -d. -f1)" -ge "${need%%.*}" ] || fail "this version of ytms needs macOS ${need%%.*} or later."
 
     # Quit only the copy being replaced. Anchored, so it matches that app's own process and nothing
     # that merely mentions its path.
