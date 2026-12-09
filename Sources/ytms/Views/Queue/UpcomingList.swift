@@ -92,6 +92,12 @@ struct UpcomingList: View {
                     }
                 }
             }
+            .overlay {
+                if upcoming.isEmpty, previous.isEmpty, !player.queue.isEmpty {
+                    ContentUnavailableView("Nothing next", systemImage: "list.bullet",
+                                           description: Text("Songs you queue show up here."))
+                }
+            }
             .onAppear {
                 if !upcoming.isEmpty { scroller.scrollTo("up-next-anchor", anchor: .top) }
             }

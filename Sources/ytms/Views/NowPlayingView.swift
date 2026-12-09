@@ -186,7 +186,7 @@ struct NowPlayingView: View {
                 .padding(.leading, 20)
                 .padding(.trailing, 14)
                 .padding(.top, 10)
-                UpNextList()
+                UpcomingList().padding(.horizontal, 14)   // the window's Up Next list: one list, one behaviour
                 AutoplayToggle().padding(.horizontal, 14).padding(.bottom, 14)
             }
         case .lyrics:
@@ -384,117 +384,6 @@ private struct MoreMenu: View {
     private func copy(_ url: URL) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(url.absoluteString, forType: .string)
-    }
-}
-
-/// Up Next inside Now Playing: the songs after this one, with their lengths.
-private struct UpNextList: View {
-    @Environment(Player.self) private var player
-
-    var body: some View {
-        let currentIndex = player.index ?? 0
-        // ponytail: the last 50 played, as Up Next stops at 200 (UpcomingList); more if anyone scrolls back for them.
-        let previous = Array(player.queue.enumerated().prefix(currentIndex).suffix(50))
-        let base = (player.index ?? -1) + 1
-        let upcoming = Array(player.queue.enumerated().dropFirst(base))
-        ScrollViewReader { scroller in
-            List {
-                if !previous.isEmpty {
-                    Text("History")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
-                        .listRowInsets(EdgeInsets())
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
-                    ForEach(previous, id: \.element.id) { i, item in
-                        row(i: i, item: item, dimmed: true, removable: false)
-                    }
-                }
-                if !upcoming.isEmpty {
-                    if !previous.isEmpty {
-                        Divider()
-                            .overlay(.white.opacity(0.15))
-                            .padding(.vertical, 6)
-                            .padding(.horizontal, 6)
-                            .listRowInsets(EdgeInsets())
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-                    }
-                    Text("Up Next")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.bottom, 2)
-                        .id("np-up-next-anchor")
-                        .listRowInsets(EdgeInsets())
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
-                    ForEach(upcoming, id: \.element.id) { i, item in
-                        row(i: i, item: item, dimmed: false, removable: true)
-                    }
-                }
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .padding(.horizontal, 4)
-            .onAppear {
-                if !upcoming.isEmpty { scroller.scrollTo("np-up-next-anchor", anchor: .top) }
-            }
-            .onChange(of: player.index) { _, _ in
-                if !upcoming.isEmpty { scroller.scrollTo("np-up-next-anchor", anchor: .top) }
-            }
-        }
-        .overlay {
-            if base >= player.queue.count && previous.isEmpty {
-                ContentUnavailableView("Nothing next", systemImage: "list.bullet",
-                                       description: Text("Songs you queue show up here."))
-            }
-        }
-    }
-
-    private func row(i: Int, item: QueueItem, dimmed: Bool, removable: Bool) -> some View {
-        Button { player.start(i) } label: {
-            HStack(spacing: 10) {
-                ArtworkView(url: item.artworkURL)
-                    .frame(width: 38, height: 38)
-                    .clipShape(.rect(cornerRadius: 5))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(item.title).fontWeight(.semibold)
-                    Text(item.isAutoplay ? "\(item.artist) · Autoplay" : item.artist)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-                .lineLimit(1)
-                Spacer(minLength: 4)
-                if let duration = item.duration {
-                    Text(timeText(duration))
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding(6)
-            .opacity(dimmed ? 0.55 : item.isAutoplay ? 0.6 : 1)
-            .contentShape(.rect)
-            .modifier(RowHighlight())
-        }
-        .buttonStyle(.plain)
-        .focusEffectDisabled()
-        .contextMenu {
-            if removable {
-                Button("Remove from Queue", role: .destructive) { player.remove(atOffsets: [i]) }
-                Divider()
-            }
-            SongMenu(track: Track(item), showsAddToQueue: false, showsRating: !removable)
-        }
-        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            if removable {
-                Button("Remove", role: .destructive) { player.remove(atOffsets: [i]) }
-            }
-        }
-        .listRowInsets(EdgeInsets())
-        .listRowSeparator(.hidden)
-        .listRowBackground(Color.clear)
     }
 }
 

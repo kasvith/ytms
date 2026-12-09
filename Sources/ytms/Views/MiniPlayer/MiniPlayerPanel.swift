@@ -57,9 +57,6 @@ struct MiniPlayerPanel: View {
                                 Divider()
                                 SongMenu(track: Track(item), showsAddToQueue: false, showsRating: false)
                             }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                Button("Remove", role: .destructive) { player.remove(atOffsets: [i]) }
-                            }
                             .listRowInsets(EdgeInsets())
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
