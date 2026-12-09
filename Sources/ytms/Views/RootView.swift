@@ -200,6 +200,7 @@ struct RootView: View {
         .sheet(item: $newPlaylist, content: NewPlaylistSheet.init)
         .openLinkSheet($openLink)
         .focusedSceneValue(\.nowPlaying, $showsNowPlaying)
+        .focusedSceneValue(\.showsSidebar, $showsSidebar)
         .focusedSceneValue(\.saveToPlaylist, $savesToPlaylist)
         .focusedSceneValue(\.newPlaylist, $newPlaylist)
         // Save to Playlist's changes go on this window's undo list, wherever they were made.

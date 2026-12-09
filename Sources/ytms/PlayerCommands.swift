@@ -1,15 +1,17 @@
 import AppKit
 import SwiftUI
 
-/// The Controls menu.
+/// The Controls menu, and View › Show Sidebar.
 extension FocusedValues {
     @Entry var nowPlaying: Binding<Bool>?
+    @Entry var showsSidebar: Binding<Bool>?
 }
 
 struct PlayerCommands: Commands {
     let player: Player
     let account: Account
     @FocusedValue(\.nowPlaying) private var nowPlaying
+    @FocusedValue(\.showsSidebar) private var showsSidebar
     @FocusedValue(\.newPlaylist) private var newPlaylist
     @Environment(\.openWindow) private var openWindow
 
@@ -33,6 +35,13 @@ struct PlayerCommands: Commands {
                 newPlaylist?.wrappedValue = .queue(player.queue, source: player.source)
             }
             .disabled(newPlaylist == nil || player.queue.isEmpty || !account.isSignedIn)
+        }
+        CommandGroup(replacing: .sidebar) {
+            Button(showsSidebar?.wrappedValue == false ? "Show Sidebar" : "Hide Sidebar") {
+                showsSidebar?.wrappedValue.toggle()
+            }
+            .keyboardShortcut("s", modifiers: [.command, .control])
+            .disabled(showsSidebar == nil)
         }
         CommandGroup(before: .windowList) {
             Button(MainWindow.title) { MainWindow.show(openWindow) }
