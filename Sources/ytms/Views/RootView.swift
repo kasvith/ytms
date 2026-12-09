@@ -119,7 +119,7 @@ struct RootView: View {
         .overlay(alignment: .topLeading) {
             if showsSidebar && !showsNowPlaying {
                 SidebarToggle(showsSidebar: true) { showsSidebar = false }
-                    .padding(.top, 16)
+                    .padding(.top, WindowChrome.windowButtonsMidY - SidebarToggle.size / 2)   // level with them
                     .padding(.leading, 206)
                     .followsMenuBar(reveal)
             }
