@@ -23,34 +23,24 @@ struct FlippableArtwork: View {
     let extras: SongExtras
     let systemColorScheme: ColorScheme
     @Environment(Player.self) private var player
-    @Environment(Account.self) private var account
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flipped = false
     @State private var hovering = false
-    @State private var dragX: CGFloat = 0
-
-    private static let swipeThreshold: CGFloat = 90
 
     var body: some View {
         ZStack {
-            swipeBackdrop
-            ZStack {
-                front
-                    .opacity(flipped ? 0 : 1)
-                    .allowsHitTesting(!flipped)
-                ArtworkInfoSheet(extras: extras, systemColorScheme: systemColorScheme, isPresented: flipped) {
-                    flipped = false
-                }
-                .rotation3DEffect(.degrees(reduceMotion ? 0 : 180), axis: (x: 0, y: 1, z: 0))
-                .opacity(flipped ? 1 : 0)
-                .allowsHitTesting(flipped)
+            front
+                .opacity(flipped ? 0 : 1)
+                .allowsHitTesting(!flipped)
+            ArtworkInfoSheet(extras: extras, systemColorScheme: systemColorScheme, isPresented: flipped) {
+                flipped = false
             }
-            .rotation3DEffect(.degrees(reduceMotion ? 0 : (flipped ? 180 : 0)),
-                              axis: (x: 0, y: 1, z: 0), perspective: 0.45)
-            .offset(x: dragX)
-            .rotationEffect(.degrees(reduceMotion ? 0 : Double(dragX / 18)))
-            .gesture(swipeGesture)
+            .rotation3DEffect(.degrees(reduceMotion ? 0 : 180), axis: (x: 0, y: 1, z: 0))
+            .opacity(flipped ? 1 : 0)
+            .allowsHitTesting(flipped)
         }
+        .rotation3DEffect(.degrees(reduceMotion ? 0 : (flipped ? 180 : 0)),
+                          axis: (x: 0, y: 1, z: 0), perspective: 0.45)
         // Before the frame, so the cover takes the size it's flying through.
         .matchedGeometryEffect(id: "cover", in: cover, properties: reduceMotion ? [] : .frame)
         .frame(width: size.width, height: size.height)
@@ -62,67 +52,12 @@ struct FlippableArtwork: View {
         .onChange(of: player.current?.albumID) { _, _ in flipped = false }
     }
 
-    /// Thumbs-up / thumbs-down indicators revealed behind the card as it's swiped right or left.
-    @ViewBuilder private var swipeBackdrop: some View {
-        let progress = min(abs(dragX) / Self.swipeThreshold, 1)
-        if progress > 0.02 {
-            let isLike = dragX > 0
-            HStack {
-                if !isLike { Spacer() }
-                VStack(spacing: 6) {
-                    Image(systemName: isLike ? "hand.thumbsup.fill" : "hand.thumbsdown.fill")
-                        .font(.system(size: 32, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 68, height: 68)
-                        .background(isLike ? Color.accentColor : Color.red, in: .circle)
-                        .scaleEffect(0.75 + 0.3 * progress)
-                    Text(isLike ? "Like" : "Dislike")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.9))
-                }
-                .opacity(progress)
-                .padding(.horizontal, 24)
-                if isLike { Spacer() }
-            }
-            .allowsHitTesting(false)
-        }
-    }
-
-    private var swipeGesture: some Gesture {
-        DragGesture(minimumDistance: 18)
-            .onChanged { value in
-                guard !flipped, account.isSignedIn, player.current != nil else { return }
-                let dx = value.translation.width
-                guard abs(dx) > abs(value.translation.height) else { return }
-                dragX = max(-150, min(150, dx))
-            }
-            .onEnded { _ in
-                guard let song = player.current, account.isSignedIn else {
-                    withAnimation(.spring(duration: 0.35, bounce: 0.25)) { dragX = 0 }
-                    return
-                }
-                if dragX >= Self.swipeThreshold {
-                    Task { await account.setLiked(true, videoID: song.videoID) }
-                    withAnimation(.spring(duration: 0.35, bounce: 0.3)) { dragX = 0 }
-                } else if dragX <= -Self.swipeThreshold {
-                    withAnimation(.easeIn(duration: 0.18)) { dragX = -size.width * 0.9 }
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(160))
-                        player.next()
-                        dragX = 0
-                        await account.rate(song.videoID, .dislike)
-                    }
-                } else {
-                    withAnimation(.spring(duration: 0.35, bounce: 0.25)) { dragX = 0 }
-                }
-            }
-    }
-
     private var front: some View {
         Color.clear   // bounds the filled picture, whatever size it flies through
             .overlay { ArtworkView(url: art, fallback: player.current?.artworkURL) }
             .clipShape(.rect(cornerRadius: 12))
             .contentShape(.rect(cornerRadius: 12))
+            .songDrag { player.current.map { [Track($0)] } ?? [] }   // onto a playlist
             .onTapGesture {
                 if player.current != nil { flipped = true }
             }
