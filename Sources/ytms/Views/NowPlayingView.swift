@@ -69,6 +69,7 @@ struct NowPlayingView: View {
         let art = player.current.flatMap { $0.isVideo ? $0.videoArtwork : $0.artworkURL?.artwork(size: 1200) }
         VStack(spacing: 0) {
             header
+                .zIndex(1)   // full screen: moved down by the menu bar, over the panel's top
             GeometryReader { geo in
                 let layout = NowPlayingLayout.fit(in: geo.size, isVideo: isVideo)
                 HStack(spacing: showsPanel ? layout.columnSpacing : 0) {
@@ -158,6 +159,12 @@ struct NowPlayingView: View {
         .frame(height: WindowChrome.toolbarHeight)
         .background { Color.clear.titleBarArea() }   // the window moves only by our drag (TitleBarArea)
         .padding(.top, WindowChrome.topInset)
+        // Full screen: below the menu bar, on a sheet of blur, as the main window's bar.
+        .background(alignment: .bottom) {
+            if let reveal {
+                MenuBarBackdrop(reveal: reveal, barHeight: WindowChrome.topInset + WindowChrome.toolbarHeight)
+            }
+        }
         .followsMenuBar(reveal)
         .fadesWhenIdle()
     }
