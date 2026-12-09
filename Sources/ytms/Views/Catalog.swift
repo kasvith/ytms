@@ -183,27 +183,20 @@ struct CardView: View {
         // A video's own 16:9 picture: YouTube Music often lists it as a square crop.
         if let track = item.track, track.isVideo {
             let url = URL(string: "https://i.ytimg.com/vi/\(track.videoID)/mqdefault.jpg")
-            // Each layer bounded by Color.clear: a filled image draws past its own frame.
-            // One fetch/decode for both layers, with the blurred backdrop flattened for 120 Hz scrolling.
-            AsyncImage(url: url) { phase in
-                if let image = phase.image {
-                    ZStack {
-                        Color.clear
-                            .overlay { image.resizable().scaledToFill() }
-                            .scaleEffect(1.3)
-                            .blur(radius: 16)
-                            .brightness(-0.25)
-                            .drawingGroup()
-                        Color.clear
-                            .aspectRatio(16 / 9, contentMode: .fit)
-                            .overlay { image.resizable().scaledToFill() }
-                            .clipped()
-                    }
-                } else {
-                    Rectangle().fill(.quaternary)
-                }
+            // Each layer bounded by Color.clear: a filled image draws past its own frame. Both layers share
+            // one download and decode (Covers), the blurred backdrop flattened for 120 Hz scrolling.
+            ZStack {
+                Color.clear
+                    .overlay { ArtworkView(url: url) }
+                    .scaleEffect(1.3)
+                    .blur(radius: 16)
+                    .brightness(-0.25)
+                    .drawingGroup()
+                Color.clear
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                    .overlay { ArtworkView(url: url) }
+                    .clipped()
             }
-            .accessibilityHidden(true)
             .background(.black)
             .overlay(alignment: .bottomTrailing) {
                 if let duration = item.track?.duration {

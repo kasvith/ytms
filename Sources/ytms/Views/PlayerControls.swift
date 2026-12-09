@@ -317,17 +317,28 @@ struct ArtworkView: View {
     let url: URL?
     /// Shown while `url` loads or if it fails: the size YouTube gave, when `url` asks for a bigger one.
     var fallback: URL?
+    /// Kept here once loaded: `Covers` may let it go.
+    @State private var loaded: (url: URL, image: CGImage)?
 
     var body: some View {
-        AsyncImage(url: url?.unboxed) { phase in
-            if let image = phase.image {
-                image.resizable().scaledToFill()
+        let source = url?.unboxed
+        // A cover already decoded shows at once, without a frame of placeholder.
+        let image = source.flatMap { loaded?.url == $0 ? loaded?.image : Covers.cached($0) }
+        Group {
+            if let image {
+                Image(decorative: image, scale: 1).resizable().scaledToFill()
             } else if let fallback {   // loading, or there's no bigger one: the size YouTube gave, likely cached
                 ArtworkView(url: fallback)
             } else {
                 Rectangle().fill(.quaternary)
             }
         }
+        .task(id: source) { await load(source) }
         .accessibilityHidden(true)
+    }
+
+    private func load(_ source: URL?) async {
+        guard let source, let image = await Covers.image(for: source) else { return }
+        loaded = (source, image)
     }
 }
