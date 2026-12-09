@@ -208,14 +208,13 @@ struct Sidebar: View {
 }
 
 enum WindowChrome {
-    static let topInset: CGFloat = 12
     static let toolbarHeight: CGFloat = 44
+    /// The bar's centre is the window's close, minimise and zoom buttons' (y 19–33), as macOS 26 draws a toolbar.
+    static let topInset: CGFloat = 26 - toolbarHeight / 2
     static let panelGap: CGFloat = 10
     static let sideInset: CGFloat = 16
     static let panelWidth: CGFloat = 304
     static let panelCornerRadius: CGFloat = 24
-    /// The middle of the window's close, minimise and zoom buttons (y 19–33): the sidebar button is level with it.
-    static let windowButtonsMidY: CGFloat = 26
 }
 
 /// The bar across the top of the content: Back and Forward, the player's groups in the middle,
@@ -305,23 +304,13 @@ struct SidebarToggle: View {
 
     let showsSidebar: Bool
     let action: () -> Void
-    @Environment(\.isFullScreen) private var isFullScreen
-    @Environment(FullScreenReveal.self) private var reveal: FullScreenReveal?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        // Placed level with the bar; lifted level with the window's buttons (8 pt) while they show:
-        // in full screen, only while the menu bar brings them down.
-        let lift = isFullScreen && reveal?.isShown != true
-            ? 0 : WindowChrome.windowButtonsMidY - WindowChrome.topInset - WindowChrome.toolbarHeight / 2
         Button(showsSidebar ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.left", action: action)
             .labelStyle(.iconOnly)
             .buttonStyle(GlyphButtonStyle(size: Self.size, onGlass: !showsSidebar))
             .foregroundStyle(.primary)
-            .keyboardShortcut("s", modifiers: [.command, .option])
-            .help(showsSidebar ? "Hide Sidebar (⌥⌘S)" : "Show Sidebar (⌥⌘S)")
-            .offset(y: lift)
-            .animation(reduceMotion ? nil : FullScreenReveal.slide, value: lift)
+            .help(showsSidebar ? "Hide Sidebar (⌃⌘S)" : "Show Sidebar (⌃⌘S)")   // View › Hide Sidebar's
     }
 }
 

@@ -161,7 +161,6 @@ struct RootView: View {
             }
         }
         .toolbar(removing: .title)
-        .toolbarVisibility(.visible, for: .windowToolbar)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         // Full screen: no band (FullScreenToolbarHook). The window buttons come down with the menu
         // bar; the sidebar and the bar of controls move down for them, the page stays still.

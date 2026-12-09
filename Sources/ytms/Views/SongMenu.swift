@@ -42,10 +42,11 @@ struct SongMenu: View {
         Button(downloaded ? "Remove Download" : "Download",
                systemImage: downloaded ? "trash" : "arrow.down.circle", action: toggleDownload)
         Divider()
-        if artistID != nil {
+        // Not in the Mini Player: it has no page to go to.
+        if page != nil, artistID != nil {
             Button("Go to Artist", systemImage: "music.microphone", action: goToArtist)
         }
-        if track.album?.browseID != nil {
+        if page != nil, track.album?.browseID != nil {
             Button("Go to Album", systemImage: "square.stack", action: goToAlbum)
         }
         Divider()
