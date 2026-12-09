@@ -46,7 +46,8 @@ Electron and no web view for the interface.
 
 ## Requirements
 
-macOS **26** or later, on Apple silicon.
+macOS **15** or later, on Apple silicon. Liquid Glass needs macOS 26; on macOS 15 the glass is a frosted
+material.
 
 ## Install
 
@@ -85,7 +86,7 @@ xattr -c /Applications/ytms.app
 
 ## Build from source
 
-ytms is a Swift package, no `.xcodeproj` needed.
+ytms is a Swift package, no `.xcodeproj` needed. It builds with Xcode 26 or later (Swift 6.2).
 
 ```sh
 swift build && swift test
