@@ -69,14 +69,29 @@ final class Account {
         defer { isLoadingLibrary = false }
         do {
             info = try await ytm.account()
-            async let loadingPlaylists: Void = loadPlaylists()
-            try? await loadLiked()   // like buttons show unliked until Liked Songs loads
-            try? await loadingPlaylists
+            async let loadingPlaylists: Void = retrying("load playlists") { try await self.loadPlaylists() }
+            await retrying("load Liked Songs") { try await self.loadLiked() }   // like buttons show unliked until then
+            await loadingPlaylists
         } catch YTMError.signedOut {
             await signOut()
             problem = "Your YouTube session ended. Sign in again."
         } catch {
             problem = error.localizedDescription
+        }
+    }
+
+    /// A library read at sign-in, tried again after `pause` and twice that: YouTube Music now and then answers one
+    /// with a 500, and nothing reads the playlists again this launch. Then the alert says why the sidebar is empty.
+    func retrying(_ what: String, pause: Duration = .seconds(2), _ read: () async throws -> Void) async {
+        for attempt in 1...3 {
+            do {
+                return try await read()
+            } catch {
+                if Task.isCancelled { return }
+                if attempt == 3 { return fail(what, error) }
+                devLog("\(what) failed, trying again: \(error.localizedDescription)")
+                try? await Task.sleep(for: pause * attempt)
+            }
         }
     }
 
