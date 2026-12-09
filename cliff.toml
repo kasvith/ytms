@@ -17,7 +17,7 @@ body = """
     {% for commit in commits %}
         - {% if commit.scope %}*({{ commit.scope }})* {% endif %}\
             {% if commit.breaking %}[**breaking**] {% endif %}\
-            {{ commit.message | upper_first }}\
+            {% if commit.message is starting_with("ytms") %}{{ commit.message }}{% else %}{{ commit.message | upper_first }}{% endif %}\
     {% endfor %}
 {% endfor %}\n
 """
@@ -30,7 +30,11 @@ footer = """
 conventional_commits = true
 filter_unconventional = true
 split_commits = false
-commit_preprocessors = []
+commit_preprocessors = [
+  # Swipe to remove never shipped: 9142009 added it and 8dabd76 took it out again, both before 0.0.15.
+  { pattern = ", swipe-to-remove", replace = "" },
+  { pattern = "; no swipe to remove, which clashed with the drag", replace = "" },
+]
 commit_parsers = [
   # The landing site (site/) deploys on its own (Cloudflare, from main): its changes aren't part of an
   # app release, so they stay out of the release notes, CHANGELOG.md and the in-app "what's new".
