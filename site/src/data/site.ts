@@ -61,6 +61,9 @@ export const release: Release | undefined = releases[0];
 // From 0.0.6 every song streams anonymously as AAC at 128 kbps (before, Premium streamed 256 kbps), and plays reach
 // YouTube Music History (before, the reports never landed).
 export const anonymousStreams = shipped('0.0.6');
+// From 0.0.15 it runs on macOS 15 too: Liquid Glass on macOS 26, frosted materials on 15.
+export const macOS15 = shipped('0.0.15');
+export const minMacOS = macOS15 ? '15' : '26';
 // Whether the latest release has version v. A feature or card tagged `since` stays off the site (and llms.txt)
 // until the changelog has that version, so it goes live with the release's rebuild, not before.
 export function shipped(v?: string): boolean {
@@ -77,7 +80,7 @@ export const site = {
   description:
     'ytms is a free, open-source YouTube Music app for Mac, written in pure Swift, with crossfade, gapless albums, synced lyrics, offline downloads and Liquid Glass.',
   summary:
-    'ytms is a free, open-source, unofficial YouTube Music app for macOS, written in pure Swift with SwiftUI. It crossfades between songs (1 to 12 seconds, with three fade curves) and keeps albums gapless, shows synced lyrics over the album’s moving colours, downloads songs, albums and playlists to play offline, and fits into macOS: media keys, Control Center, AirPlay, a menu bar player, a mini player, a Dock menu and Discord status. It needs macOS 26 or later on an Apple silicon Mac.',
+    'ytms is a free, open-source, unofficial YouTube Music app for macOS, written in pure Swift with SwiftUI. It crossfades between songs (1 to 12 seconds, with three fade curves) and keeps albums gapless, shows synced lyrics over the album’s moving colours, downloads songs, albums and playlists to play offline, and fits into macOS: media keys, Control Center, AirPlay, a menu bar player, a mini player, a Dock menu and Discord status. It needs macOS ' + minMacOS + ' or later on an Apple silicon Mac.',
   keywords: ['YouTube Music', 'YouTube Music app for Mac', 'YouTube Music desktop app', 'YouTube Music client', 'macOS', 'music player', 'crossfade', 'gapless', 'synced lyrics', 'offline downloads', 'Liquid Glass', 'Swift', 'open source'],
   repo: 'https://github.com/kasvith/ytms',
   releases: 'https://github.com/kasvith/ytms/releases',
@@ -195,7 +198,7 @@ export const integrations: { title: string; body: string }[] = [
 // The "Native all the way down" tiles, in the bento's order (Native.astro); `since` as for features.
 // `short` is the tile's line; llms.txt has the full `body`.
 export const highlights = ([
-  { icon: 'glass', title: 'Liquid Glass, or not', body: 'The sidebar, toolbar, player and panels are Liquid Glass and pick up the artwork behind them. Prefer solid? One switch in Settings › Appearance turns it off, and Reduce Transparency does too.', short: 'The sidebar, toolbar and player are Liquid Glass and pick up the artwork behind them. Prefer solid? One switch in Settings › Appearance, or Reduce Transparency.' },
+  { icon: 'glass', title: 'Liquid Glass, or not', body: 'The sidebar, toolbar, player and panels are Liquid Glass and pick up the artwork behind them' + (macOS15 ? ' (on macOS 15, a frosted material)' : '') + '. Prefer solid? One switch in Settings › Appearance turns it off, and Reduce Transparency does too.', short: 'The sidebar, toolbar and player are Liquid Glass and pick up the artwork behind them. Prefer solid? One switch in Settings › Appearance, or Reduce Transparency.' },
   { icon: 'layout', title: 'Three player styles', body: 'A capsule in the toolbar, like Music (the default), a glass bar floating at the bottom, or a card in the sidebar, picked in Settings › Appearance.', short: 'A capsule in the toolbar like Music’s, a floating bar, or a card in the sidebar.' },
   anonymousStreams
     ? { icon: 'wave', title: 'Your account stays out of it', body: 'Songs stream anonymously as AAC at 128 kbps, through AVFoundation, with AirPlay and background audio built in. ytms uses your sign-in only for songs that need it, like Premium-only ones, and to keep your history.', short: 'Songs stream anonymously, as AAC. Your sign-in is used only where it’s needed.' }
@@ -234,7 +237,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: 'Which Macs does it run on?',
-    a: 'macOS 26 or later, on a Mac with Apple silicon. There’s no version for Intel Macs, iPhone, iPad, Windows or Linux.',
+    a: `macOS ${minMacOS} or later, on a Mac with Apple silicon.${macOS15 ? ' Liquid Glass needs macOS 26; on macOS 15 the glass is a frosted material.' : ''} There’s no version for Intel Macs, iPhone, iPad, Windows or Linux.`,
   },
   {
     q: 'How does crossfade work in ytms?',

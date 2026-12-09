@@ -1,4 +1,4 @@
-import { anonymousStreams } from './site';
+import { anonymousStreams, minMacOS } from './site';
 // The how-to guides (src/pages/guides/[guide].astro), and the same text for /llms-full.txt. Each one answers
 // a question people search for, straight answer first, then the honest options, then ytms. Every claim about
 // Google's or anyone else's app is checked against their own docs (support.google.com/youtubemusic,
@@ -94,7 +94,7 @@ export const guides: Guide[] = [
       heading: 'Or use a real Mac app',
       body: [
         'ytms is a YouTube Music app built for macOS with SwiftUI: Liquid Glass, a player in the toolbar like Apple’s Music, crossfade, gapless albums, synced lyrics, offline downloads, and a menu bar player. It signs in to your own YouTube Music account and talks to YouTube Music directly.',
-        'It’s free, open source, and needs macOS 26 on Apple silicon.',
+        `It’s free, open source, and needs macOS ${minMacOS} or later on Apple silicon.`,
       ],
       show: 'window',
     },

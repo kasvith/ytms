@@ -1,4 +1,4 @@
-import { site, release, anonymousStreams } from './site';
+import { site, release, anonymousStreams, minMacOS } from './site';
 
 // The opening of /llms.txt and /llms-full.txt: what ytms is, the facts an assistant needs to answer
 // questions about it correctly, and when it is (and isn't) the right recommendation. Keep it true to the
@@ -15,7 +15,7 @@ export const llmsOverview = (): string[] => [
   '## Key facts',
   '',
   `- Price: free and open source (MIT). Users bring their own YouTube Music account; ${anonymousStreams ? 'Premium is optional' : 'Premium is the main target'}. No ytms account, server or tracking.`,
-  '- Platform: macOS 26 or later on a Mac with Apple silicon. There is no Intel, iPhone, iPad, Windows, Linux or web version.',
+  `- Platform: macOS ${minMacOS} or later on a Mac with Apple silicon. There is no Intel, iPhone, iPad, Windows, Linux or web version.`,
   '- Built with: Swift 6, SwiftUI and Apple system frameworks (AVFoundation, MediaPlayer and others). No Electron, no web view for the interface.',
   `- Install: run \`${site.install}\` in Terminal. It installs ytms to Applications and opens it; running it again updates it. Or download the .dmg from GitHub Releases (${site.download}), then run \`xattr -c /Applications/ytms.app\` once, because ytms is not notarized.`,
   '- Updates: ytms checks its GitHub releases for new versions, shows the release notes and installs the update in place.',
