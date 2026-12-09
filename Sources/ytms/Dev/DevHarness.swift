@@ -202,8 +202,10 @@ extension DevHarness {
             "seconds": ["type": "number"], "level": ["type": "number"],
         ], required: ["action"]),
         tool("raw", "A browse response as YouTube Music sends it, signed in as the app is: a page (browseID, params) "
-             + "or a continuation. The account's name and handle come back as \"Account Name\"/\"@account\".", [
+             + "or a continuation; or another InnerTube endpoint's, empty body (endpoint: account/accounts_list). "
+             + "Account names and handles come back as \"Account Name\"/\"@account\".", [
             "browseID": ["type": "string"], "params": ["type": "string"], "continuation": ["type": "string"],
+            "endpoint": ["type": "string"],
         ]),
         tool("ui", "Show a page, open or close Up Next and Now Playing, as clicking them would; or put the main window "
              + "in or out of full screen; or open Settings on a pane.", [
@@ -219,6 +221,9 @@ extension DevHarness {
             "settings": ["type": "string",
                          "enum": ["general", "appearance", "playback", "sound", "lyrics", "downloads", "account"],
                          "description": "Open Settings on this pane"],
+            "account": ["type": "integer",
+                        "description": "Switch to the account menu's row: 0 the first account, then its brand "
+                            + "channels, then the next account's"],
         ]),
     ]
 
@@ -303,6 +308,13 @@ extension DevHarness {
                 menu.performActionForItem(at: i)
             }
         }
+        // The account menu's rows, in order: each account, then its brand channels.
+        let identities = account.accounts.flatMap { saved in
+            [Identity(account: saved.id)] + saved.channels.map { Identity(account: saved.id, pageID: $0.pageID) }
+        }
+        if let row = arguments["account"] as? Int, identities.indices.contains(row) {
+            Task { await account.use(identities[row]) }
+        }
         NotificationCenter.default.post(name: .devUI, object: nil, userInfo: arguments)
         return "ok"
     }
@@ -321,15 +333,20 @@ extension DevHarness {
 
     private func raw(_ arguments: [String: Any]) async throws -> Any {
         let data = try await ytm.rawBrowse(arguments["browseID"] as? String, params: arguments["params"] as? String,
-                                           continuation: arguments["continuation"] as? String)
+                                           continuation: arguments["continuation"] as? String,
+                                           endpoint: arguments["endpoint"] as? String ?? "browse")
         guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
         object["responseContext"] = nil   // visitor data and experiment flags: nothing a parser reads
         object["frameworkUpdates"] = nil
         let sorted = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
         var text = String(bytes: sorted, encoding: .utf8) ?? ""
-        // Never the account's own name: a library or playlist page can name its owner.
-        if let name = account.info?.name, !name.isEmpty { text = text.replacing(name, with: "Account Name") }
-        if let handle = account.info?.handle, !handle.isEmpty { text = text.replacing(handle, with: "@account") }
+        // Never an account's own name: a library or playlist page can name its owner, the account list names them all.
+        let saved = account.accounts
+        let names = saved.flatMap { [$0.name] + $0.channels.map(\.name) } + [account.info?.name].compactMap(\.self)
+        let handles = (saved.flatMap { [$0.handle] + $0.channels.map(\.handle) } + [account.info?.handle])
+            .compactMap(\.self)
+        for name in names where !name.isEmpty { text = text.replacing(name, with: "Account Name") }
+        for handle in handles where !handle.isEmpty { text = text.replacing(handle, with: "@account") }
         return ["json": text]
     }
 
@@ -367,6 +384,9 @@ extension DevHarness {
             "crossfade": settings,
             // No name or handle: transcripts don't need who the user is.
             "account": ["signedIn": account.isSignedIn, "premium": account.info?.isPremium ?? NSNull(),
+                        "accounts": account.accounts.count, "channels": account.accounts.map(\.channels.count),
+                        "asBrandChannel": account.identity?.pageID != nil, "playlists": account.playlists.count,
+                        "liked": account.liked?.count ?? NSNull(),
                         "problem": account.problem ?? NSNull()] as [String: Any],
             "log": Array(Self.log.suffix(60)),
             // The main thread blocked (HangWatch): when, how long, and its busiest path, innermost last.

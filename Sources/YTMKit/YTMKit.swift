@@ -138,15 +138,15 @@ public actor YTMClient {
         Pages.playlist(try await call("browse", ["continuation": .string(continuation)]))
     }
 
-    /// A `browse` response as it came (a page, or a `continuation`): the dev harness saves pages
-    /// with it, to write parsers and fixtures from.
-    public func rawBrowse(_ browseID: String?, params: String? = nil,
-                          continuation: String? = nil) async throws -> Data {
+    /// A `browse` response as it came (a page, or a `continuation`), or another `endpoint`'s: the dev harness saves
+    /// them, to write parsers and fixtures from.
+    public func rawBrowse(_ browseID: String?, params: String? = nil, continuation: String? = nil,
+                          endpoint: String = "browse") async throws -> Data {
         var body: [String: JSON] = [:]
         if let browseID { body["browseId"] = .string(browseID) }
         if let params { body["params"] = .string(params) }
         if let continuation { body["continuation"] = .string(continuation) }
-        return try await call("browse", body).data()
+        return try await call(endpoint, body).data()
     }
 
     /// A URL AVPlayer can play for `videoID`. Resolve again once `expiresAt` has passed.
