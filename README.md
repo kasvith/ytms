@@ -8,6 +8,8 @@
 [![GitHub Downloads](https://img.shields.io/github/downloads/kasvith/ytms/total)](https://github.com/kasvith/ytms/releases)
 [![License: MIT](https://img.shields.io/github/license/kasvith/ytms)](LICENSE)
 
+<a href="https://buymeacoffee.com/kasvith"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="40" alt="Buy me a coffee"></a>
+
 <a href="https://ytms.kasvith.me"><img src="site/public/og.png" alt="A real Mac app for YouTube Music: the ytms window with a glass sidebar and a Home page of albums, its mini player, and Crossfade, Gapless, Synced lyrics and Offline"></a>
 
 </div>
