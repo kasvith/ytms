@@ -7,6 +7,7 @@ import InstallCard from '../../components/InstallCard.astro';
 import AppWindow from '../../components/AppWindow.astro';
 import Crossfade from '../../components/Crossfade.astro';
 import MenuBar from '../../components/MenuBar.astro';
+import Widgets from '../../components/Widgets.astro';
 import { site } from '../../data/site';
 import { competitors, comparePath } from '../../data/compare';
 import { guides, guidePath, type Guide } from '../../data/guides';
@@ -114,6 +115,7 @@ const fmt = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'n
         {g.ytms.show === 'window' && <AppWindow id="guide-window" class="w-full" />}
         {g.ytms.show === 'crossfade' && <div class="rounded-2xl bg-surface p-5 ring-1 ring-line sm:rounded-3xl sm:p-8"><Crossfade /></div>}
         {g.ytms.show === 'menubar' && <MenuBar />}
+        {g.ytms.show === 'widgets' && <Widgets />}
       </div>
       <div>
         <h2 class={h2}>{g.ytms.heading}</h2>

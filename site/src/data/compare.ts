@@ -6,6 +6,8 @@ import { anonymousStreams, minMacOS, shipped } from './site';
 //   YouTube Music: support.google.com/youtubemusic (answers 6313540, 9231765, 6313535)
 //   Pear Desktop: github.com/pear-devs/pear-desktop (README, src/plugins)
 //   ytm-rs: github.com/grapedjuice/ytm-rs (README)
+//   YouTube Music Desktop App: github.com/ytmdesktop/ytmdesktop (README, v2.0.0 and v2.1.0 release notes)
+//   Kaset: github.com/sozercan/kaset (README, docs/playback.md, v0.8.1 release notes)
 
 export const features: { id: string; label: string; ytms: string }[] = [
   { id: 'kind', label: 'What it is', ytms: 'A native Mac app in Swift and SwiftUI, with no web view' },
@@ -136,5 +138,71 @@ export const competitors: Competitor[] = [
       price: 'Free and open source, GPL-3.0',
     },
     source: 'https://github.com/grapedjuice/ytm-rs',
+  },
+  {
+    slug: 'ytmdesktop',
+    name: 'ytmdesktop',
+    title: 'A YouTube Music Desktop App (ytmdesktop) alternative for Mac | ytms',
+    description:
+      'YouTube Music Desktop App (ytmdesktop) wraps the YouTube Music website in Electron. ytms is a free, open-source YouTube Music app written natively for macOS in Swift.',
+    h1: 'A ytmdesktop alternative, native to the Mac',
+    lede:
+      'YouTube Music Desktop App, or ytmdesktop, loads the YouTube Music website in an Electron window and adds Discord status, Last.fm, a remote-control API and more. ytms takes the other road: no website inside, but a Mac app written in Swift, with crossfade, gapless albums and offline downloads built in.',
+    keep: {
+      heading: 'ytmdesktop runs everywhere. ytms is made for the Mac.',
+      body: [
+        'ytmdesktop runs on Windows, Linux and Macs with Intel or Apple silicon, and does things ytms doesn’t: Last.fm scrobbling, custom CSS, global shortcuts, and a Companion Server that lets other apps and devices control it. If you need those, or you’re not on a Mac, it’s a good choice.',
+        'ytms is for a Mac running macOS ' + minMacOS + ' or later on Apple silicon. Its interface is SwiftUI, not a web page, so it uses the Mac’s own controls, Liquid Glass, the menu bar, the Dock menu, Control Center and AirPlay. It crossfades between songs, keeps albums gapless and downloads music to play offline, none of which ytmdesktop’s documentation lists. It’s MIT licensed; ytmdesktop is GPL-3.0.',
+      ],
+    },
+    faqs: [
+      { q: 'Is YouTube Music Desktop App made by Google?', a: 'No. YouTube Music Desktop App (ytmdesktop) is an unofficial, open-source app by independent developers, as ytms is. Google makes no YouTube Music app for computers.' },
+      { q: 'Is ytmdesktop the same as Pear Desktop?', a: 'No. Pear Desktop, once called th-ch/youtube-music, is a separate Electron app for YouTube Music, with plugins.' },
+      { q: 'Why does macOS say ytmdesktop is damaged?', a: 'Its release notes say the Mac app isn’t signed or notarized, so macOS blocks it at first. ytms isn’t notarized either, but its Terminal install avoids the block, because curl doesn’t add the quarantine flag a browser download gets.' },
+    ],
+    values: {
+      kind: 'An Electron app that loads the YouTube Music website and hooks into it',
+      platforms: 'Windows, macOS (Intel and Apple silicon) and Linux',
+      crossfade: 'None in its documentation',
+      lyrics: 'Timed lyrics from YouTube Music, when it has them',
+      offline: 'None in its documentation',
+      mac: 'The YouTube Music website’s design in an app window, with a miniplayer; its macOS media controls are “far more experimental”',
+      extras: 'Discord Rich Presence, Last.fm, a Companion Server remote-control API, custom CSS, global shortcuts, sleep timer, notifications',
+      price: 'Free and open source, GPL-3.0',
+    },
+    source: 'https://github.com/ytmdesktop/ytmdesktop',
+  },
+  {
+    slug: 'kaset',
+    name: 'Kaset',
+    title: 'A Kaset alternative for Mac: YouTube Music with crossfade and downloads | ytms',
+    description:
+      'Kaset is a Swift app that plays YouTube Music through a hidden web view. ytms is a free, open-source Swift app that plays audio itself, with crossfade, gapless albums and offline downloads.',
+    h1: 'A Kaset alternative that plays the music itself',
+    lede:
+      'Kaset and ytms are both YouTube Music apps for the Mac written in Swift and SwiftUI. Kaset plays through a hidden YouTube Music web page, in WebKit. ytms has no web page inside: it plays the audio itself, with AVFoundation, and crossfades, keeps albums gapless and downloads music to play offline.',
+    keep: {
+      heading: 'Kaset adds YouTube and Apple Intelligence. ytms is about the music.',
+      body: [
+        'Kaset does things ytms doesn’t: YouTube videos alongside the music, a 6-band equalizer, Last.fm scrobbling, Apple Intelligence features on macOS 26, and Shortcuts, Siri, Spotlight and AppleScript. If you want those, it’s a good choice.',
+        'ytms crossfades between songs, keeps albums gapless and downloads songs, albums and playlists to play offline, none of which Kaset’s documentation lists. It also has a menu bar player, desktop widgets and Discord status. Both are MIT licensed.',
+      ],
+    },
+    faqs: [
+      { q: 'Is Kaset a native app?', a: 'Its interface is Swift and SwiftUI, but its documentation says it plays music through a hidden web view that keeps the YouTube Music website running. ytms plays audio with AVFoundation, and uses a web view only for Google’s sign-in page.' },
+      { q: 'Which macOS do they need?', a: `ytms needs macOS ${minMacOS} or later on Apple silicon. Kaset needs macOS 15.4 or later, and macOS 26 for its Apple Intelligence features.` },
+      { q: 'Are Kaset and ytms notarized?', a: 'No. Kaset’s README says it isn’t signed or notarized, and ytms isn’t notarized either. ytms’s Terminal install avoids the Gatekeeper block, because curl doesn’t add the quarantine flag a browser download gets.' },
+    ],
+    values: {
+      kind: 'A Swift and SwiftUI app that plays music through a hidden YouTube Music web view, in WebKit',
+      platforms: 'macOS 15.4 or later; Apple Intelligence features need macOS 26',
+      crossfade: 'None in its documentation',
+      lyrics: 'Plain and synced lyrics, highlighted line by line, with AI explanations',
+      offline: 'None in its documentation',
+      mac: 'Liquid Glass player bars, Control Center, media keys, a Dock menu, Shortcuts, Siri, Spotlight and AppleScript',
+      extras: '6-band equalizer, smart shuffle, Last.fm, Apple Intelligence, a YouTube mode, uBlock Origin Lite and SponsorBlock',
+      price: 'Free and open source, MIT',
+    },
+    source: 'https://github.com/sozercan/kaset',
   },
 ];
