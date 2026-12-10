@@ -89,6 +89,7 @@ export const site = {
   // curl doesn't add the quarantine flag a browser download gets, so this skips the Gatekeeper block.
   install: 'curl -fsSL https://ytms.kasvith.me/install.sh | sh',
   author: { name: 'Kasun Vithanage', url: 'https://github.com/kasvith' },
+  coffee: 'https://buymeacoffee.com/kasvith',
   legal: 'Not affiliated with Google or YouTube. YouTube Music is a trademark of Google LLC.',
   // The README's Important note, word for word; shown above every page's footer.
   disclaimer: 'ytms is not affiliated with, endorsed by, or connected to YouTube or Google in any way. Use it at your own discretion.',
