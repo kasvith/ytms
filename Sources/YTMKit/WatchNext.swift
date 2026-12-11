@@ -1,9 +1,9 @@
 import Foundation
 
 extension YTMClient {
-    /// The ids of a song's Lyrics and Related pages, from its watch-next tabs. `lyricsID` is nil
-    /// when YouTube Music has no lyrics for it.
-    public func watchNext(videoID: String) async throws -> (lyricsID: String?, relatedID: String?) {
+    /// The ids of a song's Lyrics and Related pages and its comments' first page, from its watch-next tabs.
+    /// `lyricsID` is nil when YouTube Music has no lyrics for it, `commentsToken` when its comments are off.
+    public func watchNext(videoID: String) async throws -> WatchNext {
         Pages.watchNext(try await call("next", ["videoId": .string(videoID), "isAudioOnly": true]))
     }
 
@@ -92,8 +92,9 @@ extension YTMClient {
 }
 
 extension Pages {
-    /// `next`'s tabs: Up next, Lyrics, Comments, Related. Lyrics is `unselectable` when there are none.
-    static func watchNext(_ v: JSON) -> (lyricsID: String?, relatedID: String?) {
+    /// `next`'s tabs: Up next, Lyrics, Comments, Related. Lyrics is `unselectable` when there are none, Comments
+    /// (then a message) when they're turned off.
+    static func watchNext(_ v: JSON) -> WatchNext {
         let tabbed = v["contents"]["singleColumnMusicWatchNextResultsRenderer"]["tabbedRenderer"]
         let tabs = tabbed["watchNextTabbedResultsRenderer"]["tabs"].array.map { $0["tabRenderer"] }
         func id(_ prefix: String) -> String? {
@@ -101,7 +102,11 @@ extension Pages {
                 .compactMap { $0["endpoint"]["browseEndpoint"]["browseId"].string }
                 .first { $0.hasPrefix(prefix) }
         }
-        return (id("MPLY"), id("MPTR"))
+        let comments = tabs.lazy.filter { $0["unselectable"].bool != true }
+            .map { $0["content"]["sectionListRenderer"]["continuations"][0]["reloadContinuationData"] }
+            .compactMap { $0["continuation"].string }
+            .first
+        return WatchNext(lyricsID: id("MPLY"), relatedID: id("MPTR"), commentsToken: comments)
     }
 
     /// The lyrics page: one description shelf, its footer the source. A `messageRenderer`

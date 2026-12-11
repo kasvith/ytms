@@ -210,6 +210,14 @@ extension Player {
         publishNowPlaying()
     }
 
+    /// A time in a comment: the song from there, playing (as YouTube does), even before anything's loaded.
+    func play(at seconds: Double) {
+        guard let i = index else { return }
+        if restored { return start(i, at: seconds) }
+        seek(to: seconds)
+        if !isPlaying { togglePlay() }
+    }
+
     /// Jumps to a queue index with a straight cut, `seconds` into it.
     func start(_ i: Int, at seconds: Double = 0) {
         guard queue.indices.contains(i) else { return }

@@ -36,19 +36,20 @@ extension URL {
 
 /// Now Playing's right-hand panel.
 enum NowPlayingTab: String, CaseIterable, Identifiable {
-    case upNext, lyrics, related
+    case upNext, lyrics, comments, related
     var id: Self { self }
     var title: LocalizedStringKey {
         switch self {
         case .upNext: "Up Next"
         case .lyrics: "Lyrics"
+        case .comments: "Comments"
         case .related: "Related"
         }
     }
 }
 
 /// Full-window Now Playing: the artwork blurred and slowly drifting behind everything; the cover
-/// with the song's controls under it; Up Next, Lyrics or Related beside it.
+/// with the song's controls under it; Up Next, Lyrics, Comments or Related beside it.
 struct NowPlayingView: View {
     /// Where the cover flies to and from the bar's.
     let cover: Namespace.ID
@@ -60,6 +61,8 @@ struct NowPlayingView: View {
     @Environment(FullScreenReveal.self) private var reveal: FullScreenReveal?
     @Environment(\.showsNowPlaying) private var showsNowPlaying
     @State private var extras = SongExtras()
+    /// Kept while the song plays, so switching tabs doesn't load its comments again.
+    @State private var comments = SongComments()
     /// Taken on opening: left on the page under it, keyboard focus fell to the toolbar's Shuffle,
     /// whose ring then showed through Now Playing.
     @FocusState private var hasFocus: Bool
@@ -191,6 +194,8 @@ struct NowPlayingView: View {
             }
         case .lyrics:
             LyricsPanel(extras: extras)
+        case .comments:
+            CommentsPanel(extras: extras, comments: comments)
         case .related:
             RelatedPanel(extras: extras)
         }

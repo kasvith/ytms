@@ -3,28 +3,13 @@ import SwiftUI
 /// The sidebar's playlists on their way, after launch or sign-in: rows of grey bars where the names will be, a soft
 /// light passing over them; still under Reduce Motion.
 struct PlaylistRowsLoading: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var sweeping = false
     /// Names of a few lengths, as a library's are.
     private static let widths: [CGFloat] = [104, 138, 82, 120, 96, 146, 72]
 
     var body: some View {
         bars
+            .shimmering()
             .foregroundStyle(.fill.tertiary)
-            .overlay {
-                if !reduceMotion {
-                    GeometryReader { box in
-                        LinearGradient(colors: [.clear, .white.opacity(0.16), .clear], startPoint: .leading,
-                                       endPoint: .trailing)
-                            .frame(width: 120)
-                            .offset(x: sweeping ? box.size.width : -120)
-                    }
-                    .mask { bars }
-                    .onAppear {
-                        withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) { sweeping = true }
-                    }
-                }
-            }
             .accessibilityElement()
             .accessibilityLabel("Loading playlists")
     }

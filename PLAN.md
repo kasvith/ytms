@@ -244,7 +244,8 @@ Each milestone ends with a usable app, not a partly built layer.
       shader driven by `TimelineView` and the visualizer's level)
 - [ ] Synced lyrics, word-by-word karaoke from TTML, plain fallback. Sources: YTM's own lyrics tab,
       LRCLib, Unison. Per-song offset, translation/romanization when the source has it.
-- [ ] Up next / Related / Credits / Comments tabs
+- [x] Up next / Related / Comments tabs; credits on the cover's back (it flips). Comments: Top or Newest,
+      replies in place, like/dislike, comment and reply; a page at a time, shimmering while it loads
 - [ ] Music video mode (AVPlayerView on the video HLS), song ↔ video pairing
 - [x] Mini player (`NSPanel`, floating) + `MenuBarExtra` controls
 

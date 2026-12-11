@@ -1,5 +1,12 @@
 import Foundation
 
+/// A song's watch-next tabs: its Lyrics and Related pages, and its comments' first page.
+public struct WatchNext: Sendable, Hashable {
+    public let lyricsID: String?
+    public let relatedID: String?
+    public let commentsToken: String?
+}
+
 /// A song's lyrics: YouTube Music's or LRCLib's, timed when either has timings.
 public struct Lyrics: Sendable, Hashable {
     public struct Line: Sendable, Hashable {

@@ -17,7 +17,7 @@ final class SongExtras {
     private(set) var albumDetails: Result<CollectionPage?, any Error>?
     /// Nil while loading; `.success(nil)` when the artist has no details page.
     private(set) var artistDetails: Result<ArtistPage?, any Error>?
-    @ObservationIgnored private var ids: (lyricsID: String?, relatedID: String?)?
+    @ObservationIgnored private var ids: WatchNext?
     /// The source order `lyrics` was asked for: Settings › Lyrics › Source changing loads them again.
     @ObservationIgnored private var lyricsPreference: LyricsPreference?
 
@@ -159,7 +159,8 @@ final class SongExtras {
         artistDetails = nil
     }
 
-    private func tabIDs(_ videoID: String) async throws -> (lyricsID: String?, relatedID: String?) {
+    /// The song's watch-next tabs, asked once a song.
+    func tabIDs(_ videoID: String) async throws -> WatchNext {
         if let ids, videoID == self.videoID { return ids }
         let fetched = try await ytm.watchNext(videoID: videoID)
         if videoID == self.videoID { ids = fetched }
