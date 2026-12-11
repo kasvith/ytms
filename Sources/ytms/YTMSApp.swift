@@ -31,7 +31,12 @@ struct YTMSApp: App {
     /// A downloaded song plays from its file, offline, and isn't reported to History.
     nonisolated private static func stream(_ videoID: String, downloads: Downloads) async throws -> ResolvedStream {
         if let local = await downloads.localStream(videoID) { return local }
-        return try await ytm.stream(videoID: videoID)
+        let stream = try await ytm.stream(videoID: videoID, opus: true)
+        // Opus plays from OpusServer; where that won't start, AAC does.
+        if stream.opusInitSegment != nil, await !OpusServer.shared.start() {
+            return try await ytm.stream(videoID: videoID)
+        }
+        return stream
     }
 
     /// Plays reach the account's History unless Settings › General says not to.

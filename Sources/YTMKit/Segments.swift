@@ -13,7 +13,8 @@ extension YTMClient {
 
     /// `stream` with `playlist` filled in, or unchanged where the index can't be read.
     func withPlaylist(_ stream: ResolvedStream) async -> ResolvedStream {
-        guard !stream.isHLS, let initRange = stream.initRange, let indexRange = stream.indexRange,
+        guard !stream.isHLS, stream.playlist == nil,
+              let initRange = stream.initRange, let indexRange = stream.indexRange,
               let data = await bytes(of: stream.url, indexRange, timeout: 10),
               let segments = Self.segments(sidx: data, endingAt: indexRange.upperBound) else { return stream }
         var stream = stream
@@ -25,9 +26,18 @@ extension YTMClient {
     /// The first or last `seconds` of a file stream, for decoding: its header and the segments that
     /// cover them, a small MP4 of their own. Nil where the stream has no index or the bytes won't come.
     public func clip(of stream: ResolvedStream, seconds: Double, atEnd: Bool) async -> AudioClip? {
-        guard let initRange = stream.initRange, let all = stream.segments,
-              let (picked, startsAt) = Self.pick(all, seconds: seconds, atEnd: atEnd),
-              let first = picked.first, let last = picked.last,
+        guard let all = stream.segments, let (picked, startsAt) = Self.pick(all, seconds: seconds, atEnd: atEnd)
+        else { return nil }
+        if let opus = stream.opus {
+            var data = opus.initSegment
+            for segment in picked {
+                guard let i = all.firstIndex(of: segment), let fragment = await opusFragment(of: stream, at: i)
+                else { return nil }
+                data += fragment
+            }
+            return AudioClip(data: data, startsAt: startsAt)
+        }
+        guard let initRange = stream.initRange, let first = picked.first, let last = picked.last,
               let header = await bytes(of: stream.url, initRange, timeout: 15),
               let body = await bytes(of: stream.url, first.offset...(last.offset + last.size - 1), timeout: 15)
         else { return nil }
@@ -47,7 +57,16 @@ extension YTMClient {
         return atEnd ? (picked.reversed(), total - covered) : (picked, 0)
     }
 
-    private func bytes(of url: URL, _ range: ClosedRange<Int64>, timeout: TimeInterval) async -> Data? {
+    /// An Opus stream's segment `index` as an MP4 fragment: its WebM clusters fetched and remuxed.
+    public func opusFragment(of stream: ResolvedStream, at index: Int) async -> Data? {
+        guard let opus = stream.opus, opus.segments.indices.contains(index) else { return nil }
+        let segment = opus.segments[index]
+        guard let data = await bytes(of: stream.url, segment.offset...(segment.offset + segment.size - 1), timeout: 15)
+        else { return nil }
+        return OpusRemux.fragment(data, sequence: UInt32(index + 1), timestampScale: opus.timestampScale)
+    }
+
+    func bytes(of url: URL, _ range: ClosedRange<Int64>, timeout: TimeInterval) async -> Data? {
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpShouldHandleCookies = false
         request.setValue("bytes=\(range.lowerBound)-\(range.upperBound)", forHTTPHeaderField: "Range")
@@ -91,6 +110,18 @@ extension YTMClient {
         for segment in segments {
             lines += [String(format: "#EXTINF:%.3f,", segment.duration),
                       "#EXT-X-BYTERANGE:\(segment.size)@\(segment.offset)", url.absoluteString]
+        }
+        lines.append("#EXT-X-ENDLIST")
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// An Opus stream's playlist, its URIs relative to wherever it's served: `init.mp4`, then `<i>.m4s`.
+    static func opusPlaylist(_ segments: [Segment]) -> String {
+        let target = Int((segments.map(\.duration).max() ?? 1).rounded(.up))
+        var lines = ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-TARGETDURATION:\(target)", "#EXT-X-PLAYLIST-TYPE:VOD",
+                     #"#EXT-X-MAP:URI="init.mp4""#]
+        for (i, segment) in segments.enumerated() {
+            lines += [String(format: "#EXTINF:%.3f,", segment.duration), "\(i).m4s"]
         }
         lines.append("#EXT-X-ENDLIST")
         return lines.joined(separator: "\n") + "\n"

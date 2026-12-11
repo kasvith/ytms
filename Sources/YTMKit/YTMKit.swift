@@ -149,10 +149,12 @@ public actor YTMClient {
         return try await call(endpoint, body).data()
     }
 
-    /// A URL AVPlayer can play for `videoID`. Resolve again once `expiresAt` has passed.
-    public func stream(videoID: String) async throws -> ResolvedStream {
+    /// A URL AVPlayer can play for `videoID`. Resolve again once `expiresAt` has passed. With `opus`, Opus
+    /// where the song has it: its `playlist` is for serving over HTTP, with its `opusInitSegment` and
+    /// `opusFragment(of:at:)`, as AVFoundation won't take HLS segments from a resource loader.
+    public func stream(videoID: String, opus: Bool = false) async throws -> ResolvedStream {
         async let tracking = playbackTracking(videoID)
-        var stream = try await resolveStream(videoID: videoID)
+        var stream = try await resolveStream(videoID: videoID, opus: opus)
         if stream.tracking == nil { stream.tracking = await tracking }
         return await withPlaylist(stream)
     }

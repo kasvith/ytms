@@ -330,6 +330,11 @@ public struct ResolvedStream: Sendable, Hashable {
     var indexRange: ClosedRange<Int64>?
     /// The file's segments, from its index: where `clip(of:seconds:atEnd:)` finds a song's ends.
     var segments: [YTMClient.Segment]?
+    /// For Opus (itag 251, in WebM): how its segments become MP4 fragments, which AVFoundation plays.
+    var opus: OpusRemux.Head?
+
+    /// For Opus: the MP4 header its playlist's segments (`opusFragment(of:at:)`) play under. Nil for AAC.
+    public var opusInitSegment: Data? { opus?.initSegment }
 
     /// A downloaded file on this Mac: it plays as it is, offline, and nothing reports the play.
     public static func local(_ file: URL, duration: TimeInterval?, loudnessDb: Double?) -> ResolvedStream {

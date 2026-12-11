@@ -5,14 +5,16 @@ import Foundation
 /// "Made for Kids" songs. The account's own music.youtube.com player (its `n`/`sig` challenges
 /// solved by `ChallengeSolver`) only for what those refuse (Premium-only, age-restricted, a region
 /// block): it streams with no PO token, which a browser always has, so it's asked as little as can be.
+/// To play (`opus`), the anonymous clients' Opus (itag 251, ~130 kbps) where the song has it: the same
+/// bitrate as AAC's 140, but better sounding. Downloads keep to AAC, saved as .m4a.
 extension YTMClient {
     /// googlevideo refuses visionOS file bytes past this offset on networks in a PO-token
     /// experiment (Nov 2026); HLS segments still play there.
     static let cutOffOffset: Int64 = 1 << 20
 
-    func resolveStream(videoID: String) async throws -> ResolvedStream {
+    func resolveStream(videoID: String, opus: Bool = false) async throws -> ResolvedStream {
         do {
-            return try await anonymousStream(videoID)
+            return try await anonymousStream(videoID, opus: opus)
         } catch {
             if let stream = try await accountStream(videoID) { return stream }
             throw error
@@ -34,15 +36,16 @@ extension YTMClient {
     }
 
     /// visionOS, then iOS Producer for what visionOS calls unplayable, with no account's visitor ID.
-    private func anonymousStream(_ videoID: String) async throws -> ResolvedStream {
+    private func anonymousStream(_ videoID: String, opus: Bool) async throws -> ResolvedStream {
         let visitorData = await anonymousVisitorData()
         do {
-            return try await stream(from: player(videoID, as: .visionOS, visitorData: visitorData), client: .visionOS)
+            let player = try await player(videoID, as: .visionOS, visitorData: visitorData)
+            return try await stream(from: player, client: .visionOS, opus: opus)
         } catch YTMError.unplayable(let reason) {
             // visionOS answers a "Made for Kids" song as it does a missing one; iOS Producer
             // plays the former. Otherwise the first answer stands.
             guard let player = try? await player(videoID, as: .iosProducer, visitorData: visitorData),
-                  let stream = try? await stream(from: player, client: .iosProducer) else {
+                  let stream = try? await stream(from: player, client: .iosProducer, opus: opus) else {
                 throw YTMError.unplayable(reason)
             }
             return stream
@@ -110,9 +113,10 @@ extension YTMClient {
         return player
     }
 
-    /// The file, unless it's cut off here and there's HLS to play instead; always HLS when live
-    /// (a live stream's itag 140 is its live edge, which AVPlayer can't play as a file).
-    func stream(from player: JSON, client: ClientProfile) async throws -> ResolvedStream {
+    /// The file (Opus, if asked for and there is one), unless it's cut off here and there's HLS to play
+    /// instead; always HLS when live (a live stream's itag 140 is its live edge, which AVPlayer can't play
+    /// as a file).
+    func stream(from player: JSON, client: ClientProfile, opus: Bool = false) async throws -> ResolvedStream {
         let hls = Self.hlsStream(player)
         if Self.isLive(player) {
             guard var hls else { throw YTMError.noAudioStream }
@@ -121,7 +125,23 @@ extension YTMClient {
         }
         let file = Self.fileStream(player)
         if let file, let hls, await isCutOff(file, client: client) { return hls }
+        if opus, let stream = await opusStream(player) { return stream }
         guard let stream = file ?? hls else { throw YTMError.noAudioStream }
+        return stream
+    }
+
+    /// itag 251 with its playlist, read from the WebM file's header and index (its first few hundred
+    /// bytes); nil where the song has no Opus or its header won't read, and AAC plays.
+    func opusStream(_ player: JSON) async -> ResolvedStream? {
+        guard let f = Self.audioFormat(player, itag: 251), let url = URL(string: f["url"].string ?? ""),
+              let length = f["contentLength"].string.flatMap({ Int64($0) }),
+              let index = Self.byteRange(f["indexRange"]),
+              let head = await bytes(of: url, 0...index.upperBound, timeout: 10),
+              let remux = OpusRemux.head(head, fileLength: length) else { return nil }
+        var stream = Self.fileStream(f, url: url, player: player)
+        stream.opus = remux
+        stream.segments = remux.segments
+        stream.playlist = Self.opusPlaylist(remux.segments)
         return stream
     }
 

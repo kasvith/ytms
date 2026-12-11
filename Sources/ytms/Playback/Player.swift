@@ -319,7 +319,10 @@ extension Player {
 
     private func load(_ stream: ResolvedStream, on deck: Int) {
         let item: AVPlayerItem
-        if let playlist = stream.playlist {
+        if let url = OpusServer.shared.url(for: stream, deck: deck) {
+            loaders[deck] = nil
+            item = AVPlayerItem(url: url)
+        } else if let playlist = stream.playlist {
             let (asset, loader) = PlaylistLoader.asset(playing: playlist)
             loaders[deck] = loader
             item = AVPlayerItem(asset: asset)

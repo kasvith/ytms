@@ -107,7 +107,12 @@ Try in order:
 5. **Not supported:** age-restricted songs without Premium. ytm-rs falls back to yt-dlp and Node,
    which is not pure Swift. We show a clear message instead.
 
-Opus (251/774) isn't needed: 140 is about as good as Opus 251.
+To play, steps 1–2 take Opus (itag 251, ~130 kbps) where the song has it: the same bitrate as 140, but
+better sounding. AVFoundation won't open WebM but plays Opus in fragmented MP4, so `OpusRemux` reads the
+file's header and Cues (its first few hundred bytes) and remuxes each cluster to a `moof`+`mdat` as it's
+asked for, the packets untouched; `OpusServer` serves that HLS on 127.0.0.1, as AVFoundation takes
+playlists but not segments from a resource loader (-12881). Downloads stay itag 140, as .m4a. 774 needs
+Premium's signed-in path, so it isn't taken.
 Track YouTube changes through yt-dlp's `yt_dlp/extractor/youtube/_base.py` client list.
 
 ### Playback engine
@@ -266,7 +271,7 @@ Each milestone ends with a usable app, not a partly built layer.
 
 ## Deferred / out of scope
 - Listen together (decided: not planned), iOS (decided: macOS only).
-- Chromecast (no Cast SDK on macOS), Windows/Linux, the yt-dlp fallback, Opus playback,
+- Chromecast (no Cast SDK on macOS), Windows/Linux, the yt-dlp fallback,
   Apple Music animated covers, the Stream Deck WebSocket, auto-update (Sparkle is a dependency;
   a GitHub-release check or Homebrew cask is enough to start).
 - Better Lyrics' API: it needs Cloudflare Turnstile, and ytm-rs uses its maintainer's private
