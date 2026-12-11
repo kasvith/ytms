@@ -3,9 +3,10 @@
 // lyrics. The lines are placeholders about the feature, never a real song's lyrics. Always dark, like the
 // app's. 1em = 10 design px at 900 wide.
 import Icon from './Icon.astro';
-import { nowPlaying as now } from '../data/site';
+import { nowPlaying as now, shipped } from '../data/site';
 
-const tabs = ['Lyrics', 'Up Next', 'Related', 'Credits'];
+// The app's tabs, in its order; Comments came in 0.0.16.
+const tabs = ['Up Next', 'Lyrics', ...(shipped('0.0.16') ? ['Comments'] : []), 'Related'];
 ---
 
 <div class="scene w-full">
@@ -17,7 +18,7 @@ const tabs = ['Lyrics', 'Up Next', 'Related', 'Credits'];
       <div class="head">
         <span class="lights"><i></i><i></i><i></i></span>
         <span class="b g"><Icon name="down" /></span>
-        <span class="tabs g">{tabs.map((t, i) => <span class:list={['tab t12 w6', { on: i === 0 }]}>{t}</span>)}</span>
+        <span class="tabs g">{tabs.map((t) => <span class:list={['tab t12 w6', { on: t === 'Lyrics' }]}>{t}</span>)}</span>
         <span class="b g"><Icon name="airplay" /></span>
       </div>
       <div class="body">

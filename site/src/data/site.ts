@@ -61,6 +61,8 @@ export const release: Release | undefined = releases[0];
 // From 0.0.6 every song streams anonymously as AAC at 128 kbps (before, Premium streamed 256 kbps), and plays reach
 // YouTube Music History (before, the reports never landed).
 export const anonymousStreams = shipped('0.0.6');
+// From 0.0.16 songs stream as Opus (itag 251) where YouTube has it, AAC at 128 kbps otherwise; downloads stay AAC.
+export const opusStreams = shipped('0.0.16');
 // It runs on macOS 15 and later: Liquid Glass on macOS 26, frosted materials on 15.
 export const minMacOS = '15';
 // Whether the latest release has version v. A feature or card tagged `since` stays off the site (and llms.txt)
@@ -118,7 +120,7 @@ export const features = ([
   {
     id: 'lyrics',
     title: 'Synced lyrics on living artwork',
-    body: 'Now Playing fills the window with the album’s own colours, drifting slowly behind lyrics that follow the song line by line, from LRCLib or YouTube Music. Pick the source and the text size in Settings › Lyrics, and see related songs, playlists and artists a tab away.',
+    body: 'Now Playing fills the window with the album’s own colours, drifting slowly behind lyrics that follow the song line by line, from LRCLib or YouTube Music. Pick the source and the text size in Settings › Lyrics, and see ' + (shipped('0.0.16') ? 'the song’s YouTube comments and related songs, playlists and artists a tab away. Sort comments by Top or Newest, like them, reply in place, and a time in a comment plays the song from there.' : 'related songs, playlists and artists a tab away.'),
   },
   {
     id: 'macos',
@@ -200,7 +202,9 @@ export const integrations: { title: string; body: string }[] = [
 export const highlights = ([
   { icon: 'glass', title: 'Liquid Glass, or not', body: 'The sidebar, toolbar, player and panels are Liquid Glass and pick up the artwork behind them (on macOS 15, a frosted material). Prefer solid? One switch in Settings › Appearance turns it off, and Reduce Transparency does too.', short: 'The sidebar, toolbar and player are Liquid Glass and pick up the artwork behind them. Prefer solid? One switch in Settings › Appearance, or Reduce Transparency.' },
   { icon: 'layout', title: 'Three player styles', body: 'A capsule in the toolbar, like Music (the default), a glass bar floating at the bottom, or a card in the sidebar, picked in Settings › Appearance.', short: 'A capsule in the toolbar like Music’s, a floating bar, or a card in the sidebar.' },
-  anonymousStreams
+  opusStreams
+    ? { icon: 'wave', title: 'Your account stays out of it', body: 'Songs stream anonymously as Opus at about 130 kbps where YouTube has it, otherwise as AAC at 128 kbps, through AVFoundation, with AirPlay and background audio built in. ytms uses your sign-in only for songs that need it, like Premium-only ones, and to keep your history.', short: 'Songs stream anonymously, as Opus where YouTube has it. Your sign-in is used only where it’s needed.' }
+    : anonymousStreams
     ? { icon: 'wave', title: 'Your account stays out of it', body: 'Songs stream anonymously as AAC at 128 kbps, through AVFoundation, with AirPlay and background audio built in. ytms uses your sign-in only for songs that need it, like Premium-only ones, and to keep your history.', short: 'Songs stream anonymously, as AAC. Your sign-in is used only where it’s needed.' }
     : { icon: 'wave', title: 'Premium sounds like Premium', body: 'Signed in with YouTube Music Premium, songs stream as AAC at 256 kbps, through AVFoundation, with AirPlay and background audio built in. Without Premium, they play at 128 kbps.', short: '256 kbps with Premium, 128 without.' },
   { icon: 'mac', title: 'Follows your Mac', body: 'Light or dark, your accent colour (ytms red with Multicolor), Reduce Motion and Reduce Transparency, all from System Settings, and the theme can be set in the app.', short: 'Light or dark, your accent colour, Reduce Motion and Reduce Transparency, straight from System Settings.' },
@@ -231,7 +235,9 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: 'Do I need YouTube Music Premium?',
-    a: anonymousStreams
+    a: opusStreams
+      ? 'No. ytms streams every song anonymously, as Opus where YouTube has it and AAC at 128 kbps otherwise, so Premium doesn’t change the sound. It still unlocks the songs that are only for Premium members.'
+      : anonymousStreams
       ? 'No. ytms streams every song anonymously, as AAC at 128 kbps, so Premium doesn’t change the sound. It still unlocks the songs that are only for Premium members.'
       : 'ytms is built around Premium: signed in with Premium, songs stream as AAC at 256 kbps. Without Premium, they play as AAC at 128 kbps.',
   },
