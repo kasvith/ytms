@@ -42,8 +42,9 @@ Electron and no web view for the interface.
   rests.
 - **At home in macOS**: media keys and Control Center, AirPlay, a menu bar player, a Dock menu,
   notifications, a sleep timer and Discord status.
-- **Premium** streams as AAC at 256 kbps (128 kbps without Premium). Sign in with Google; the session
-  stays in your Keychain.
+- **Opus audio**: songs stream anonymously as Opus at about 130 kbps where YouTube has it, otherwise as
+  AAC at 128 kbps, with or without Premium. Sign in with Google for your library, History and
+  Premium-only songs; the session stays in your Keychain.
 - **Updates itself** from GitHub Releases.
 
 ## Requirements
