@@ -8,6 +8,8 @@ struct NowPlayingLayout: Equatable, Sendable {
     let coverSize: CGSize
     let controlsWidth: CGFloat
     let panelWidth: CGFloat
+    /// The widest the panel can be dragged here: the player column keeps room for its controls.
+    let maxPanelWidth: CGFloat
     let columnSpacing: CGFloat
     let leadingPadding: CGFloat
     let trailingPadding: CGFloat
@@ -27,8 +29,10 @@ struct NowPlayingLayout: Equatable, Sendable {
         coverSize.height + Self.fixedChromeHeight + titleTopPadding + stackSpacing * 4
     }
 
-    /// Computes layout metrics for the region below Now Playing's header (`availableSize`).
-    static func fit(in availableSize: CGSize, isVideo: Bool) -> Self {
+    /// Computes layout metrics for the region below Now Playing's header (`availableSize`), with the panel as wide as
+    /// it was dragged (`PanelResizeEdge`), between its design width and `maxPanelWidth`.
+    static func fit(in availableSize: CGSize, isVideo: Bool, panelWidth requested: CGFloat = WindowChrome.panelWidth)
+        -> Self {
         let width = max(availableSize.width, 0)
         let height = max(availableSize.height, 0)
 
@@ -42,7 +46,9 @@ struct NowPlayingLayout: Equatable, Sendable {
         let leadingPadding = lerp(36, 56, wScale).rounded()
         let trailingPadding = WindowChrome.sideInset
         let columnSpacing = lerp(32, 48, wScale).rounded()
-        let panelWidth = WindowChrome.panelWidth
+        let maxPanelWidth = max(WindowChrome.panelWidth,
+                                min(640, width - leadingPadding - trailingPadding - columnSpacing - 340))
+        let panelWidth = clamp(requested, min: WindowChrome.panelWidth, max: maxPanelWidth)
 
         let stackSpacing = lerp(12, 16, hScale).rounded()
         let titleTopPadding = lerp(2, 6, hScale).rounded()
@@ -74,6 +80,7 @@ struct NowPlayingLayout: Equatable, Sendable {
             coverSize: coverSize,
             controlsWidth: controlsWidth,
             panelWidth: panelWidth,
+            maxPanelWidth: maxPanelWidth,
             columnSpacing: columnSpacing,
             leadingPadding: leadingPadding,
             trailingPadding: trailingPadding,

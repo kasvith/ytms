@@ -56,6 +56,8 @@ struct NowPlayingView: View {
     @Environment(Player.self) private var player
     @AppStorage("nowPlayingTab") private var tab = NowPlayingTab.upNext
     @AppStorage("nowPlayingShowsPanel") private var showsPanel = true
+    /// As wide as its edge was dragged; the layout keeps it within what the window allows.
+    @AppStorage("nowPlayingPanelWidth") private var panelWidth = Double(WindowChrome.panelWidth)
     @Environment(\.isFullScreen) private var isFullScreen
     @Environment(\.colorScheme) private var systemColorScheme
     @Environment(FullScreenReveal.self) private var reveal: FullScreenReveal?
@@ -74,7 +76,7 @@ struct NowPlayingView: View {
             header
                 .zIndex(1)   // full screen: moved down by the menu bar, over the panel's top
             GeometryReader { geo in
-                let layout = NowPlayingLayout.fit(in: geo.size, isVideo: isVideo)
+                let layout = NowPlayingLayout.fit(in: geo.size, isVideo: isVideo, panelWidth: panelWidth)
                 HStack(spacing: showsPanel ? layout.columnSpacing : 0) {
                     PlayerColumn(art: art, cover: cover, layout: layout, extras: extras,
                                  systemColorScheme: systemColorScheme)
@@ -85,6 +87,10 @@ struct NowPlayingView: View {
                             .frame(maxHeight: .infinity)
                             .background(.black.opacity(0.24), in: .rect(cornerRadius: WindowChrome.panelCornerRadius))
                             .clipShape(.rect(cornerRadius: WindowChrome.panelCornerRadius))
+                            .overlay(alignment: .leading) {
+                                PanelResizeEdge(width: $panelWidth,
+                                                range: Double(WindowChrome.panelWidth)...Double(layout.maxPanelWidth))
+                            }
                             .transition(.move(edge: .trailing).combined(with: .opacity))
                     }
                 }
