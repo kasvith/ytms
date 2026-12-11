@@ -49,21 +49,40 @@ const link = 'rounded-md hover:text-fg';
     </div>
   </aside>
 
-  <footer class="border-t border-line">
-    <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-3 px-5 py-8 text-sm text-muted">
-      <p>ytms is made by <a href={site.author.url} class="rounded-sm text-fg underline underline-offset-4">{site.author.name}</a> and released under the MIT license.</p>
-      <nav aria-label="Footer" class="flex flex-wrap gap-6 sm:ml-auto">
-        <a href={site.repo} class={link}>GitHub</a>
-        <a href={site.changelog} class={link}>Changelog</a>
-        <a href={site.releases} class={link}>Releases</a>
-        <a href="/llms.txt" class={link}>llms.txt</a>
-        <a href={site.coffee} class={link}>Buy me a coffee</a>
-      </nav>
-      <nav aria-label="Guides and comparisons" class="flex w-full flex-wrap gap-x-6 gap-y-2">
-        {guides.map((g) => <a href={guidePath(g)} class={link}>{g.h1}</a>)}
-        {competitors.map((c) => <a href={comparePath(c)} class={link}>ytms vs {c.name}</a>)}
-      </nav>
-      <p class="w-full">{site.legal} Album artwork shown in the mock-ups belongs to its artists and labels.</p>
+  <footer class="border-t border-line text-sm text-muted">
+    <div class="mx-auto max-w-6xl px-5">
+      <div class="grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[minmax(0,20rem)_minmax(0,9rem)_minmax(0,15rem)_minmax(0,1fr)] lg:gap-12">
+        <div class="flex flex-col items-start gap-3 sm:col-span-2 lg:col-span-1">
+          <a href="/" class="flex items-center gap-2 rounded-md text-[17px] font-semibold tracking-tight text-fg">
+            <img src="/favicon.svg" alt="" width="28" height="28" class="size-7" />
+            ytms
+          </a>
+          <p class="max-w-xs leading-relaxed">A native YouTube Music app for Mac, free and open source. Made by <a href={site.author.url} class="rounded-sm text-fg underline underline-offset-4">{site.author.name}</a> and released under the MIT license.</p>
+          <a href={site.coffee} class="mt-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#FFDD00] px-5 py-3 text-base font-semibold text-black ring-1 ring-black transition hover:opacity-85"><span aria-hidden="true">☕</span>Buy me a coffee</a>
+        </div>
+        <nav aria-labelledby="f-ytms">
+          <h2 id="f-ytms" class="mb-3.5 font-semibold text-fg">ytms</h2>
+          <ul class="flex flex-col gap-2.5">
+            <li><a href="/#install" class={link}>Install</a></li>
+            <li><a href={site.changelog} class={link}>Changelog</a></li>
+            <li><a href={site.releases} class={link}>Releases</a></li>
+            <li><a href={site.repo} class={link}>GitHub</a></li>
+            <li><a href="/llms.txt" class={link}>llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-labelledby="f-guides">
+          <h2 id="f-guides" class="mb-3.5 font-semibold text-fg">Guides</h2>
+          <ul class="flex flex-col gap-2.5">{guides.map((g) => <li><a href={guidePath(g)} class={link}>{g.nav}</a></li>)}</ul>
+        </nav>
+        <nav aria-labelledby="f-compare">
+          <h2 id="f-compare" class="mb-3.5 font-semibold text-fg">Compare</h2>
+          <ul class="flex flex-col gap-2.5">{competitors.map((c) => <li><a href={comparePath(c)} class={link}>ytms vs {c.name}</a></li>)}</ul>
+        </nav>
+      </div>
+      <div class="flex flex-wrap justify-between gap-x-6 gap-y-1 border-t border-line pt-5 pb-7 text-[13px]">
+        <p>{site.legal}</p>
+        <p>Album artwork shown in the mock-ups belongs to its artists and labels.</p>
+      </div>
     </div>
   </footer>
 </Base>

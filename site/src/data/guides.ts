@@ -18,6 +18,8 @@ export interface Guide {
   title: string;
   description: string;
   h1: string;
+  /** Its link in the site footer's Guides column. */
+  nav: string;
   /** The short answer at the top: the one paragraph a searcher needs. */
   answer: string;
   published: string;
@@ -41,6 +43,7 @@ export const guides: Guide[] = [
     description:
       'Google doesn’t make a YouTube Music app for Mac. Here’s how to install the website as a web app with Chrome or Safari, what it can’t do, and a free native Mac app.',
     h1: 'Is there a YouTube Music app for Mac?',
+    nav: 'YouTube Music app for Mac',
     answer:
       'Not from Google. On a computer, YouTube Music is a website: Google supports it in Chrome, Firefox, Safari and Edge, and lets Chrome install it as a web app. Safari can add it to the Dock too. For a real Mac app, ytms is a free, open-source YouTube Music app written in Swift.',
     published: '2026-12-07',
@@ -112,6 +115,7 @@ export const guides: Guide[] = [
     description:
       'YouTube Music has no official crossfade setting. Here’s how to crossfade YouTube Music on a Mac with ytms: 1 to 12 seconds, three curves, gapless albums kept intact.',
     h1: 'Does YouTube Music have crossfade?',
+    nav: 'Crossfade in YouTube Music',
     answer:
       'No official one: Google’s YouTube Music help describes no crossfade setting, on the web, Android or iPhone. On a Mac, ytms crossfades every song into the next, over 1 to 12 seconds, with a choice of three fade curves, and keeps albums gapless.',
     published: '2026-12-07',
@@ -171,6 +175,7 @@ export const guides: Guide[] = [
     description:
       'Put YouTube Music in your Mac’s menu bar, with the song, controls, Up Next, crossfade and a sleep timer, plus a floating mini player and Dock menu, using the free ytms app.',
     h1: 'YouTube Music in the Mac menu bar',
+    nav: 'YouTube Music in the menu bar',
     answer:
       'YouTube Music on a computer is a website, so it has no menu bar icon of its own. ytms, a free YouTube Music app for Mac, puts a player in the menu bar: the song, its controls, the next three songs, crossfade and a sleep timer. It also has a floating mini player (⌥⌘M) and a Dock menu.',
     published: '2026-12-07',
@@ -217,6 +222,7 @@ export const guides: Guide[] = [
     description:
       'Google has no YouTube Music app for Mac to download, and its offline downloads are for phones. Here’s how to install a free Mac app and download songs, albums and playlists.',
     h1: 'How to download YouTube Music on a Mac',
+    nav: 'Download YouTube Music',
     answer:
       'Google has no YouTube Music app for Mac: on a computer it’s a website, and its downloads for offline listening are only in the phone and tablet apps. ytms is a free, open-source YouTube Music app for Mac. It installs with one line in Terminal and downloads songs, albums and playlists to play with no connection.',
     published: '2026-12-11',
@@ -277,6 +283,7 @@ export const guides: Guide[] = [
     description:
       'Google makes no YouTube Music desktop app, so every one you can install is unofficial. Here’s what to check before you sign in, and how ytms handles your Google account.',
     h1: 'Is a YouTube Music desktop app safe?',
+    nav: 'Is a desktop app safe?',
     answer:
       'Google doesn’t make one, so every YouTube Music desktop app is unofficial, and how safe it is depends on the app. Pick one that’s open source, signs you in on Google’s own page, keeps your session on your computer, and comes from its own project’s releases. ytms, a free YouTube Music app for Mac, does all four.',
     published: '2026-12-11',
@@ -335,6 +342,7 @@ export const guides: Guide[] = [
     description:
       'YouTube Music doesn’t show on your Discord profile by itself. Here’s how to show the song you’re playing on Discord from a Mac, with the free ytms app.',
     h1: 'Show what you’re playing on YouTube Music in Discord',
+    nav: 'YouTube Music on Discord',
     answer:
       'Not by itself: Discord’s help describes no YouTube Music connection, the way it has one for Spotify. On a Mac, ytms, a free YouTube Music app, shows the song on your Discord profile: its title, artist, cover and progress, with a Listen on YouTube Music button.',
     published: '2026-12-11',
@@ -385,6 +393,7 @@ export const guides: Guide[] = [
     description:
       'YouTube Music has no widget for the Mac. Here’s how to put a Now Playing widget on your desktop or in Notification Center, in three sizes, with the free ytms app.',
     h1: 'A YouTube Music widget for your Mac desktop',
+    nav: 'YouTube Music widget',
     answer:
       'YouTube Music on a Mac is a website, so it has no widget. ytms, a free YouTube Music app for Mac, adds a Now Playing widget for the desktop and Notification Center, in three sizes: the cover and play/pause, then a progress bar with previous and next, then Like and the next four songs in Up Next.',
     published: '2026-12-11',
