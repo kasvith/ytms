@@ -2,6 +2,14 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.16] - 2026-12-11
+
+### Features
+
+- Play Opus (itag 251) where the song has it, remuxed to MP4 and served to AVPlayer over loopback HLS
+- Comments in Now Playing: read the song's YouTube comments, Top or Newest, like or dislike them, comment and reply
+- Drag Now Playing's panel by its edge to make it wider, up to 640 pt; the width is remembered, and a double-click puts it back
+
 ## [0.0.15] - 2026-12-09
 
 ### Features
