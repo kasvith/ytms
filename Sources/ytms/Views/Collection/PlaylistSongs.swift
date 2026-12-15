@@ -16,6 +16,22 @@ final class PlaylistSongs {
     /// YouTube Music's orders for the playlist, from its Sort menu.
     private(set) var sorts: [PlaylistSort] = []
     private var chosenSort: PlaylistSort?
+    private(set) var isSorting = false
+    private var sortReload: Int?
+    private(set) var sortsByLikes = false
+    private(set) var loadingLikes = false
+    private(set) var likesUnavailable = false
+    private var likeCounts: [String: Int] = [:]
+
+    var displayedTracks: [Track] {
+        guard sortsByLikes else { return tracks }
+        return tracks.sorted { (likeCounts[$0.videoID] ?? -1) > (likeCounts[$1.videoID] ?? -1) }
+    }
+
+    var likeLookupIDs: [String] {
+        sortsByLikes && canShape ? tracks.map(\.videoID).uniqued(by: \.self) : []
+    }
+
     /// The account's own playlist, every song with its entry id: its songs can be shaped. Nil on any other page.
     private(set) var playlist: PlaylistCard?
     /// The account's own playlist, even while its songs load: songs can be added to it.
@@ -34,25 +50,36 @@ final class PlaylistSongs {
     }
 
     /// Rows move only in Manual ordering: in any other, YouTube Music puts them in its order.
-    var canMove: Bool { canShape && sort?.isManual != false }
+    var canMove: Bool { canShape && !isSorting && !sortsByLikes && chosenSort?.isManual != false }
 
     /// How the playlist is ordered. Set, it's saved on YouTube Music, as its Sort menu does, and the songs load
     /// again in that order.
     var sort: PlaylistSort? {
         get { chosenSort }
         set {
-            guard let newValue, newValue != chosenSort, let playlist else { return }
-            chosenSort = newValue
+            guard !isSorting, let playlist else { return }
+            sortsByLikes = false
+            guard let newValue, newValue != chosenSort else { return }
+            isSorting = true
             Task {
                 do {
                     try await ytm.sortPlaylist(newValue)
+                    sortReload = reloads + 1
                     devLog("sorted \(playlist.browseID): \(newValue.title)")
                 } catch {
+                    isSorting = false
                     account?.fail("sort \(playlist.browseID)", error)
                 }
                 reloads += 1
             }
         }
+    }
+
+    /// A sort is ready only after the refreshed rows have landed.
+    func finishedLoading(revision: Int) {
+        guard let sortReload, revision >= sortReload else { return }
+        self.sortReload = nil
+        isSorting = false
     }
 
     /// The page as loaded so far. The account's own playlist can be shaped once all of it is here (`complete`):
@@ -146,7 +173,7 @@ final class PlaylistSongs {
 
     /// Shows `order` (the same songs) and sends the moves that make it; Undo goes back the same way.
     private func reorder(to order: [Track], named name: String) {
-        guard let playlist, order != tracks else { return }
+        guard canMove, let playlist, order != tracks else { return }
         let before = tracks
         tracks = order
         account?.saver.undoManager?.registerUndo(withTarget: self) { $0.reorder(to: before, named: name) }
@@ -197,6 +224,7 @@ final class PlaylistSongs {
                 return song
             }
         guard !coming.isEmpty else { return }
+        let wasManual = canMove
         let at = next.flatMap { next in tracks.firstIndex { $0.setVideoID == next.setVideoID } } ?? tracks.count
         tracks.insert(contentsOf: coming, at: at)
         account?.saver.put(coming.map(QueueItem.init), backInto: playlist)
@@ -212,9 +240,9 @@ final class PlaylistSongs {
                 // YouTube Music has them at its end; here they're wherever they were let go (or moved since).
                 let order = tracks.compactMap(\.setVideoID)
                 let moves = YTMClient.moves(from: order.filter { !entries.contains($0) } + entries, to: order)
-                if !moves.isEmpty { try await ytm.movePlaylistEntries(playlist.browseID, moves) }
+                if wasManual, canMove, !moves.isEmpty { try await ytm.movePlaylistEntries(playlist.browseID, moves) }
                 devLog("put \(entries.count) songs into \(playlist.browseID), \(moves.count) moves")
-                if !canMove { reloads += 1 }   // sorted: they go where its sort puts them, which the page shows
+                if !wasManual || !canMove { reloads += 1 }
                 account?.saver.undoManager?.registerUndo(withTarget: self) { own in
                     own.remove(own.tracks.filter { entries.contains($0.setVideoID ?? "") })
                 }
@@ -229,11 +257,13 @@ final class PlaylistSongs {
     private func putBack(_ songs: [Track], into order: [Track]) {
         guard let playlist else { return }
         account?.saver.put(songs.map(QueueItem.init), backInto: playlist)
+        let wasManual = canMove
         account?.saver.undoManager?.registerUndo(withTarget: self) { $0.remove(songs) }
         Task {
             do {
                 let entries = try await ytm.addPlaylistEntries(playlist.browseID, videoIDs: songs.map(\.videoID))
                 guard entries.count == songs.count else { return reloads += 1 }
+                guard wasManual, canMove else { return reloads += 1 }
                 let renamed = Dictionary(uniqueKeysWithValues: zip(songs.compactMap(\.setVideoID), entries))
                 let restored = order.map { song in
                     var song = song
@@ -269,5 +299,49 @@ final class PlaylistSongs {
     private func lastIndex(of songs: [Track]) -> Int? {
         let ids = Set(songs.compactMap(\.setVideoID))
         return tracks.lastIndex { ids.contains($0.setVideoID ?? "") }
+    }
+}
+
+extension PlaylistSongs {
+    enum SortChoice: Hashable {
+        case server(PlaylistSort?)
+        case mostLiked
+    }
+
+    var sortChoice: SortChoice {
+        get { sortsByLikes ? .mostLiked : .server(sort) }
+        set {
+            switch newValue {
+            case .server(let value): sort = value
+            case .mostLiked: sortsByLikes = true
+            }
+        }
+    }
+
+    private static let anonymousLikesClient = YTMClient()
+
+    func loadLikes() async {
+        let ids = likeLookupIDs
+        loadingLikes = !ids.isEmpty
+        likesUnavailable = false
+        let anonymous = Self.anonymousLikesClient
+        var counts = likeCounts
+        let missing = ids.filter { counts[$0] == nil }
+        // Bound concurrent requests even for a very long playlist.
+        for start in stride(from: 0, to: missing.count, by: 4) {
+            guard !Task.isCancelled else { return }
+            let batch = missing[start..<min(start + 4, missing.count)]
+            await withTaskGroup(of: (String, Int?).self) { group in
+                for id in batch {
+                    group.addTask { (id, try? await anonymous.videoLikeCount(id)) }
+                }
+                for await (id, count) in group { counts[id] = count }
+            }
+            guard !Task.isCancelled else { return }
+            likeCounts = counts
+        }
+        guard !Task.isCancelled else { return }
+        likesUnavailable = ids.contains { counts[$0] == nil }
+        loadingLikes = false
     }
 }

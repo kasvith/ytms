@@ -170,10 +170,13 @@ struct CollectionHeader: View {
                     }
                     if let own, !own.sorts.isEmpty {
                         Spacer()
-                        Picker("Sort", selection: Bindable(own).sort) {
-                            ForEach(own.sorts, id: \.self) { Text($0.title).tag(Optional($0)) }
+                        Picker("Sort", selection: Bindable(own).sortChoice) {
+                            ForEach(own.sorts, id: \.self) { Text($0.title).tag(PlaylistSongs.SortChoice.server($0)) }
+                            Text("Most liked").tag(PlaylistSongs.SortChoice.mostLiked)
                         }
                         .pickerStyle(.menu)
+                        .disabled(own.isSorting)
+                        .help("Top voted uses votes cast in this playlist.")
                         .fixedSize()
                         .controlSize(.regular)
                         .fontWeight(.regular)
