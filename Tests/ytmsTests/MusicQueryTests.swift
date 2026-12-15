@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import YTMKit
+@testable import YTMKit
 @testable import ytms
 
 struct MusicQueryTests {
@@ -162,5 +162,55 @@ extension MusicQueryTests {
         #expect(index.sections.isEmpty)
         await index.restore(Identity(account: "b"), restricted: false)
         #expect(index.sections.isEmpty)
+    }
+}
+
+extension MusicQueryTests {
+    @Test func historySearchAndSourcePrecedence() {
+        let item = ShelfItem.track(song)
+        let query = MusicQuery("south daniel")
+        let history = query.results(library: [], downloads: [], history: [item], catalogue: [item])
+        #expect(history.map(\.fromHistory) == [true])
+        let saved = query.results(library: [item], downloads: [item], history: [item])
+        #expect(saved.map(\.fromHistory) == [false])
+        #expect(saved.first?.inLibrary == true)
+        let scoped = MusicQuery("south", from: .history)
+        #expect(scoped.scope == .history)
+        #expect(scoped.results(library: [item], downloads: [item]).isEmpty)
+        #expect(scoped.results(library: [], downloads: [], history: [item]).map(\.id) == ["t1"])
+    }
+
+    @Test func pagesStopOnRepeatedTokensAndSkipOverlappingRows() {
+        let item = ShelfItem.track(song)
+        let album = ShelfItem.album(AlbumCard(browseID: "MPRE1", title: "Donut County", subtitle: "",
+                                               artists: [], thumbnails: [], isExplicit: false))
+        let page = SearchResults(topResult: nil, sections: [Shelf(title: nil, items: [item])], continuation: "next")
+        let query = MusicQuery("south", filter: .songs)
+        var pages = SearchPages()
+        pages.append(page, for: query)
+        #expect(pages.continuation == "next")
+        pages.append(page, for: query)
+        #expect(pages.continuation == nil)
+        #expect(pages.hits.map(\.id) == ["t1"])
+        var all = SearchPages()
+        all.append(SearchResults(topResult: album, sections: [Shelf(title: nil, items: [album, item])],
+                                 continuation: "ignored"), for: MusicQuery("south"))
+        #expect(all.continuation == nil)
+        #expect(all.hits.map(\.id) == ["t1"])
+    }
+}
+
+extension MusicQueryTests {
+    @Test func personalPreviewsHaveIndependentLimitsAndScopes() {
+        let hits = (0..<7).map { index in
+            MusicHit(item: .playlist(PlaylistCard(browseID: "VL\(index)", title: "Match", subtitle: "", thumbnails: [])),
+                     inLibrary: index < 6, downloaded: true)
+        }
+        let sections = SearchPreview.sections(hits, filter: nil)
+        #expect(sections.map(\.id) == [.library, .downloads])
+        #expect(sections.first?.hits.map(\.id) == hits.prefix(5).map(\.id))
+        #expect(sections.first?.showAll == SearchContext(scope: .library))
+        #expect(sections.last?.showAll == nil)
+        #expect(SearchPreview.sections(hits, filter: .playlists).first?.showAll?.filter == .playlists)
     }
 }

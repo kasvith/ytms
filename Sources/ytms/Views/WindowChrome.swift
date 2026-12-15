@@ -105,7 +105,8 @@ struct Sidebar: View {
                         localHits: { typed in
                             await MusicQuery.Input(query: MusicQuery(typed, context: searchContext),
                                                    library: account.library.searchable, downloads: downloads.index,
-                                                   liked: account.liked ?? []).hits()
+                                                   liked: account.liked ?? [],
+                                                   history: account.library.history ?? []).hits()
                         },
                         search: search, open: open,
                         link: { target, action in target.perform(action, on: player) { selection = $0 } },

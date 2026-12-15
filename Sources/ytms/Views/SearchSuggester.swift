@@ -194,7 +194,9 @@ import YTMKit
             return row
         }
         if !local.isEmpty {
-            sections.append(ItemSection(title: context.localSectionTitle, items: local.map {
+            let mixed = context.scope == .everywhere && local.contains { !$0.inLibrary || $0.fromHistory }
+            let heading = mixed ? String(localized: "Personal results") : context.localSectionTitle
+            sections.append(ItemSection(title: heading, items: local.map {
                 hitRow($0.item, downloaded: $0.downloaded)
             }))
         }

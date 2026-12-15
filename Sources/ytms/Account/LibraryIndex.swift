@@ -25,6 +25,19 @@ final class LibraryIndex {
     private(set) var failed: Set<LibrarySection> = []
     /// Prospective save timestamps for items observed arriving after an initial baseline snapshot.
     private(set) var savedDates: [String: Date] = [:]
+    // Keep listening history in memory only, scoped to the active account and Restricted Mode.
+    var history: [HistorySection]?
+    private var historyLoaded: Date?
+
+    func loadHistory(force: Bool = false) async throws {
+        if !force, let historyLoaded, Date.now.timeIntervalSince(historyLoaded) < 300 { return }
+        let owner = directory
+        let sections = try await ytm.history()
+        guard !Task.isCancelled, owner == directory else { return }
+        history = sections
+        historyLoaded = .now
+    }
+
     private let root: URL
     private var directory: URL?
     /// When each section last came from YouTube Music whole.
@@ -75,6 +88,8 @@ final class LibraryIndex {
     func reset() {
         refreshTask?.cancel()
         refreshTask = nil
+        history = nil
+        historyLoaded = nil
         directory = nil
         sections = [:]
         failed = []
