@@ -90,8 +90,8 @@ struct RootView: View {
 
     @State private var selection = SidebarItem.atLaunch
     /// Pages visited before and after this one, for Back and Forward.
-    @State private var back: [SidebarItem] = []
-    @State private var forward: [SidebarItem] = []
+    @State private var back: [Visit] = []
+    @State private var forward: [Visit] = []
     @State private var traveling = false
     @State private var showsSidebar = true
     @State private var showsUpNext = false
@@ -112,6 +112,7 @@ struct RootView: View {
     @State private var submittedQuery = ""
     @State private var searchContext = SearchContext()
     @State private var searchFocusRequest = 0
+    @State private var clearingSearch = false
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
     @AppStorage("sidebarHoverReveal") private var sidebarHoverReveal = false
     @AppStorage("sidebarWidth") private var savedSidebarWidth = Double(RootView.minSidebarWidth)
@@ -150,7 +151,12 @@ struct RootView: View {
                     // when the deployment target is macOS 15, and focus stays where macOS put it.
                     .task(id: pageIdentity) {
                         await Task.yield()
-                        pageHasFocus = true
+                        if clearingSearch {
+                            clearingSearch = false
+                            searchFocusRequest += 1
+                        } else {
+                            pageHasFocus = true
+                        }
                     }
                     .linkDrop(.play, cornerRadius: 16)
                 if showsUpNext {
@@ -285,11 +291,17 @@ struct RootView: View {
             if traveling {
                 traveling = false
             } else {
-                back.append(old)
+                back.append(Visit(page: old, query: submittedQuery, context: searchContext))
                 forward.removeAll()
             }
         }
         .onChange(of: selection) { _, page in page.remember() }
+        .onChange(of: query) { _, text in
+            if selection == .search, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                clearingSearch = !back.isEmpty
+                travel(from: &back, to: &forward)
+            }
+        }
         .onChange(of: account.identity) { old, new in
             // Another account: Home, and Back starts over (a page of the last one's may not be this one's).
             guard old != nil, new != nil else { return }
@@ -334,6 +346,12 @@ struct RootView: View {
 }
 
 private extension RootView {
+    private struct Visit {
+        let page: SidebarItem
+        let query: String
+        let context: SearchContext
+    }
+
     /// Which page shows, and what builds it anew in place (`page`'s ids).
     var pageIdentity: [AnyHashable] { [selection, account.homeOwner] }
 
@@ -356,7 +374,7 @@ private extension RootView {
         case .downloads:
             DownloadsView()
         case .search:
-            SearchView(query: submittedQuery, context: $searchContext)
+            SearchView(query: submittedQuery, context: $searchContext).id(submittedQuery)
         case .collection(let id):
             CollectionView(browseID: id)
         case .artist(let id):
@@ -380,11 +398,16 @@ private extension RootView {
     }
 
     /// Back or Forward: the page we leave goes on the other list.
-    func travel(from: inout [SidebarItem], to: inout [SidebarItem]) {
+    private func travel(from: inout [Visit], to: inout [Visit]) {
         guard let page = from.popLast() else { return }
-        to.append(selection)
+        to.append(Visit(page: selection, query: submittedQuery, context: searchContext))
+        if page.page == .search {
+            submittedQuery = page.query
+            searchContext = page.context
+            query = page.query
+        }
         traveling = true
-        selection = page
+        selection = page.page
     }
 }
 
