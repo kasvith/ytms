@@ -8,12 +8,18 @@ import YTMKit
 final class LibraryIndex {
     private(set) var sections: [LibrarySection: [ShelfItem]] = [:] {
         didSet {
+            subscribedIDs = Set((sections[.subscriptions] ?? []).compactMap {
+                if case .artist(let artist) = $0 { artist.browseID } else { nil }
+            })
+            savedIDs = Set(((sections[.songs] ?? []) + (sections[.albums] ?? [])).map(\.id))
             searchable = (sections[.playlists] ?? [])
                 + LibraryFilter.artists(saved: sections[.artists] ?? [], subscribed: sections[.subscriptions] ?? [])
                 + LibraryFilter.albums(saved: sections[.albums] ?? [], songs: sections[.songs] ?? [])
                 + (sections[.songs] ?? [])
         }
     }
+    private(set) var subscribedIDs = Set<String>()
+    private(set) var savedIDs = Set<String>()
     /// All of it, for search. Kept, as search asks on every key typed.
     private(set) var searchable: [ShelfItem] = []
     private(set) var failed: Set<LibrarySection> = []

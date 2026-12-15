@@ -181,6 +181,7 @@ struct LibraryView: View {
         // Only a whole library goes in the index: what a short one lacks would count as newly saved the next time.
         if token == nil, !Task.isCancelled {
             account.library.replace(section, with: items)
+            items = []
         }
     }
 

@@ -101,7 +101,7 @@ struct Sidebar: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
             SearchField(text: $query, focusRequest: searchFocusRequest, clearRequest: searchClearRequest,
-                        searchContext: searchContext,
+                        searchContext: searchContext, subscribed: account.library.subscribedIDs,
                         localHits: { typed in
                             await MusicQuery.Input(query: MusicQuery(typed, context: searchContext),
                                                    library: account.library.searchable, downloads: downloads.index,

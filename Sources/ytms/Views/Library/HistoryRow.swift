@@ -23,10 +23,7 @@ struct HistoryRow: View {
                     Text(track.title)
                         .fontWeight(.medium)
                         .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                    Text(([track.artists.map(\.name).joined(separator: ", ")] + [track.album?.name].compactMap { $0 })
-                            .joined(separator: " · "))
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    TrackByline(track: track)
                 }
                 .lineLimit(1)
                 Spacer(minLength: 8)

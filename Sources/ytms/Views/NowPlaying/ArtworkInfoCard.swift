@@ -140,6 +140,7 @@ extension ArtworkInfoSheet {
             switch details {
             case .success(let page?)?:
                 Text(page.title).font(.headline)
+                    .contextMenu { if let id = song?.albumID { AlbumMenu(id: id) } }
                 if !page.subtitle.isEmpty {
                     Text(page.subtitle.replacingOccurrences(of: " • ", with: " · "))
                         .font(.subheadline)
@@ -190,7 +191,11 @@ extension ArtworkInfoSheet {
         let bio = relatedAbout ?? artistPage?.bio
         VStack(alignment: .leading, spacing: 8) {
             if let name = artistPage?.name ?? song?.artist {
-                Text(name).font(.headline)
+                HStack {
+                    Text(name).font(.headline)
+                    if let id = song?.artistID { SubscribedBadge(id: id) }
+                }
+                .contextMenu { if let id = song?.artistID { ArtistMenu(id: id) } }
             }
             let stats = [artistPage?.audience, artistPage?.subscribers.map { "\($0) subscribers" }]
                 .compactMap(\.self)
@@ -246,6 +251,7 @@ extension ArtworkInfoSheet {
                         }
                         .buttonStyle(.plain)
                         .help("Play \(album.title)")
+                        .contextMenu { AlbumMenu(id: album.browseID) }
                     }
                 }
             }

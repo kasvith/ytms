@@ -53,4 +53,24 @@ extension HistoryParsing {
         #expect(groups.map(\.items.count) == [2, 2])
         #expect(groups.first?.items.first?.feedbackToken == "FAKE_FEEDBACK_TOKEN_1")
     }
+
+    @Test func libraryRemovalUsesOnlyTheRequestedSongsBookmark() throws {
+        let source = try fixture("history")
+        #expect(Pages.songRemoval(source, videoID: "fakeVideo02") == "FAKE_FEEDBACK_TOKEN_5")
+        #expect(Pages.songRemoval(source, videoID: "fakeVideo01") == nil)
+        #expect(Pages.songRemoval(source, videoID: "missing") == nil)
+    }
+
+    @Test func albumUsesOnlyItsOwnPlayButton() throws {
+        func response(_ id: String) -> JSON {
+            let play: JSON = ["watchPlaylistEndpoint": ["playlistId": .string(id)]]
+            let buttons: JSON = [["menuRenderer": ["playlistId": "wrong"]],
+                                 ["musicPlayButtonRenderer": ["playNavigationEndpoint": play]]]
+            let header: JSON = ["musicResponsiveHeaderRenderer": ["buttons": buttons]]
+            let tab: JSON = ["tabRenderer": ["content": ["sectionListRenderer": ["contents": [header]]]]]
+            return ["contents": ["twoColumnBrowseResultsRenderer": ["tabs": [tab]]]]
+        }
+        #expect(Pages.albumPlaylistID(response("OLAK5uy_album")) == "OLAK5uy_album")
+        #expect(Pages.albumPlaylistID(response("PLplaylist")) == nil)
+    }
 }

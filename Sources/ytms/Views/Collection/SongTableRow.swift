@@ -128,7 +128,10 @@ struct SongTableRow: View {
             ForEach(Array(track.artists.enumerated()), id: \.offset) { n, artist in
                 if n > 0 { Text(", ") }
                 if let id = artist.browseID {
-                    Button(artist.name) { page?.wrappedValue = .artist(id) }.buttonStyle(RowLinkStyle())
+                    Button(artist.name) { page?.wrappedValue = .artist(id) }
+                        .buttonStyle(RowLinkStyle())
+                        .contextMenu { ArtistMenu(id: id) }
+                    SubscribedBadge(id: id)
                 } else {
                     Text(artist.name)
                 }
@@ -142,6 +145,7 @@ struct SongTableRow: View {
         if let album = track.album, let id = album.browseID {
             Button(album.name) { page?.wrappedValue = .collection(id) }
                 .buttonStyle(RowLinkStyle())
+                .contextMenu { AlbumMenu(id: id) }
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             Text(track.album?.name ?? "")
