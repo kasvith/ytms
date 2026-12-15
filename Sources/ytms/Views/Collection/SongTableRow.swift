@@ -27,6 +27,8 @@ struct SongTableRow: View {
     var moves = false
     /// The table has an Album column.
     var albums = true
+    var groupedPointer: RowUnderPointer?
+    var rowID: SongRow.ID
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
     @Environment(\.page) private var page
@@ -92,7 +94,10 @@ struct SongTableRow: View {
         .background(background(isCurrent), in: .rect(cornerRadius: 7))
         .contentShape(.rect)
         .onTapGesture(perform: click)
-        .onHover { hovering = $0 }
+        .onHover { inside in
+            hovering = inside
+            if inside || groupedPointer?.row == rowID { groupedPointer?.row = inside ? rowID : nil }
+        }
         .contextMenu { menu.environment(\.playlistRowShaping, shaping.map { PlaylistRowShaping(songs: $0.songs,
                                                                                               chosen: $0.chosen,
                                                                                               showsKeys: true) }) }

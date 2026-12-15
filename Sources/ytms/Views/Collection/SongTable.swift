@@ -15,6 +15,7 @@ struct SongTable: View {
     @Binding var selection: RowSelection<SongRow.ID>
     /// The account's own playlist, its songs ready to move; nil anywhere else.
     var shaping: PlaylistSongs?
+    var dateHeadings: [String: String] = [:]
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
     @Environment(\.appearsActive) private var appearsActive
@@ -49,6 +50,14 @@ struct SongTable: View {
         let chosenTracks = chosen.map(\.track)
         LazyVStack(spacing: 0) {
             ForEach(rows) { row in
+                if let title = dateHeadings[row.track.videoID] {
+                    Text(title)
+                        .font(.title3.bold())
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 8)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 let isSelected = selection.contains(row.id)
                 let group = isSelected && chosen.count > 1 ? chosenTracks : [row.track]
                 SongTableRow(track: row.track, number: numbered ? row.index + 1 : nil, tracks: tracks, source: source,
@@ -58,7 +67,8 @@ struct SongTable: View {
                              toggle: { selection.click(row.id, command: true) },
                              shaping: shaping.map { PlaylistRowShaping(songs: $0, chosen: group) },
                              drag: { pickUp(row, group) }, playlist: shaping?.playlist?.browseID,
-                             moves: shaping?.canMove == true, albums: albums)
+                             moves: shaping?.canMove == true, albums: albums,
+                             groupedPointer: dateHeadings.isEmpty ? nil : pointer, rowID: row.id)
             }
         }
         // A little room under the last row takes songs too, for the end. The types are always the same: a table that
@@ -93,6 +103,7 @@ struct SongTable: View {
             SaveToPlaylistPopover(songs: saving)
         }
         .onContinuousHover { phase in
+            guard dateHeadings.isEmpty else { return }
             guard case .active(let at) = phase, rows.indices.contains(Int(at.y / rowHeight)) else {
                 pointer.row = nil
                 return

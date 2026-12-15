@@ -3,12 +3,18 @@ import YTMKit
 
 struct AllSongsView: View {
     @Environment(Account.self) private var account
+    @State private var groupByDate = false
     @State private var loading = false
     @State private var error: String?
     @State private var selection = RowSelection<SongRow.ID>()
 
     var body: some View {
-        let tracks = (account.library.sections[.songs] ?? []).compactMap(\.track)
+        let items = account.library.sections[.songs] ?? []
+        let groups = groupByDate ? LibraryDateGroup.grouped(items, dates: account.library.savedDates) : []
+        let tracks = (groupByDate ? groups.flatMap(\.items) : items).compactMap(\.track)
+        let headings = Dictionary(uniqueKeysWithValues: groups.compactMap { group in
+            group.items.first?.track.map { ($0.videoID, group.title) }
+        })
         let hasSnapshot = account.library.sections[.songs] != nil
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -16,7 +22,11 @@ struct AllSongsView: View {
                                  art: tracks.first?.thumbnails.url(atLeast: 400),
                                  summary: tracks.summary, tracks: tracks, source: "All Songs")
                     .padding(.bottom, 16)
-                SongTable(tracks: tracks, source: "All Songs", selection: $selection)
+                Toggle("Group by date", isOn: $groupByDate)
+                    .toggleStyle(.checkbox)
+                    .padding(.bottom, 8)
+                    .onChange(of: groupByDate) { selection.clear() }
+                SongTable(tracks: tracks, source: "All Songs", selection: $selection, dateHeadings: headings)
             }
             .padding(.horizontal, 4)
             .padding(.bottom, 24)
