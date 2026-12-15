@@ -22,10 +22,12 @@ extension Pages {
     /// with no continuation.
     static func history(_ v: JSON) -> [HistorySection] {
         let tab = v["contents"]["singleColumnBrowseResultsRenderer"]["tabs"][0]["tabRenderer"]
+        var seen = Set<String>()
         return tab["content"]["sectionListRenderer"]["contents"].array.compactMap { section in
             let shelf = section["musicShelfRenderer"]
             let items = shelf["contents"].array.compactMap { row -> HistoryItem? in
-                guard case .track(let track)? = item(row, labelled: false) else { return nil }
+                guard case .track(let track)? = item(row, labelled: false),
+                      seen.insert(track.videoID).inserted else { return nil }
                 return HistoryItem(track: track, feedbackToken: removalToken(row["musicResponsiveListItemRenderer"]))
             }
             return items.isEmpty ? nil : HistorySection(title: text(shelf["title"]) ?? "", items: items)
