@@ -26,6 +26,7 @@ final class Player {
         let toDeck: Int
     }
 
+    @ObservationIgnored let nowPlayingQueue = NowPlayingQueue(center: .default())
     private(set) var queue: [QueueItem] = []
     private(set) var index: Int?
     private(set) var isPlaying = false
@@ -156,6 +157,7 @@ extension Player {
         let playing = current?.id
         edit(&queue)
         index = queue.firstIndex { $0.id == playing }
+        publishNowPlaying(queueChanged: true)
         prepareNext()
     }
 
@@ -633,6 +635,7 @@ extension Player {
             }())
             guard !more.isEmpty else { return }
             self.queue.append(contentsOf: more)
+            self.publishNowPlaying(queueChanged: true)
             if self.resumeAfterTopUp, let i = self.index {
                 self.resumeAfterTopUp = false
                 self.start(i + 1)
@@ -713,7 +716,9 @@ extension Player {
     /// Inserts songs right after the current one.
     func playNext(_ items: [QueueItem]) {
         queue.insert(contentsOf: items, at: index.map { $0 + 1 } ?? 0)
-        if index == nil { start(0) } else { prepareNext() }
+        if index == nil { return start(0) }
+        publishNowPlaying(queueChanged: true)
+        prepareNext()
     }
 
     /// Adds songs after the queued ones, ahead of any Autoplay added.
@@ -721,9 +726,9 @@ extension Player {
         let after = (index ?? -1) + 1
         let at = queue[after...].firstIndex(where: \.isAutoplay) ?? queue.endIndex
         queue.insert(contentsOf: items, at: at)
-        if index == nil {
-            start(0)
-        } else if ready.map({ at <= $0.index }) ?? true {
+        if index == nil { return start(0) }
+        publishNowPlaying(queueChanged: true)
+        if ready.map({ at <= $0.index }) ?? true {
             prepareNext()   // the ready song moved, or there wasn't one
         }
     }
