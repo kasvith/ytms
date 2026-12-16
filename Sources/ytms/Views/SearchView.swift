@@ -9,6 +9,7 @@ struct SearchView: View {
     @Environment(Account.self) private var account
     @Environment(Downloads.self) private var downloads
     @Environment(Player.self) private var player
+    @Environment(\.pageMargins) private var margins
     @State private var startedLiked: Bool
     @State private var top: ShelfItem?
     @State private var pages = SearchPages()
@@ -20,6 +21,10 @@ struct SearchView: View {
     @State private var hits: [MusicHit] = []
     /// What `hits` are for.
     @State private var searched: MusicQuery.Input?
+    @State private var expandedPreviews: Set<SearchScope> = []
+    @State private var expandedGroups: Set<SearchFilter> = []
+    @State private var expandedData: [SearchFilter: ExpandedGroup] = [:]
+    @State private var loadingGroups: Set<SearchFilter> = []
 
     init(query: String, context: Binding<SearchContext>) {
         self.query = query
@@ -46,7 +51,6 @@ struct SearchView: View {
     var body: some View {
         SteadyScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                controls
                 if context.scope == .everywhere {
                     everywhereContent
                 } else if !hits.isEmpty {
@@ -55,6 +59,13 @@ struct SearchView: View {
             }
             .padding(.horizontal, 4)
             .padding(.bottom, 24)
+        }
+        .topBar(spacing: 12) {
+            controls
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 4)
+                .padding(.bottom, 8)
+                .padding(margins)
         }
         .id(context)
         .shelfColumns($columns)
@@ -90,6 +101,7 @@ struct SearchView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            .fixedSize()
 
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
@@ -100,6 +112,7 @@ struct SearchView: View {
                     }
                 }
             }
+            .contentMargins(.horizontal, 0, for: .scrollContent)
             .scrollIndicators(.never)
         }
     }
@@ -127,8 +140,16 @@ struct SearchView: View {
 
         if top != nil || awaitsTop { SearchTopResult(top: top) }
         ForEach(previews) { preview in
-            heading(preview.context.localSectionTitle, target: preview.showAll)
-            hitList(preview.hits)
+            let expanded = expandedPreviews.contains(preview.id)
+            let limit = preview.context.filter == .songs || preview.context.filter == .videos ? 24 : 30
+            let hasMore = preview.allHits.count > limit
+            heading(preview.context.localSectionTitle, canExpand: preview.showAll != nil, expanded: expanded) {
+                togglePreview(preview.id)
+            }
+            let shown = expanded ? Array(preview.allHits.prefix(limit)) : preview.hits
+            let seeAll = expanded && hasMore ? preview.showAll : nil
+            hitList(shown, seeAll: seeAll, seeAllTitle: preview.context.localSectionTitle,
+                    isArtistGrid: preview.context.filter == .artists)
         }
 
         if let onlineError, !hits.isEmpty {
@@ -151,18 +172,6 @@ struct SearchView: View {
                 Button("Retry loading more") { moreFailed = false }
             } else {
                 SearchFooter { await loadMore(continuation) }.id(continuation)
-            }
-        }
-    }
-
-    private func heading(_ title: String, target: SearchContext?) -> some View {
-        HStack {
-            Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            Spacer()
-            if let target {
-                Button("Show All") { context = target }
-                    .buttonStyle(.link)
-                    .accessibilityLabel("Show all results for \(title)")
             }
         }
     }
@@ -190,14 +199,25 @@ struct SearchView: View {
         } else {
             ForEach(SearchHitGroup.grouped(list)) { group in
                 let target = SearchContext(filter: group.kind)
-                heading(group.title, target: context.scope == .everywhere ? target : nil)
-                hitList(group.hits)
+                let canExpand = context.scope == .everywhere
+                let expanded = canExpand && expandedGroups.contains(group.kind)
+                let data = expandedData[group.kind]
+                let shown = expanded ? (data?.hits ?? group.hits) : group.hits
+                let seeAll = expanded && (data?.hasMore == true) ? target : nil
+                heading(group.title, canExpand: canExpand, expanded: expanded) {
+                    toggleGroup(group)
+                }
+                hitList(shown, seeAll: seeAll, seeAllTitle: group.title, isArtistGrid: group.kind == .artists)
+                if expanded, loadingGroups.contains(group.kind) {
+                    ProgressView().controlSize(.small)
+                }
             }
         }
     }
 
     @ViewBuilder
-    private func hitList(_ list: [MusicHit]) -> some View {
+    private func hitList(_ list: [MusicHit], seeAll: SearchContext? = nil, seeAllTitle: String = "",
+                         isArtistGrid: Bool = false) -> some View {
         let tracks = list.compactMap(\.item.track)
         let cards = list.filter { $0.item.track == nil }
         if !cards.isEmpty {
@@ -218,6 +238,11 @@ struct SearchView: View {
                             }
                     }
                 }
+                if let seeAll, tracks.isEmpty {
+                    SearchSeeAllCard(title: seeAllTitle, isArtist: isArtistGrid) {
+                        withAnimation(.smooth) { context = seeAll }
+                    }
+                }
             }
         }
         if !tracks.isEmpty {
@@ -231,14 +256,105 @@ struct SearchView: View {
                     Divider()
                 }
             }
+            if let seeAll {
+                seeAllLink(title: seeAllTitle, target: seeAll)
+            }
+        }
+    }
+}
+
+private extension SearchView {
+    func heading(_ title: String, canExpand: Bool, expanded: Bool, toggle: @escaping () -> Void) -> some View {
+        HStack {
+            Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Spacer()
+            if canExpand {
+                Button(action: toggle) {
+                    Text(expanded ? "Show less" : "Show more")
+                        .font(.callout.weight(.semibold))
+                        .padding(.horizontal, 12)
+                }
+                .buttonStyle(GlyphButtonStyle(size: 28, onGlass: true))
+                .accessibilityLabel(expanded ? "Show fewer results for \(title)" : "Show more results for \(title)")
+            }
         }
     }
 
-    private func loadOnline() async {
+    func seeAllLink(title: String, target: SearchContext) -> some View {
+        Button("See all") { withAnimation(.smooth) { context = target } }
+            .buttonStyle(.plain)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .accessibilityLabel("See all results for \(title)")
+    }
+
+    func togglePreview(_ scope: SearchScope) {
+        withAnimation(.smooth) {
+            if expandedPreviews.remove(scope) != nil { return }
+            expandedPreviews.insert(scope)
+        }
+    }
+
+    func toggleGroup(_ group: SearchHitGroup) {
+        let kind = group.kind
+        if expandedGroups.contains(kind) {
+            withAnimation(.smooth) { _ = expandedGroups.remove(kind) }
+            return
+        }
+        withAnimation(.smooth) { _ = expandedGroups.insert(kind) }
+        guard expandedData[kind] == nil, !loadingGroups.contains(kind) else { return }
+        loadingGroups.insert(kind)
+        let currentQuery = query
+        let seed = group.hits
+        Task { await loadExpandedGroup(kind, query: currentQuery, seed: seed) }
+    }
+
+    func loadExpandedGroup(_ kind: SearchFilter, query: String, seed: [MusicHit]) async {
+        defer { loadingGroups.remove(kind) }
+        let limit = kind.expandedLimit
+        let filteredQuery = MusicQuery(query, context: SearchContext(scope: .everywhere, filter: kind))
+        var indexByID: [String: Int] = [:]
+        var merged = seed
+        for (idx, hit) in merged.enumerated() { indexByID[hit.id] = idx }
+        var hasMore = false
+        do {
+            var nextPage = try await filteredQuery.online(using: ytm)
+            while let page = nextPage, !Task.isCancelled {
+                let items = page.sections.flatMap(\.items)
+                for hit in filteredQuery.results(library: [], downloads: [], catalogue: items) {
+                    if let existing = indexByID[hit.id] {
+                        merged[existing] = hit
+                    } else if merged.count < limit {
+                        indexByID[hit.id] = merged.count
+                        merged.append(hit)
+                    } else {
+                        hasMore = true
+                    }
+                }
+                if merged.count >= limit {
+                    if page.continuation != nil { hasMore = true }
+                    break
+                }
+                guard let token = page.continuation else { break }
+                nextPage = try await ytm.search(continuation: token)
+            }
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth) { expandedData[kind] = ExpandedGroup(hits: merged, hasMore: hasMore) }
+        } catch {
+            if !Task.isCancelled {
+                withAnimation(.smooth) { expandedData[kind] = ExpandedGroup(hits: merged, hasMore: false) }
+            }
+        }
+    }
+
+    func loadOnline() async {
         onlineError = nil
         pages = SearchPages()
         top = nil
         moreFailed = false
+        expandedGroups = []
+        expandedData = [:]
+        loadingGroups = []
         loadingOnline = context.scope == .everywhere
         guard loadingOnline else { return }
         do {
@@ -253,73 +369,13 @@ struct SearchView: View {
         loadingOnline = false
     }
 
-    private func loadMore(_ token: String) async {
+    func loadMore(_ token: String) async {
         do {
             let page = try await ytm.search(continuation: token)
             guard !Task.isCancelled, token == pages.continuation else { return }
             pages.append(page, for: activeQuery)
         } catch {
             if !Task.isCancelled { moreFailed = true }
-        }
-    }
-}
-
-private struct SearchFooter: View {
-    let load: () async -> Void
-    @State private var visible = false
-
-    var body: some View {
-        ProgressView()
-            .frame(maxWidth: .infinity)
-            .onScrollVisibilityChange { visible = $0 }
-            .task(id: visible) {
-                if visible { await load() }
-            }
-    }
-}
-
-/// Groups mixed search hits into display sections for the "All" category.
-struct SearchHitGroup: Identifiable {
-    typealias Kind = SearchFilter
-    private static let order: [Kind] = [.artists, .albums, .playlists, .songs, .videos, .podcasts]
-
-    let kind: Kind
-    let hits: [MusicHit]
-    var id: Kind { kind }
-    var title: String { kind.title }
-
-    static func grouped(_ hits: [MusicHit]) -> [SearchHitGroup] {
-        var buckets: [Kind: [MusicHit]] = [:]
-        for hit in hits {
-            guard let kind = Kind.of(hit.item) else { continue }
-            buckets[kind, default: []].append(hit)
-        }
-        return order.compactMap { kind in
-            guard let list = buckets[kind], !list.isEmpty else { return nil }
-            return SearchHitGroup(kind: kind, hits: list)
-        }
-    }
-}
-
-private extension SearchFilter {
-    var title: String {
-        switch self {
-        case .artists: String(localized: "Artists")
-        case .albums: String(localized: "Albums")
-        case .playlists: String(localized: "Playlists")
-        case .songs: String(localized: "Songs")
-        case .videos: String(localized: "Videos")
-        case .podcasts: String(localized: "Podcasts")
-        }
-    }
-
-    static func of(_ item: ShelfItem) -> SearchFilter? {
-        switch item {
-        case .artist: .artists
-        case .album: .albums
-        case .playlist(let p): p.browseID.hasPrefix("MPSP") ? .podcasts : .playlists
-        case .track(let t): t.isVideo ? .videos : .songs
-        case .button: nil
         }
     }
 }

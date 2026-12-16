@@ -24,6 +24,7 @@ struct SearchPages {
 struct SearchPreview: Identifiable {
     let context: SearchContext
     let hits: [MusicHit]
+    let allHits: [MusicHit]
     let showAll: SearchContext?
     var id: SearchScope { context.scope }
 
@@ -37,7 +38,7 @@ struct SearchPreview: Identifiable {
             guard let matches = groups[scope] else { return nil }
             let context = SearchContext(scope: scope, filter: filter)
             return SearchPreview(context: context, hits: Array(matches.prefix(limit)),
-                                 showAll: matches.count > limit ? context : nil)
+                                 allHits: matches, showAll: matches.count > limit ? context : nil)
         }
     }
 }
