@@ -394,7 +394,7 @@ struct ShelfView: View {
                     .buttonBorderShape(.capsule)
                 } else if !isMixes, shelf.fullList != nil || hasMore || items.count > perRow {
                     Button(action: seeAll) {
-                        Text(unfolding == .open ? "Show less" : "See all")
+                        Text(unfolding == .open ? "Show less" : (shelf.fullList != nil ? "See all" : "Show more"))
                             .font(.callout.weight(.semibold))
                             .padding(.horizontal, 12)
                     }
