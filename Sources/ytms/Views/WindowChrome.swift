@@ -205,6 +205,11 @@ struct Sidebar: View {
                 doomed = playlist
                 confirmingDelete = true
             }
+        } else if !playlist.browseID.hasPrefix("MPSP"), playlist.browseID != "VLLM" {
+            Divider()
+            Button("Remove from Library", systemImage: "bookmark.slash") {
+                Task { await account.removeSavedPlaylist(playlist.browseID) }
+            }
         }
     }
 

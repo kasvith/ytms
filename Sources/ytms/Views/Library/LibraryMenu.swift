@@ -11,10 +11,18 @@ struct LibraryMenu: View {
             ArtistMenu(id: artist.browseID)
         case .album(let album):
             AlbumMenu(id: album.browseID)
+        case .playlist(let playlist):
+            PlaylistMenu(playlist: playlist)
         case .track(let track):
-            if account.isSignedIn, account.library.savedIDs.contains(item.id) {
-                Button("Remove from Library", systemImage: "bookmark.slash") {
-                    Task { await account.removeSaved(track.videoID, section: .songs) }
+            if account.isSignedIn {
+                if account.library.savedIDs.contains(item.id) {
+                    Button("Remove from Library", systemImage: "bookmark.slash") {
+                        Task { await account.removeSaved(track.videoID, section: .songs) }
+                    }
+                } else {
+                    Button("Add to Library", systemImage: "bookmark") {
+                        Task { await account.addSavedSong(track) }
+                    }
                 }
             }
         default: EmptyView()
@@ -48,14 +56,44 @@ struct AlbumMenu: View {
 
     var body: some View {
         if !DownloadID.isLocal(id), !id.hasPrefix("local-album:") {
-            if account.isSignedIn, account.library.savedIDs.contains("a" + id) {
-                Button("Remove from Library", systemImage: "bookmark.slash") {
-                    Task { await account.removeSaved(id, section: .albums) }
+            if account.isSignedIn {
+                if account.library.savedIDs.contains("a" + id) {
+                    Button("Remove from Library", systemImage: "bookmark.slash") {
+                        Task { await account.removeSaved(id, section: .albums) }
+                    }
+                } else {
+                    Button("Add to Library", systemImage: "bookmark") {
+                        Task { await account.addSavedAlbum(id) }
+                    }
                 }
             }
             if let link = URL(string: "https://music.youtube.com/browse/\(id)") {
                 PlaylistLinkItems(link: link)
             }
+        }
+    }
+}
+
+struct PlaylistMenu: View {
+    let playlist: PlaylistCard
+    @Environment(Account.self) private var account
+
+    var body: some View {
+        if account.isSignedIn, !playlist.browseID.hasPrefix("MPSP"), playlist.browseID != "VLLM" {
+            if let saved = account.playlists.first(where: { $0.browseID == playlist.browseID }) {
+                if !saved.isEditable {
+                    Button("Remove from Library", systemImage: "bookmark.slash") {
+                        Task { await account.removeSavedPlaylist(playlist.browseID) }
+                    }
+                }
+            } else if !playlist.isEditable {
+                Button("Add to Library", systemImage: "bookmark") {
+                    Task { await account.addSavedPlaylist(playlist.browseID) }
+                }
+            }
+        }
+        if let link = playlist.link {
+            PlaylistLinkItems(link: link)
         }
     }
 }

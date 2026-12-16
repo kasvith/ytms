@@ -90,7 +90,10 @@ struct CollectionHeader: View {
                 .frame(width: 188, height: 188)
                 .clipShape(.rect(cornerRadius: 10))
                 .shadow(color: .black.opacity(0.3), radius: 20, y: 16)
-                .contextMenu { if case .album(let album) = origin { AlbumMenu(id: album.browseID) } }
+                .contextMenu {
+                    if case .album(let album) = origin { AlbumMenu(id: album.browseID) }
+                    if case .playlist(let playlist) = origin, own == nil { PlaylistMenu(playlist: playlist) }
+                }
             VStack(alignment: .leading, spacing: 4) {
                 Text(kicker).font(.callout.weight(.semibold)).foregroundStyle(.secondary)
                 if let own {
@@ -147,6 +150,7 @@ struct CollectionHeader: View {
                                    systemImage: downloaded ? "trash" : "arrow.down.circle", action: toggleDownload)
                         }
                         if case .album(let album) = origin { AlbumMenu(id: album.browseID) }
+                        if case .playlist(let playlist) = origin, own == nil { PlaylistMenu(playlist: playlist) }
                         if let own, let link = own.link {
                             Divider()
                             Button("Edit Details…", systemImage: "pencil") { editingDetails = true }
