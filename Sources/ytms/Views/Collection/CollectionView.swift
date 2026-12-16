@@ -31,8 +31,9 @@ struct CollectionView: View {
                                          addSongs: songs.card == nil ? nil : { addSongs(scroller) })
                             .padding(.bottom, 16)
                         if songs.sortsByLikes {
-                            if songs.loadingLikes {
-                                ProgressView("Loading YouTube likes…").controlSize(.small)
+                            if let progress = songs.likesProgress {
+                                ProgressView("Loading YouTube likes… \(progress.resolved) of \(progress.total)")
+                                    .controlSize(.small)
                             } else if songs.likesUnavailable {
                                 Text("Some tracks have no available YouTube like count.").foregroundStyle(.secondary)
                             }
