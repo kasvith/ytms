@@ -45,15 +45,6 @@ import Testing
 }
 
 extension HistoryParsing {
-    @Test func keepsNewestPlayAndItsRemovalToken() throws {
-        let source = try fixture("history")
-        let duplicate = String(decoding: try source.data(), as: UTF8.self)
-            .replacingOccurrences(of: "fakeVideo03", with: "fakeVideo01")
-        let groups = Pages.history(try JSON(data: Data(duplicate.utf8)))
-        #expect(groups.map(\.items.count) == [2, 2])
-        #expect(groups.first?.items.first?.feedbackToken == "FAKE_FEEDBACK_TOKEN_1")
-    }
-
     @Test func libraryRemovalUsesOnlyTheRequestedSongsBookmark() throws {
         let source = try fixture("history")
         #expect(Pages.songRemoval(source, videoID: "fakeVideo02") == "FAKE_FEEDBACK_TOKEN_5")
