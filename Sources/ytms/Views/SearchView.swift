@@ -58,6 +58,7 @@ struct SearchView: View {
                 }
             }
             .padding(.horizontal, 4)
+            .padding(.top, 8)
             .padding(.bottom, 24)
         }
         .topBar(spacing: 12) {
