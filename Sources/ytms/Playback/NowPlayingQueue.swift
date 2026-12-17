@@ -89,7 +89,8 @@ final class NowPlayingQueue: NSObject, Sendable {
         if song.artworkURL != nil {
             item.setValue(true, forKey: "hasArtwork")
             // A picture is asked for once: the sharp cover needs a name of its own to replace the small one.
-            item.setValue(current && state.cover != nil ? "\(identifier)-sharp" : identifier, forKey: "artworkIdentifier")
+            let isSharp = current && state.cover != nil
+            item.setValue(isSharp ? "\(identifier)-sharp" : identifier, forKey: "artworkIdentifier")
         }
         return item
     }
