@@ -34,6 +34,9 @@ final class NowPlayingQueue: NSObject, Sendable {
     private let itemClass: NSObject.Type
 
     init?(center: MPNowPlayingInfoCenter) {
+        #if DEBUG
+        if E2E.isOn { return nil }   // Now Playing is for the person's own player
+        #endif
         let methods = ["initWithIdentifier:", "identifier", "setTitle:", "setTrackArtistName:", "setAlbumName:",
                        "setDuration:", "setElapsedTime:", "setPlaybackRate:", "setDefaultPlaybackRate:",
                        "setAlwaysLiveItem:", "setHasArtwork:", "setArtworkIdentifier:"]
@@ -85,7 +88,8 @@ final class NowPlayingQueue: NSObject, Sendable {
         }
         if song.artworkURL != nil {
             item.setValue(true, forKey: "hasArtwork")
-            item.setValue(identifier, forKey: "artworkIdentifier")
+            // A picture is asked for once: the sharp cover needs a name of its own to replace the small one.
+            item.setValue(current && state.cover != nil ? "\(identifier)-sharp" : identifier, forKey: "artworkIdentifier")
         }
         return item
     }

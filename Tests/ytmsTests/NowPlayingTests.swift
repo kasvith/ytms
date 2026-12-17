@@ -84,6 +84,27 @@ extension NowPlayingTests {
         #expect(snapshot.song("repeat") == nil)
     }
 
+    /// Apps ask for a picture once: with one name for both, they kept the small cover.
+    @MainActor @Test func theSharpCoverReplacesTheSmallOne() throws {
+        let center = MPNowPlayingInfoCenter.default()
+        guard let adapter = NowPlayingQueue(center: center) else { return }   // Private API unavailable on this system.
+        let songs = ["A", "B"].map {
+            QueueItem(videoID: $0, title: $0, artist: "Artist", artworkURL: URL(string: "https://example.invalid/\($0)"))
+        }
+        func pictures(cover: CGImage?) throws -> [String?] {
+            adapter.publish(.init(songs: songs, index: 0, duration: 90, elapsed: 0, speed: 1, playing: false, live: false,
+                                  cover: cover), to: center, queueChanged: false)
+            return try songs.map {
+                try #require(adapter.content(center, identifier: $0.id.uuidString)).value(forKey: "artworkIdentifier") as? String
+            }
+        }
+        let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        let small = try pictures(cover: nil), sharp = try pictures(cover: try #require(context?.makeImage()))
+        #expect(small[0] != sharp[0] && sharp[0] != nil)
+        #expect(small[1] == sharp[1])   // the next song's is still the same
+    }
+
     @MainActor @Test func queueEditsRepublishWhilePaused() throws {
         let player = Player(resolve: { _ in throw CancellationError() })
         let songs = ["A", "B", "C"].map { QueueItem(videoID: $0, title: $0, artist: "Artist", duration: 120) }
