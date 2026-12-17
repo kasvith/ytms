@@ -72,7 +72,9 @@ final class PlaylistSongs {
     }
 
     /// Rows move only in Manual ordering: in any other, YouTube Music puts them in its order.
-    var canMove: Bool { canShape && !isSorting && !sortsByLikes && chosenSort?.isManual != false }
+    var canMove: Bool { isManual && !sortsByLikes }
+    /// In Manual ordering on YouTube Music. Under Most liked it can be too: there Undo still puts songs back in it.
+    private var isManual: Bool { canShape && !isSorting && chosenSort?.isManual != false }
 
     /// How the playlist is ordered. Set, it's saved on YouTube Music, as its Sort menu does, and the songs load
     /// again in that order.
@@ -196,7 +198,7 @@ final class PlaylistSongs {
 
     /// Shows `order` (the same songs) and sends the moves that make it; Undo goes back the same way.
     private func reorder(to order: [Track], named name: String) {
-        guard canMove, let playlist, order != tracks else { return }
+        guard isManual, let playlist, order != tracks else { return }
         let before = tracks
         tracks = order
         account?.saver.undoManager?.registerUndo(withTarget: self) { $0.reorder(to: before, named: name) }
@@ -280,13 +282,13 @@ final class PlaylistSongs {
     private func putBack(_ songs: [Track], into order: [Track]) {
         guard let playlist else { return }
         account?.saver.put(songs.map(QueueItem.init), backInto: playlist)
-        let wasManual = canMove
+        let wasManual = isManual
         account?.saver.undoManager?.registerUndo(withTarget: self) { $0.remove(songs) }
         Task {
             do {
                 let entries = try await ytm.addPlaylistEntries(playlist.browseID, videoIDs: songs.map(\.videoID))
                 guard entries.count == songs.count else { return reloads += 1 }
-                guard wasManual, canMove else { return reloads += 1 }
+                guard wasManual, isManual else { return reloads += 1 }
                 let renamed = Dictionary(uniqueKeysWithValues: zip(songs.compactMap(\.setVideoID), entries))
                 let restored = order.map { song in
                     var song = song

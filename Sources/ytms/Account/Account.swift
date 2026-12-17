@@ -33,7 +33,7 @@ final class Account {
     private(set) var dislikedIDs: Set<String> = []
     /// The sidebar's playlists, as YouTube Music lists them; Liked Music aside (that's Liked Songs).
     private(set) var playlists: [PlaylistCard] = [] {
-        didSet { library.replace(.playlists, with: playlists.map(ShelfItem.playlist)) }
+        didSet { library.replace(.playlists, with: playlists.map(ShelfItem.playlist), asOf: nil) }
     }
     private var changedPlaylists = ChangedPlaylists()
     let library = LibraryIndex()
@@ -64,8 +64,8 @@ final class Account {
     let searches = RecentSearches()
     /// Save to Playlist: its Recent, which playlists hold a song, the banner after a change.
     @ObservationIgnored private(set) lazy var saver = PlaylistSaver(account: self)
-    /// The last change to each thing in the library, on its way or done: the next one to it waits (`setInLibrary`).
-    @ObservationIgnored var libraryEdits: [ShelfItem.ID: Task<Bool, Never>] = [:]
+    /// The last change to each thing in the library, while it's on its way: the next one to it waits (`setInLibrary`).
+    @ObservationIgnored var libraryEdits: [ShelfItem.ID: (id: UUID, task: Task<Bool, Never>)] = [:]
 
     init() { DiagnosticLog.shared.setSecrets(accounts.flatMap(\.secrets)) }
 
@@ -411,6 +411,7 @@ extension Account {
     /// The account and library shown, before another's load.
     private func forgetLibrary() {
         library.reset()
+        libraryEdits = [:]
         info = nil
         liked = nil
         likedIDs = []

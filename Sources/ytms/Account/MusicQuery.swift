@@ -167,7 +167,7 @@ struct MusicQuery: Equatable, Sendable {
         switch (filter, item) {
         case (_, .button): false
         case (nil, _): true
-        case (.songs, .track(let t)): !t.isVideo && t.note == nil
+        case (.songs, .track(let t)): !t.isVideo && t.note == nil && t.isEpisode != true
         case (.videos, .track(let t)): t.isVideo && t.note == nil
         case (.albums, .album), (.artists, .artist): true
         case (.playlists, .playlist(let p)): !p.browseID.hasPrefix("MPSP")

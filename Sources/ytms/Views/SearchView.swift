@@ -77,7 +77,7 @@ struct SearchView: View {
             if next == .liked { startedLiked = true }
         }
         .task(id: context) { await loadOnline() }
-        .task(id: context.scope) {
+        .task(id: [context.scope, account.identity, account.restrictedMode] as [AnyHashable]) {
             guard account.isSignedIn, context.scope == .history || context.scope == .everywhere else { return }
             historyError = nil
             do {
@@ -206,11 +206,10 @@ struct SearchView: View {
                 let canExpand = context.scope == .everywhere
                 let expanded = canExpand && expandedGroups.contains(group.kind)
                 let data = expandedData[group.kind]
-                let shown = expanded ? (data?.hits ?? group.hits) : group.hits.closed(columns: columns)
+                let closed = canExpand ? group.hits.closed(columns: columns) : group.hits
+                let shown = expanded ? data?.hits ?? group.hits : closed
                 let seeAll = expanded && (data?.hasMore == true) ? target : nil
-                heading(group.title, canExpand: canExpand, expanded: expanded) {
-                    toggleGroup(group)
-                }
+                heading(group.title, canExpand: canExpand, expanded: expanded) { toggleGroup(group) }
                 hitList(shown, seeAll: seeAll, seeAllTitle: group.title, isArtistGrid: group.kind == .artists)
                 if expanded, loadingGroups.contains(group.kind) {
                     ProgressView().controlSize(.small)

@@ -48,7 +48,7 @@ struct HistoryView: View {
             }
         }
         .navigationTitle("History")
-        .task(id: account.identity) { await load() }
+        .task(id: [account.identity, account.restrictedMode] as [AnyHashable]) { await load() }
     }
 
     private func load() async {

@@ -25,6 +25,8 @@ final class LibraryIndex {
     /// All of it, for search. Kept, as search asks on every key typed.
     private(set) var searchable: [ShelfItem] = []
     private(set) var failed: Set<LibrarySection> = []
+    /// How many changes each section has had here (`set`).
+    private(set) var edits: [LibrarySection: Int] = [:]
     /// Prospective save timestamps for items observed arriving after an initial baseline snapshot.
     private(set) var savedDates: [String: Date] = [:]
     /// Nil until it has loaded. In memory only, and the account's own: it goes with it.
@@ -143,8 +145,10 @@ final class LibraryIndex {
         loadedDates.merge(cached.loaded) { current, _ in current }
     }
 
-    func replace(_ section: LibrarySection, with items: [ShelfItem], at now: Date = .now) {
-        guard let directory else { return }
+    /// `edits`: the section's when these were asked for. A change since then isn't in them: they're left out, and the
+    /// next load has it.
+    func replace(_ section: LibrarySection, with items: [ShelfItem], asOf edits: Int?, at now: Date = .now) {
+        guard let directory, edits == self.edits[section] else { return }
         failed.remove(section)
         let unique = items.uniqued(by: \.id)
         var datesChanged = false
@@ -157,7 +161,7 @@ final class LibraryIndex {
         }
         sections[section] = unique
         loadedDates[section] = now
-        write(unique, to: section, in: directory, dates: datesChanged)
+        write(unique, to: section, in: directory, dates: datesChanged, whole: true)
     }
 
     /// Something taken out of its section: the library's own copy of it, where it was, and when it was saved, if known.
@@ -182,16 +186,23 @@ final class LibraryIndex {
             savedDates[item.id] = place == nil ? .now : place?.savedAt
         }
         sections[section] = items
-        write(items, to: section, in: directory, dates: true)
+        edits[section, default: 0] += 1
+        write(items, to: section, in: directory, dates: true, whole: false)
         return was
     }
 
-    private func write(_ items: [ShelfItem], to section: LibrarySection, in directory: URL, dates: Bool) {
+    /// `whole`: as YouTube Music has it. With a change of ours that may never have got there (ytms quit), the file is
+    /// dated long ago, so the next launch loads the section again.
+    private func write(_ items: [ShelfItem], to section: LibrarySection, in directory: URL, dates: Bool, whole: Bool) {
         let datesSnapshot = dates ? savedDates : nil
         disk.async {
             let url = directory.appending(path: section.rawValue)
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try? JSONEncoder().encode(items).write(to: url, options: .atomic)
+            if !whole {
+                try? FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 0)],
+                                                       ofItemAtPath: url.path(percentEncoded: false))
+            }
             if let datesSnapshot {
                 let datesURL = directory.appending(path: "saved-dates.json")
                 try? JSONEncoder().encode(datesSnapshot).write(to: datesURL, options: .atomic)
@@ -213,9 +224,10 @@ final class LibraryIndex {
                 guard !Task.isCancelled, directory != nil else { return }
                 if let loaded = loadedDates[section], abs(loaded.timeIntervalSinceNow) < age { continue }
                 do {
+                    let edits = edits[section]
                     let items = try await load(section)
                     guard !Task.isCancelled else { return }
-                    replace(section, with: items)
+                    replace(section, with: items, asOf: edits)
                 } catch {
                     guard !Task.isCancelled else { return }
                     failed.insert(section)

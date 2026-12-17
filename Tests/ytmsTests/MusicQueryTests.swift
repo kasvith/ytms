@@ -32,6 +32,15 @@ struct MusicQueryTests {
         }
     }
 
+    @Test func anEpisodeIsNotASong() {
+        var episode = song
+        episode.isEpisode = true
+        let query = MusicQuery(song.title, filter: .songs, scope: .history)
+        #expect(query.results(library: [], downloads: [], history: [.track(song)]).count == 1)
+        #expect(query.results(library: [], downloads: [], history: [.track(episode)]).isEmpty)
+        #expect(Track(QueueItem(episode)).isEpisode == true, "and stays one in the queue")
+    }
+
     @Test func playlistPrecedence() {
         let mine = ShelfItem.playlist(PlaylistCard(browseID: "VL1", title: "Dope", subtitle: "", thumbnails: []))
         let other = ShelfItem.playlist(PlaylistCard(browseID: "VL2", title: "Dope", subtitle: "", thumbnails: []))
@@ -64,7 +73,7 @@ struct MusicQueryTests {
         let index = LibraryIndex(root: folder)
         let owner = Identity(account: "a")
         await index.restore(owner, restricted: false)
-        index.replace(.songs, with: [.track(song), .track(song)])
+        index.replace(.songs, with: [.track(song), .track(song)], asOf: nil)
         #expect(index.searchable.map(\.id) == ["aMPRE1", "t1"], "a saved song's album can be found too")
         let a = ShelfItem.artist(ArtistCard(browseID: "A", name: "A", subtitle: "", thumbnails: []))
         let b = ShelfItem.artist(ArtistCard(browseID: "B", name: "B", subtitle: "", thumbnails: []))
@@ -96,7 +105,7 @@ struct MusicQueryTests {
         let owner = Identity(account: "a")
         let first = LibraryIndex(root: folder)
         await first.restore(owner, restricted: false)
-        first.replace(.songs, with: [.track(song)])
+        first.replace(.songs, with: [.track(song)], asOf: nil)
         await first.restore(owner, restricted: false)   // waits for the write
 
         let relaunched = LibraryIndex(root: folder)

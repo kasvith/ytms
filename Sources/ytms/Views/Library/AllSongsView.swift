@@ -51,9 +51,11 @@ struct AllSongsView: View {
             loading = true
             defer { loading = false }
             do {
+                await account.libraryEditsDone()
+                let edits = account.library.edits[.songs]
                 let items = try await ytm.libraryItems(.songs)
                 guard !Task.isCancelled else { return }
-                account.library.replace(.songs, with: items)
+                account.library.replace(.songs, with: items, asOf: edits)
             } catch is CancellationError {
                 return
             } catch {

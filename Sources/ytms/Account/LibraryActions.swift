@@ -1,3 +1,4 @@
+import Foundation
 import YTMKit
 
 /// What people add to their library or take out of it, artists they subscribe to included: it shows at once, with the
@@ -28,13 +29,15 @@ extension Account {
         }
     }
 
-    /// `channelID`: the one a subscription goes to, where the page knows it (an artist's page can have another ID).
-    /// `place`: where it was, when Undo puts it back. An undo or redo (`quietly`) has no banner of its own. False if
+    /// `was`: in or out before this, where a page knows better than the library. `channelID`: the one a subscription
+    /// goes to, where the page knows it (an artist's page can have another ID). `place`: where it was, when Undo puts
+    /// it back. An undo or redo (`quietly`) has no banner of its own. Answers whether it's in now: not `isIn` if
     /// YouTube Music said no.
     @discardableResult
-    func setInLibrary(_ item: ShelfItem, _ isIn: Bool, channelID: String? = nil, at place: LibraryIndex.Place? = nil,
-                      quietly: Bool = false) -> Task<Bool, Never> {
-        let owner = identity, mode = restrictedMode
+    func setInLibrary(_ item: ShelfItem, _ isIn: Bool, was before: Bool? = nil, channelID: String? = nil,
+                      at place: LibraryIndex.Place? = nil, quietly: Bool = false) -> Task<Bool, Never> {
+        let owner = identity, mode = restrictedMode, previous = libraryEdits[item.id]?.task, id = UUID()
+        let shown = before ?? isInLibrary(item) ?? !isIn
         let was = show(item, isIn, at: place)
         let item = was?.item ?? item   // the library's own, with its picture
         let change = quietly ? nil : PlaylistChange(library: item, isIn)
@@ -45,24 +48,31 @@ extension Account {
         }
         saver.undoManager?.setActionName(Self.actionName(item, isIn))
 
-        let previous = libraryEdits[item.id]
         let edit = Task {
-            _ = await previous?.value   // Undo pressed before the change itself got there
-            guard identity == owner, restrictedMode == mode else { return false }
+            // Undo pressed before the change itself got there. That may be refused, so it says what this goes back to.
+            let before = await previous?.value ?? shown
+            defer { if libraryEdits[item.id]?.id == id { libraryEdits[item.id] = nil } }
+            guard identity == owner, restrictedMode == mode else { return before }
             do {
                 try await send(item, isIn, channelID: channelID, as: owner)
                 devLog("library: \(isIn ? "added" : "removed") \(item.logged)")
-                return true
+                return isIn
             } catch {
-                guard identity == owner, restrictedMode == mode else { return false }
-                show(item, !isIn, at: was)
+                guard identity == owner, restrictedMode == mode else { return before }
+                // Not while a later change to it shows: that one goes back to here itself, if it has to.
+                if libraryEdits[item.id]?.id == id { show(item, before, at: was) }
                 if let change { saver.hide(change.id) }
                 fail("library: \(isIn ? "add" : "remove") \(item.logged)", error)
-                return false
+                return before
             }
         }
-        libraryEdits[item.id] = edit
+        libraryEdits[item.id] = (id, edit)
         return edit
+    }
+
+    /// Once YouTube Music has answered every change under way: a list asked for before that may not have them.
+    func libraryEditsDone() async {
+        for edit in libraryEdits.values { _ = await edit.task.value }
     }
 
     private static func actionName(_ item: ShelfItem, _ isIn: Bool) -> String {

@@ -77,6 +77,19 @@ import Testing
         withExtendedLifetime(account) {}
     }
 
+    /// Undo puts songs back in the playlist's own order, whatever order is on show.
+    @Test func undoWorksUnderMostLiked() throws {
+        let (songs, account) = try own(["a", "b"], counts: ["a": 1, "b": 2]), undo = UndoManager()
+        account.saver.undoManager = undo
+        songs.moveToTop([track("b")])
+        #expect(songs.tracks.map(\.videoID) == ["b", "a"])
+        songs.sortChoice = .mostLiked
+        #expect(!songs.canMove)
+        undo.undo()
+        #expect(songs.tracks.map(\.videoID) == ["a", "b"])
+        #expect(songs.displayedTracks.map(\.videoID) == ["b", "a"])
+    }
+
     @Test func oneThatFailsIsTriedAgainAndNotSaved() async throws {
         let (songs, account) = try own(["a", "b"])
         songs.sortChoice = .mostLiked
