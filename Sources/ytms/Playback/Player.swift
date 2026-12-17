@@ -50,7 +50,8 @@ final class Player {
     let recent = RecentlyPlayed()
     var settings = CrossfadeSettings.saved { didSet { settings.save() } }
     var sound = SoundSettings.saved { didSet { sound.save(); applySound() } }
-    var repeatAll = false
+    /// On the last song it changes what's next.
+    var repeatAll = false { didSet { if index == queue.count - 1 { prepareNext() } } }
     /// Shuffle reorders what's after the current song; turning it off puts the original order back.
     var isShuffled = false { didSet { if isShuffled != oldValue { reshuffle() } } }
     var volume: Float = 1 { didSet { applyGains() } }
@@ -99,13 +100,15 @@ final class Player {
     @ObservationIgnored private var ready: (index: Int, deck: Int)?
     @ObservationIgnored private var preparing: Task<Void, Never>?
     @ObservationIgnored private var fading: Task<Void, Never>?
-    /// Bumped on every jump, so a stream that resolves late for an old song is dropped.
-    @ObservationIgnored private var generation = 0
+    /// Bumped on every jump, so a stream that resolves late for an old song is dropped, and Autoplay's songs don't
+    /// bring another jump.
+    @ObservationIgnored private var generation = 0 { didSet { resumeAfterTopUp = false } }
     @ObservationIgnored private var unshuffled: [QueueItem] = []
     /// When the current song was asked for, until it's heard (for the dev log's timings).
     @ObservationIgnored private var askedAt: Date?
-    /// Restored from the last launch and not loaded yet: Play loads it, from where it was.
-    @ObservationIgnored private var restored = false
+    /// The current song isn't loaded (it's from the last launch, the queue ended on it, or it wouldn't load): Play
+    /// loads it, from where the playhead is.
+    @ObservationIgnored private var needsLoad = false
 
     init(resolve: @escaping Resolver, radio: Radio? = nil, report: Report? = nil, musicEdge: MusicEdge? = nil) {
         self.resolve = resolve
@@ -131,6 +134,7 @@ extension Player {
     /// Replaces the queue and starts playing `items[index]`, `seconds` in; `recording` goes into Recently played.
     func play(_ items: [QueueItem], startingAt index: Int = 0, at seconds: Double = 0, from source: String? = nil,
               recording played: ShelfItem? = nil) {
+        guard items.indices.contains(index) else { return }   // a download may have no songs yet
         if let played { recent.add(played) }
         forgetTopUp()
         self.source = source
@@ -151,7 +155,8 @@ extension Player {
         editQueue { $0.remove(atOffsets: IndexSet(offsets.filter { $0 != index })) }
     }
 
-    /// Applies a queue edit, then finds the playing song again and reloads what's next.
+    /// Applies a queue edit, then finds the playing song again and reloads what's next. A crossfade finishes first, so
+    /// it's in `edit` that `index` is the playing song's: before, it may still be the one going out.
     private func editQueue(_ edit: (inout [QueueItem]) -> Void) {
         if fade != nil { finishFade() }
         let playing = current?.id
@@ -162,10 +167,13 @@ extension Player {
     }
 
     private func reshuffle() {
-        guard let i = index else { return }
+        guard index != nil else { return }
         if isShuffled {
             unshuffled = queue
-            editQueue { $0 = Array($0[...i]) + $0[(i + 1)...].shuffled() }
+            editQueue { queue in
+                let next = (index ?? -1) + 1
+                queue = Array(queue[..<next]) + queue[next...].shuffled()
+            }
         } else {
             // The original order, minus songs removed since; songs added since keep their place at the end.
             let now = Set(queue.map(\.id)), before = Set(unshuffled.map(\.id))
@@ -175,7 +183,7 @@ extension Player {
 
     func togglePlay() {
         guard let i = index else { return }
-        if restored { return start(i, at: position) }
+        if needsLoad { return start(i, at: position) }
         if fade != nil { finishFade() }
         isPlaying.toggle()
         if isPlaying { decks[active].play() } else { decks[active].pause() }
@@ -184,8 +192,8 @@ extension Player {
 
     func next() {
         if fade != nil { return finishFade() }   // a skip mid-fade lands on the incoming song
-        if let ready {
-            if isPlaying, let length = Crossfade.length(reason: .skip, settings: fadeSettings, sameAlbum: false) {
+        if let ready, !needsLoad {
+            if let length = skipFade {
                 crossfade(to: ready, length: length)
             } else {
                 cut(to: ready)
@@ -215,7 +223,9 @@ extension Player {
     /// Not in a live stream: it has nothing to seek to.
     func seek(to seconds: Double) {
         guard !isLive else { return }
-        if fade != nil { finishFade() }
+        if let fade {   // in the song shown: the one going out, until halfway
+            if active == fade.fromDeck { leaveFade() } else { finishFade() }
+        }
         // Exact: by default AVFoundation lands on the playlist segment's start, up to 10 s early.
         let n = active, deck = decks[n]
         seeking[n] += 1
@@ -224,6 +234,8 @@ extension Player {
             Task { @MainActor in   // superseded or done, either way over
                 guard let self, let deck, self.decks[n] === deck else { return }
                 self.seeking[n] -= 1
+                // Back from the song's end, where the deck stopped.
+                if n == self.active, self.isPlaying, deck.currentItem != nil, deck.rate == 0 { deck.play() }
             }
         }
         position = seconds
@@ -233,7 +245,7 @@ extension Player {
     /// A time in a comment: the song from there, playing (as YouTube does), even before anything's loaded.
     func play(at seconds: Double) {
         guard let i = index else { return }
-        if restored { return start(i, at: seconds) }
+        if needsLoad { return start(i, at: seconds) }
         seek(to: seconds)
         if !isPlaying { togglePlay() }
     }
@@ -241,7 +253,7 @@ extension Player {
     /// Jumps to a queue index with a straight cut, `seconds` into it.
     func start(_ i: Int, at seconds: Double = 0) {
         guard queue.indices.contains(i) else { return }
-        restored = false
+        needsLoad = false
         generation += 1
         let gen = generation, deck = active, videoID = queue[i].videoID
         cancelFade()
@@ -266,12 +278,15 @@ extension Player {
                 guard gen == self.generation else { return }
                 devLog(String(format: "resolved in %.2fs: ", Date.now.timeIntervalSince(asked)) + stream.summary)
                 self.load(stream, on: deck)
-                if seconds > 0, !stream.isLive {   // there before it's heard
-                    // Past the mark, it went into History when it got there last time.
-                    if seconds >= min(30, self.duration / 2) { self.tracking[deck] = nil }
-                    await self.decks[deck].seek(to: CMTime(seconds: seconds, preferredTimescale: 600),
+                // Past the mark, it went into History when it got there last time.
+                if seconds > 0, seconds >= min(30, self.duration / 2) { self.tracking[deck] = nil }
+                let from = self.position   // `seconds`, or where a seek has put the playhead since
+                if from > 0, !stream.isLive {   // there before it's heard
+                    self.seeking[deck] += 1
+                    await self.decks[deck].seek(to: CMTime(seconds: from, preferredTimescale: 600),
                                                 toleranceBefore: .zero, toleranceAfter: .zero)
                     guard gen == self.generation else { return }
+                    self.seeking[deck] -= 1
                 }
                 self.setGains(deck: deck, to: 1)
                 if self.isPlaying { self.decks[deck].play() }
@@ -281,6 +296,7 @@ extension Player {
                 devLog("couldn't play \(song): \(error)")
                 self.lastError = error.localizedDescription
                 self.isPlaying = false
+                self.needsLoad = true
                 self.publishNowPlaying()
             }
         }
@@ -297,9 +313,7 @@ extension Player {
             self.askedAt = nil
             if let was = OutputBuffer.lengthen() { devLog("audio cycle \(was) → \(OutputBuffer.frames) frames") }
         }
-        let end = item.forwardPlaybackEndTime
-        let total = end.isNumeric ? end.seconds : item.duration.seconds
-        if total.isFinite, total > 0, total != duration {
+        if let total = length(of: item), total != duration {
             duration = total
             publishNowPlaying()
         }
@@ -308,35 +322,53 @@ extension Player {
         let left = (musicEnd - position) / Double(sound.speed)   // seconds, at this speed
         guard fade == nil, isPlaying, let ready, let i = index, duration > 0 else { return }
         let sameAlbum = sameAlbum(i, ready.index)
-        // Whether AirPlay rules the fade out (`fadeSettings` asks each deck) only once one could start.
-        guard let length = Crossfade.length(reason: .natural, settings: settings, sameAlbum: sameAlbum),
-              left <= length, Crossfade.length(reason: .natural, settings: fadeSettings, sameAlbum: sameAlbum) != nil
+        // At most half the song coming in, or a short one would be over before it's shown. That, and whether AirPlay
+        // rules the fade out (`fadeSettings` asks each deck), only once one could start.
+        guard let length = Crossfade.length(reason: .natural, settings: settings, sameAlbum: sameAlbum), left <= length,
+              left <= (self.length(of: decks[ready.deck].currentItem) ?? .infinity) / 2 / Double(sound.speed),
+              Crossfade.length(reason: .natural, settings: fadeSettings, sameAlbum: sameAlbum) != nil
         else { return }
         crossfade(to: ready, length: max(0.1, left))
     }
 
+    /// Nil until it's known.
+    private func length(of item: AVPlayerItem?) -> Double? {
+        guard let item else { return nil }
+        let end = item.forwardPlaybackEndTime, seconds = end.isNumeric ? end.seconds : item.duration.seconds
+        return seconds.isFinite && seconds > 0 ? seconds : nil
+    }
+
     private func itemEnded(_ item: ObjectIdentifier) {
-        guard let current = decks[active].currentItem, ObjectIdentifier(current) == item, fade == nil else { return }
-        if let ready {
+        // A song can be shorter than the fade into it.
+        if let fade, holds(item, on: fade.toDeck) { finishFade() }
+        guard holds(item, on: active), fade == nil else { return }
+        if let previous = previousIndex {
+            start(previous)
+        } else if let ready {
             cut(to: ready)   // gapless: the next song is already loaded
         } else if let n = nextIndex() {
             start(n)
         } else {
             isPlaying = false
+            clear(deck: active)   // played to its end: it would stay there
+            position = 0
+            needsLoad = true
             resumeAfterTopUp = toppingUp != nil
             publishNowPlaying()
         }
     }
 
-    /// Loads the next song onto the idle deck, silent and paused.
+    /// Loads the next song onto the idle deck, silent and paused. Not in a crossfade, which has both decks, nor while
+    /// Previous waits for one: their end does it.
     private func prepareNext() {
         topUp()
+        guard fade == nil, resolvingPrevious == nil else { return }
         preparing?.cancel()
-        resolvingPrevious = nil
         ready = nil
-        guard let n = nextIndex() else { return }
-        let deck = 1 - active, gen = generation, videoID = queue[n].videoID
+        let deck = 1 - active, gen = generation
         clear(deck: deck)
+        guard let n = nextIndex() else { return }
+        let videoID = queue[n].videoID
         preparing = Task { [weak self] in
             guard let self, let stream = try? await self.resolve(videoID),
                   gen == self.generation, !Task.isCancelled else { return }
@@ -388,9 +420,14 @@ extension Player {
         devLog("deck \(deck) couldn't load: \(current.error?.localizedDescription ?? "no reason given")")
         if ready?.deck == deck {
             ready = nil
+        } else if let fade, deck == fade.toDeck {
+            start(fade.to)   // it's due now
+        } else if deck == active, let previous = previousIndex {
+            start(previous)
         } else if deck == active, fade == nil {
             lastError = current.error?.localizedDescription ?? "This stream won't play."
             isPlaying = false
+            needsLoad = true
             publishNowPlaying()
         }
     }
@@ -401,7 +438,7 @@ extension Player {
     private func streamRefused(on deck: Int) {
         if fade != nil { finishFade() }
         if deck == active, let i = index {
-            if isPlaying { start(i, at: position) } else { restored = true }
+            if isPlaying { start(i, at: position) } else { needsLoad = true }
         } else if ready?.deck == deck {
             prepareNext()
         }
@@ -409,6 +446,7 @@ extension Player {
 
     /// Starts the ready deck at once, no fade.
     private func cut(to target: (index: Int, deck: Int)) {
+        generation += 1
         clear(deck: active)
         show(target.index, on: target.deck)
         ready = nil
@@ -423,6 +461,7 @@ extension Player {
     private func show(_ i: Int, on deck: Int) {
         active = deck
         index = i
+        lastError = nil
         position = decks[deck].currentTime().seconds
         duration = queue[i].duration ?? 0
     }
@@ -431,6 +470,7 @@ extension Player {
     // move to AVAudioMix volume ramps or the tap if it ever stutters under load.
     private func crossfade(to target: (index: Int, deck: Int), length: Double) {
         let from = active
+        generation += 1
         ready = nil
         devLog(String(format: "crossfade %.1fs into ", length) + queue[target.index].logged)
         fade = Fade(to: target.index, length: length, fromDeck: from, toDeck: target.deck)
@@ -463,6 +503,13 @@ extension Player {
         if active != fade.toDeck { show(fade.to, on: fade.toDeck) }
         setGains(deck: fade.toDeck, to: 1)
         publishNowPlaying()
+        prepareNext()
+    }
+
+    /// Gives up the fade for the song going out: it plays on at full volume, and the one coming in stops.
+    private func leaveFade() {
+        cancelFade()
+        setGains(deck: active, to: 1)
         prepareNext()
     }
 
@@ -541,23 +588,33 @@ extension Player {
         publishNowPlaying()
     }
 
+    /// Seconds to fade on a skip, or nil for a straight cut: until a song is heard, there's nothing to fade.
+    private var skipFade: Double? {
+        guard isPlaying, decks[active].rate > 0 else { return nil }
+        return Crossfade.length(reason: .skip, settings: fadeSettings, sameAlbum: false)
+    }
+
+    /// Where the song Previous is waiting for is by now: the queue may have changed, or lost it.
+    private var previousIndex: Int? {
+        resolvingPrevious.flatMap { previous in queue.firstIndex { $0.id == previous.id } }
+    }
+
     /// Previous, onto the song before. With Quick fade on, that song loads on the idle deck while this
     /// one plays on, then fades in over 0.8 s; otherwise (or mid-fade) a straight cut.
     private func skipBack(to i: Int) {
-        guard isPlaying, fade == nil,
-              let length = Crossfade.length(reason: .skip, settings: fadeSettings, sameAlbum: false) else {
-            return start(i)
-        }
+        guard fade == nil, let length = skipFade else { return start(i) }
         generation += 1
-        let gen = generation, deck = 1 - active, videoID = queue[i].videoID
+        let gen = generation, deck = 1 - active, item = queue[i]
         preparing?.cancel()
         ready = nil
         clear(deck: deck)
-        resolvingPrevious = queue[i]
+        resolvingPrevious = item
         preparing = Task { [weak self] in
-            let stream = try? await self?.resolve(videoID)
+            let stream = try? await self?.resolve(item.videoID)
             guard let self, gen == self.generation, !Task.isCancelled else { return }
+            let i = self.previousIndex
             self.resolvingPrevious = nil
+            guard let i else { return self.prepareNext() }
             guard let stream else { return self.start(i) }   // start says why it won't play
             self.load(stream, on: deck)
             self.setGains(deck: deck, to: 0)
@@ -592,6 +649,7 @@ extension Player {
     /// Keeps the current song, with `items` after it in place of what was coming (a radio started
     /// mid-song); with no song, `items` start now. `recording` goes into Recently played.
     func playAfterCurrent(_ items: [QueueItem], from source: String, recording played: ShelfItem? = nil) {
+        if fade != nil { finishFade() }   // the song coming in is the one to keep
         guard let current else { return play(items, from: source, recording: played) }
         if let played { recent.add(played) }
         forgetTopUp()
@@ -639,7 +697,7 @@ extension Player {
             if self.resumeAfterTopUp, let i = self.index {
                 self.resumeAfterTopUp = false
                 self.start(i + 1)
-            } else if self.ready == nil {
+            } else if self.ready?.index != self.nextIndex() {
                 self.prepareNext()
             }
         }
@@ -648,8 +706,8 @@ extension Player {
     /// Autoplay off: the songs it added and that haven't played go.
     func dropAutoplay() {
         forgetTopUp()
-        let now = index ?? -1
         editQueue { queue in
+            let now = index ?? -1
             queue = queue.enumerated().filter { !$0.element.isAutoplay || $0.offset <= now }.map(\.element)
         }
     }
@@ -695,7 +753,7 @@ extension Player {
         duration = saved.items[saved.index].duration ?? 0
         isLive = saved.items[saved.index].isLive == true
         source = saved.source
-        restored = true
+        needsLoad = true
         publishNowPlaying()
     }
 }
@@ -715,21 +773,20 @@ extension Player {
 
     /// Inserts songs right after the current one.
     func playNext(_ items: [QueueItem]) {
-        queue.insert(contentsOf: items, at: index.map { $0 + 1 } ?? 0)
-        if index == nil { return start(0) }
-        publishNowPlaying(queueChanged: true)
-        prepareNext()
+        editQueue { $0.insert(contentsOf: items, at: (index ?? -1) + 1) }
+        if index == nil { start(0) }
     }
 
     /// Adds songs after the queued ones, ahead of any Autoplay added.
     func addToQueue(_ items: [QueueItem]) {
-        let after = (index ?? -1) + 1
+        if fade != nil { finishFade() }
+        let after = (index ?? -1) + 1, next = upNext?.id
         let at = queue[after...].firstIndex(where: \.isAutoplay) ?? queue.endIndex
         queue.insert(contentsOf: items, at: at)
         if index == nil { return start(0) }
         publishNowPlaying(queueChanged: true)
-        if ready.map({ at <= $0.index }) ?? true {
-            prepareNext()   // the ready song moved, or there wasn't one
+        if ready == nil || upNext?.id != next {
+            prepareNext()   // another song is next, or none was ready
         }
     }
 }

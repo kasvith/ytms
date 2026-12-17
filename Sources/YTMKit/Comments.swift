@@ -170,7 +170,7 @@ extension Pages {
             sorts: sorts,
             createParams: header["createRenderer"].first("createCommentParams")?.string,
             emojis: emojis,
-            comments: items.compactMap { comment($0["commentThreadRenderer"], entities) },
+            comments: items.compactMap { comment($0["commentThreadRenderer"], entities) }.uniqued(by: \.id),
             continuation: items.lazy.compactMap { continuationToken($0["continuationItemRenderer"]) }.first)
     }
 
@@ -238,7 +238,7 @@ extension Pages {
             let watch = run["onTap"]["innertubeCommand"]["watchEndpoint"]
             let utf16 = words.utf16
             guard let seconds = watch["startTimeSeconds"].int, let videoID = watch["videoId"].string,
-                  let start = run["startIndex"].int, let length = run["length"].int,
+                  let start = run["startIndex"].int, let length = run["length"].int, start >= 0, length >= 0,
                   let low = utf16.index(utf16.startIndex, offsetBy: start, limitedBy: utf16.endIndex),
                   let high = utf16.index(low, offsetBy: length, limitedBy: utf16.endIndex),
                   let lower = String.Index(low, within: words), let upper = String.Index(high, within: words)

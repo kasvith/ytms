@@ -36,17 +36,7 @@ extension Track {
     }
 }
 
-extension ShelfItem: Identifiable {
-    public var id: String {
-        switch self {
-        case .track(let t): "t" + t.videoID
-        case .album(let a): "a" + a.browseID
-        case .playlist(let p): "p" + p.browseID
-        case .artist(let a): "r" + a.browseID
-        case .button(let b): "b" + b.browseID + (b.params ?? "")
-        }
-    }
-
+extension ShelfItem {
     var track: Track? { if case .track(let t) = self { t } else { nil } }
 
     /// What Recently played keeps for a play from here that starts with `start`: from an album, the
@@ -383,7 +373,7 @@ struct ShelfView: View {
                         Text(eyebrow).font(.callout).textCase(.uppercase).kerning(0.7).foregroundStyle(.secondary)
                     }
                     if let title = shelf.title {
-                        Text(title).font(.system(size: 22, weight: .bold))
+                        Text(title).font(.system(size: 22, weight: .bold)).accessibilityAddTraits(.isHeader)
                     }
                 }
                 Spacer()

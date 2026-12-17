@@ -13,7 +13,7 @@ enum Pages {
             guard let title = text(r["text"]), let params = r["navigationEndpoint"]["browseEndpoint"]["params"].string
             else { return nil }
             return MoodChip(title: title, params: params)
-        }
+        }.uniqued(by: \.params)
         return HomePage(chips: chips, shelves: shelves(list["contents"]), continuation: nextToken(list))
     }
 
@@ -59,7 +59,8 @@ enum Pages {
         let queries = rows.compactMap { row in
             text(row["searchSuggestionRenderer"]["suggestion"]) ?? text(row["historySuggestionRenderer"]["suggestion"])
         }
-        return SearchSuggestions(queries: queries, hits: rows.compactMap { item($0, labelled: true) })
+        return SearchSuggestions(queries: queries.uniqued(by: \.self),
+                                 hits: rows.compactMap { item($0, labelled: true) }.uniqued(by: \.id))
     }
 
     /// A `search` answer to a filtered search's continuation token: its rows as one untitled
@@ -306,9 +307,9 @@ enum Pages {
     /// "5:55" or "1:02:03" → seconds; nil for anything else ("2.7B plays").
     static func parseDuration(_ s: String) -> TimeInterval? {
         let parts = s.split(separator: ":", omittingEmptySubsequences: false)
-        let numbers = parts.compactMap { UInt($0) }
+        let numbers = parts.compactMap { UInt16($0) }   // no length is longer, and their sum can't overflow
         guard (2...3).contains(parts.count), numbers.count == parts.count else { return nil }
-        return TimeInterval(numbers.reduce(0) { $0 * 60 + $1 })
+        return numbers.reduce(0) { $0 * 60 + TimeInterval($1) }
     }
 
     /// A renderer's `continuations[0].nextContinuationData.continuation`.
@@ -347,7 +348,7 @@ extension Pages {
     static func parseSpokenDuration(_ s: String) -> TimeInterval? {
         let words = s.split(separator: " ")
         let seconds = zip(words, words.dropFirst()).compactMap { number, unit -> Double? in
-            guard let n = Double(number) else { return nil }
+            guard let n = Double(number), (0..<1e6).contains(n) else { return nil }
             return unit.hasPrefix("hr") || unit.hasPrefix("hour") ? n * 3600 : unit.hasPrefix("min") ? n * 60
                 : unit.hasPrefix("sec") ? n : nil
         }

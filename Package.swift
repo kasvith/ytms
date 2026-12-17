@@ -27,14 +27,25 @@ let package = Package(
             swiftSettings: strict,
             linkerSettings: [.unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])]
         ),
+        // What several test targets use: seeded cases for the fuzz tests, and a pretend YouTube Music.
+        .target(name: "TestSupport", path: "Tests/TestSupport", swiftSettings: strict),
         .testTarget(
             name: "ytmsTests",
-            dependencies: ["ytms", "YTMKit", "WidgetShared"],
+            dependencies: ["ytms", "YTMKit", "WidgetShared", "TestSupport"],
             swiftSettings: strict
         ),
+        // The real window on a made-up library, in a process of its own: it answers every request in it.
+        .testTarget(
+            name: "ytmsUITests",
+            dependencies: ["ytms", "YTMKit", "TestSupport"],
+            exclude: ["Outlines"],
+            swiftSettings: strict
+        ),
+        // The packaged app, launched and asked from outside: only by scripts/e2e.sh, skipped in a plain `swift test`.
+        .testTarget(name: "ytmsE2ETests", dependencies: ["TestSupport"], swiftSettings: strict),
         .testTarget(
             name: "YTMKitTests",
-            dependencies: ["YTMKit"],
+            dependencies: ["YTMKit", "TestSupport"],
             resources: [.copy("Fixtures")],
             swiftSettings: strict
         )
