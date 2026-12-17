@@ -107,7 +107,7 @@ extension LibraryParsing {
         #expect(emptyPage.items.isEmpty)
     }
 
-    @Test func songLibraryAddToken() {
+    @Test func songLibraryTokens() {
         let menuItem: JSON = .object(["toggleMenuServiceItemRenderer": .object([
             "defaultIcon": .object(["iconType": .string("BOOKMARK_BORDER")]),
             "defaultServiceEndpoint": .object(["feedbackEndpoint": .object(["feedbackToken": .string("ADD_TOKEN")])]),
@@ -130,7 +130,9 @@ extension LibraryParsing {
                 ])])])])
             ])])
         ])])])
-        #expect(Pages.songLibraryAddToken(response, videoID: "vid123") == "ADD_TOKEN")
-        #expect(Pages.libraryRemovalToken(video) == "REM_TOKEN")
+        #expect(Pages.songLibraryToken(response, videoID: "vid123", add: true) == "ADD_TOKEN")
+        #expect(Pages.songLibraryToken(response, videoID: "vid123", add: false) == "REM_TOKEN")
+        #expect(Pages.songLibraryToken(response, videoID: "its video", add: true) == "ADD_TOKEN")
+        #expect(Pages.songLibraryToken(["contents": "nope"], videoID: "vid123", add: true) == nil)
     }
 }

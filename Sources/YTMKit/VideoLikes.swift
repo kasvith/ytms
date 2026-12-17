@@ -20,7 +20,11 @@ extension YTMClient {
 
     /// The answer's like count, apart: a count, `.unavailable` when the video is there but doesn't share one.
     static func likeLookup(in response: JSON, _ videoID: String) -> LikeLookup {
-        guard response["videoDetails"]["videoId"].string == videoID else { return .unavailable }
+        guard let answered = response["videoDetails"]["videoId"].string else {
+            // Gone or private is an answer; "sign in to confirm you're not a bot" isn't.
+            return response["playabilityStatus"]["status"].string == "ERROR" ? .unavailable : .failed
+        }
+        guard answered == videoID else { return .unavailable }
         let value = response["microformat"]["playerMicroformatRenderer"]["likeCount"]
         guard let number = value.double, let count = Int(exactly: number), count >= 0 else { return .unavailable }
         return .count(count)

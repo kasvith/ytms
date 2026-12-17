@@ -30,14 +30,6 @@ struct CollectionView: View {
                                          download: downloadItem(page), own: songs.canShape ? songs : nil,
                                          addSongs: songs.card == nil ? nil : { addSongs(scroller) })
                             .padding(.bottom, 16)
-                        if songs.sortsByLikes {
-                            if let progress = songs.likesProgress {
-                                ProgressView("Loading YouTube likes… \(progress.resolved) of \(progress.total)")
-                                    .controlSize(.small)
-                            } else if songs.likesUnavailable {
-                                Text("Some tracks have no available YouTube like count.").foregroundStyle(.secondary)
-                            }
-                        }
                         if songs.tracks.isEmpty && songs.card != nil {
                             noSongs
                         } else {
@@ -56,7 +48,6 @@ struct CollectionView: View {
                 .padding(.bottom, 24)
             }
         }
-
         .contentShape(.rect)
         .onTapGesture { selection.clear() }   // the page around the table, as in Finder
         .pageStatus {

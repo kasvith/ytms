@@ -27,8 +27,6 @@ struct SongTableRow: View {
     var moves = false
     /// The table has an Album column.
     var albums = true
-    var groupedPointer: RowUnderPointer?
-    var rowID: SongRow.ID
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
     @Environment(\.page) private var page
@@ -38,8 +36,10 @@ struct SongTableRow: View {
 
     var body: some View {
         let isCurrent = player.current?.videoID == track.videoID
+        let likes = shaping?.songs.sortsByLikes == true
         HStack(spacing: 12) {
-            Columns(widths: SongTable.columns(numbered: number != nil, handles: shaping != nil, albums: albums)) {
+            Columns(widths: SongTable.columns(numbered: number != nil, handles: shaping != nil, albums: albums,
+                                              likes: likes)) {
                 if let shaping {
                     Image(systemName: "line.3.horizontal")
                         .foregroundStyle(.tertiary)
@@ -66,6 +66,7 @@ struct SongTableRow: View {
                     artistLinks.foregroundStyle(.secondary)
                     if albums { albumLink.foregroundStyle(.secondary) }
                 }
+                if likes, let shaping { SongLikes(songs: shaping.songs, videoID: track.videoID) }
                 HStack(spacing: 6) {
                     DownloadedBadge(videoID: track.videoID)
                     Text(track.duration.map(timeText) ?? "")
@@ -94,10 +95,7 @@ struct SongTableRow: View {
         .background(background(isCurrent), in: .rect(cornerRadius: 7))
         .contentShape(.rect)
         .onTapGesture(perform: click)
-        .onHover { inside in
-            hovering = inside
-            if inside || groupedPointer?.row == rowID { groupedPointer?.row = inside ? rowID : nil }
-        }
+        .onHover { hovering = $0 }
         .contextMenu { menu.environment(\.playlistRowShaping, shaping.map { PlaylistRowShaping(songs: $0.songs,
                                                                                               chosen: $0.chosen,
                                                                                               showsKeys: true) }) }
@@ -127,11 +125,10 @@ struct SongTableRow: View {
         HStack(spacing: 0) {
             ForEach(Array(track.artists.enumerated()), id: \.offset) { n, artist in
                 if n > 0 { Text(", ") }
-                if let id = artist.browseID {
+                if let id = artist.browseID, let item = artist.artistItem {
                     Button(artist.name) { page?.wrappedValue = .artist(id) }
                         .buttonStyle(RowLinkStyle())
-                        .contextMenu { ArtistMenu(id: id) }
-                    SubscribedBadge(id: id)
+                        .contextMenu { LibraryMenu(item: item) }
                 } else {
                     Text(artist.name)
                 }
@@ -142,10 +139,10 @@ struct SongTableRow: View {
 
     /// The album's name, opening its page.
     @ViewBuilder private var albumLink: some View {
-        if let album = track.album, let id = album.browseID {
+        if let album = track.album, let id = album.browseID, let item = track.albumItem {
             Button(album.name) { page?.wrappedValue = .collection(id) }
                 .buttonStyle(RowLinkStyle())
-                .contextMenu { AlbumMenu(id: id) }
+                .contextMenu { LibraryMenu(item: item) }
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             Text(track.album?.name ?? "")

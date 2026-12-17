@@ -19,7 +19,7 @@ struct ButtonShelf: View {
                     Spacer()
                     if buttons.count > 8 {
                         Button(action: toggleExpanded) {
-                            Text(expanded ? "Show less" : "Show more")
+                            Text(expanded ? "Show less" : "See all")
                                 .font(.callout.weight(.semibold))
                                 .padding(.horizontal, 12)
                         }

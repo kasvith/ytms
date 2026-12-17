@@ -64,6 +64,8 @@ final class Account {
     let searches = RecentSearches()
     /// Save to Playlist: its Recent, which playlists hold a song, the banner after a change.
     @ObservationIgnored private(set) lazy var saver = PlaylistSaver(account: self)
+    /// The last change to each thing in the library, on its way or done: the next one to it waits (`setInLibrary`).
+    @ObservationIgnored var libraryEdits: [ShelfItem.ID: Task<Bool, Never>] = [:]
 
     init() { DiagnosticLog.shared.setSecrets(accounts.flatMap(\.secrets)) }
 
@@ -238,6 +240,16 @@ final class Account {
     /// A playlist YouTube Music no longer has (deleted elsewhere): out of the sidebar.
     func forgetPlaylist(_ browseID: String) {
         playlists.removeAll { $0.browseID == browseID }
+    }
+
+    /// Someone else's playlist, saved here or no longer: in the sidebar, or out of it. Out, it returns its place.
+    func list(_ playlist: PlaylistCard, _ isIn: Bool, at index: Int) -> LibraryIndex.Place? {
+        let was = playlists.firstIndex { $0.browseID == playlist.browseID }
+        if let was, !isIn {
+            return LibraryIndex.Place(item: .playlist(playlists.remove(at: was)), index: was)
+        }
+        if was == nil, isIn { playlists.insert(playlist, at: min(index, playlists.count)) }
+        return nil
     }
 
     /// Deletes one of the account's playlists, on YouTube Music too: it leaves the sidebar once YouTube Music says

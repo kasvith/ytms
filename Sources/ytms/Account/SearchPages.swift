@@ -20,7 +20,14 @@ struct SearchPages {
     }
 }
 
-/// Each preview leads to a scope that contains all of its matches.
+extension [MusicHit] {
+    /// A section before See all: one full row of cards, then the first five songs.
+    func closed(columns: Int) -> [MusicHit] {
+        Array(filter { $0.item.track == nil }.prefix(columns)) + filter { $0.item.track != nil }.prefix(5)
+    }
+}
+
+/// What's on this Mac already, by where it's from. Each leads to a scope that has all of its matches.
 struct SearchPreview: Identifiable {
     let context: SearchContext
     let hits: [MusicHit]
@@ -28,17 +35,13 @@ struct SearchPreview: Identifiable {
     let showAll: SearchContext?
     var id: SearchScope { context.scope }
 
-    static func sections(_ hits: [MusicHit], filter: SearchFilter?) -> [SearchPreview] {
-        let groups = Dictionary(grouping: hits) { hit -> SearchScope in
-            if hit.fromHistory { return .history }
-            return hit.inLibrary ? .library : .downloads
-        }
-        let limit = 5
-        return [SearchScope.library, .downloads, .history].compactMap { scope in
+    static func sections(_ hits: [MusicHit], filter: SearchFilter?, columns: Int) -> [SearchPreview] {
+        let groups = Dictionary(grouping: hits, by: \.source)
+        return SearchScope.local.compactMap { scope in
             guard let matches = groups[scope] else { return nil }
-            let context = SearchContext(scope: scope, filter: filter)
-            return SearchPreview(context: context, hits: Array(matches.prefix(limit)),
-                                 allHits: matches, showAll: matches.count > limit ? context : nil)
+            let context = SearchContext(scope: scope, filter: filter), closed = matches.closed(columns: columns)
+            return SearchPreview(context: context, hits: closed, allHits: matches,
+                                 showAll: matches.count > closed.count ? context : nil)
         }
     }
 }

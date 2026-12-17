@@ -193,10 +193,12 @@ import YTMKit
             row.image = pictures.next() ?? nil
             return row
         }
-        if !local.isEmpty {
-            let mixed = context.scope == .everywhere && local.contains { !$0.inLibrary || $0.fromHistory }
-            let heading = mixed ? String(localized: "Personal results") : context.localSectionTitle
-            sections.append(ItemSection(title: heading, items: local.map {
+        // Everywhere, under the same names as the results page has.
+        let groups = context.scope == .everywhere
+            ? SearchScope.local.map { source in (SearchContext(scope: source), local.filter { $0.source == source }) }
+            : [(context, local)]
+        for (context, hits) in groups where !hits.isEmpty {
+            sections.append(ItemSection(title: context.localSectionTitle, items: hits.map {
                 hitRow($0.item, downloaded: $0.downloaded)
             }))
         }

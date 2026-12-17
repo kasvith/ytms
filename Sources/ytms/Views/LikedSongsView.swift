@@ -74,6 +74,8 @@ struct CollectionHeader: View {
     /// The account's own playlist: who sees it, a pencil for Edit Details beside "…" (whose menu has it too, with
     /// Copy Link and Share), and YouTube Music's Sort menu at the row's end.
     var own: PlaylistSongs?
+    /// All Songs: the Group menu at the row's end, by date or not.
+    var groupsByDate: Binding<Bool>?
     /// The account's own playlist: Add Songs goes to the search under its songs.
     var addSongs: (() -> Void)?
     @Environment(Player.self) private var player
@@ -90,10 +92,7 @@ struct CollectionHeader: View {
                 .frame(width: 188, height: 188)
                 .clipShape(.rect(cornerRadius: 10))
                 .shadow(color: .black.opacity(0.3), radius: 20, y: 16)
-                .contextMenu {
-                    if case .album(let album) = origin { AlbumMenu(id: album.browseID) }
-                    if case .playlist(let playlist) = origin, own == nil { PlaylistMenu(playlist: playlist) }
-                }
+                .contextMenu { if let origin, own == nil { LibraryMenu(item: origin) } }
             VStack(alignment: .leading, spacing: 4) {
                 Text(kicker).font(.callout.weight(.semibold)).foregroundStyle(.secondary)
                 if let own {
@@ -107,7 +106,7 @@ struct CollectionHeader: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.tint)
                         .contextMenu {
-                            if let id = by.lazy.compactMap(\.browseID).first { ArtistMenu(id: id) }
+                            if let artist = by.lazy.compactMap(\.artistItem).first { LibraryMenu(item: artist) }
                         }
                 }
                 if own == nil {
@@ -149,8 +148,7 @@ struct CollectionHeader: View {
                             Button(downloaded ? "Remove Download" : "Download",
                                    systemImage: downloaded ? "trash" : "arrow.down.circle", action: toggleDownload)
                         }
-                        if case .album(let album) = origin { AlbumMenu(id: album.browseID) }
-                        if case .playlist(let playlist) = origin, own == nil { PlaylistMenu(playlist: playlist) }
+                        if let origin, own == nil { LibraryMenu(item: origin) }
                         if let own, let link = own.link {
                             Divider()
                             Button("Edit Details…", systemImage: "pencil") { editingDetails = true }
@@ -172,20 +170,13 @@ struct CollectionHeader: View {
                     .confirmsDeletion(of: own?.playlist, isPresented: $confirmingDelete) { _ in
                         page?.wrappedValue = .home
                     }
-                    if let own, !own.sorts.isEmpty {
-                        Spacer()
-                        Picker("Sort", selection: Bindable(own).sortChoice) {
-                            ForEach(own.sorts, id: \.self) { Text($0.title).tag(PlaylistSongs.SortChoice.server($0)) }
-                            Text("Most liked").tag(PlaylistSongs.SortChoice.mostLiked)
-                        }
+                    Spacer()
+                    viewMenu
                         .pickerStyle(.menu)
-                        .disabled(own.isSorting)
-                        .help("Top voted uses votes cast in this playlist.")
                         .fixedSize()
                         .controlSize(.regular)
                         .fontWeight(.regular)
                         .foregroundStyle(.secondary)
-                    }
                 }
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
@@ -195,6 +186,24 @@ struct CollectionHeader: View {
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// At the row's end: how the songs are ordered or grouped.
+    @ViewBuilder private var viewMenu: some View {
+        if let own, !own.sorts.isEmpty {
+            Picker("Sort", selection: Bindable(own).sortChoice) {
+                ForEach(own.sorts, id: \.self) { Text($0.title).tag(PlaylistSongs.SortChoice.server($0)) }
+                Text("Most liked").tag(PlaylistSongs.SortChoice.mostLiked)
+            }
+            .disabled(own.isSorting)
+            .help("Top voted goes by votes in this playlist, Most liked by likes on YouTube.")
+        } else if let groupsByDate {
+            Picker("Group", selection: groupsByDate) {
+                Text("None").tag(false)
+                Text("Date").tag(true)
+            }
+            .help("Date is when ytms first saw the song in your library.")
         }
     }
 

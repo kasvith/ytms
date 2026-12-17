@@ -201,16 +201,21 @@ extension MusicQueryTests {
 }
 
 extension MusicQueryTests {
-    @Test func personalPreviewsHaveIndependentLimitsAndScopes() {
-        let hits = (0..<7).map { index in
-            MusicHit(item: .playlist(PlaylistCard(browseID: "VL\(index)", title: "Match", subtitle: "", thumbnails: [])),
-                     inLibrary: index < 6, downloaded: true)
+    @Test func whatsYoursShowsARowOfCardsThenFiveSongs() {
+        func hit(_ n: Int, song: Bool, inLibrary: Bool = true) -> MusicHit {
+            let item: ShelfItem = song
+                ? .track(Track(videoID: "\(n)", title: "Match", artists: [], album: nil, duration: nil, thumbnails: [],
+                               isExplicit: false))
+                : .playlist(PlaylistCard(browseID: "VL\(n)", title: "Match", subtitle: "", thumbnails: []))
+            return MusicHit(item: item, inLibrary: inLibrary, downloaded: true)
         }
-        let sections = SearchPreview.sections(hits, filter: nil)
+        let hits = (0..<7).map { hit($0, song: false) } + (0..<7).map { hit($0, song: true) }
+            + [hit(9, song: false, inLibrary: false)]
+        let sections = SearchPreview.sections(hits, filter: nil, columns: 4)
         #expect(sections.map(\.id) == [.library, .downloads])
-        #expect(sections.first?.hits.map(\.id) == hits.prefix(5).map(\.id))
+        #expect(sections.first?.hits.map(\.id) == ["pVL0", "pVL1", "pVL2", "pVL3", "t0", "t1", "t2", "t3", "t4"])
         #expect(sections.first?.showAll == SearchContext(scope: .library))
-        #expect(sections.last?.showAll == nil)
-        #expect(SearchPreview.sections(hits, filter: .playlists).first?.showAll?.filter == .playlists)
+        #expect(sections.last?.showAll == nil, "all of it shows")
+        #expect(SearchPreview.sections(hits, filter: .playlists, columns: 4).first?.showAll?.filter == .playlists)
     }
 }

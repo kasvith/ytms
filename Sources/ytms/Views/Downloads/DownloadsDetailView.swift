@@ -138,10 +138,7 @@ struct DownloadsArtistRow: View {
                     .frame(width: 38, height: 38)
                     .clipShape(.circle)
                 VStack(alignment: .leading, spacing: 1) {
-                    HStack {
-                        Text(artist.name).fontWeight(.medium)
-                        SubscribedBadge(id: artist.id)
-                    }
+                    Text(artist.name).fontWeight(.medium)
                     let count = artist.videoIDs.count
                     Text(count == 1 ? "1 song" : "\(count) songs")
                         .font(.callout)
@@ -165,7 +162,9 @@ struct DownloadsArtistRow: View {
             .modifier(RowHighlight(cornerRadius: 7))
         }
         .buttonStyle(.plain)
-        .contextMenu { ArtistMenu(id: artist.id) }
+        .contextMenu {
+            LibraryMenu(item: .artist(ArtistCard(browseID: artist.id, name: artist.name, subtitle: "", thumbnails: [])))
+        }
     }
 }
 
@@ -207,7 +206,7 @@ struct DownloadsAlbumRow: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            AlbumMenu(id: album.id)
+            LibraryMenu(item: .downloadedAlbum(album.id, album.title, album.subtitle, album.artworkURL))
             if let explicit = album.explicitItem {
                 Button("Remove Download", systemImage: "trash") { downloads.remove(explicit) }
             }

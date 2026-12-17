@@ -42,7 +42,7 @@ struct ArtistHero: View {
                             Button("Radio", systemImage: "dot.radiowaves.left.and.right", action: startRadio)
                         }
                         if let channelID = artist.channelID {
-                            SubscribeButton(browseID: browseID, channelID: channelID,
+                            SubscribeButton(artist: artist.card(browseID), channelID: channelID,
                                             isSubscribed: artist.isSubscribed)
                                 .id(channelID)   // a fresh one for each artist, as the page is reused
                         }

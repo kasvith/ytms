@@ -99,7 +99,7 @@ extension SearchFilter {
         case .artist: .artists
         case .album: .albums
         case .playlist(let p): p.browseID.hasPrefix("MPSP") ? .podcasts : .playlists
-        case .track(let t): t.isEpisode ? .podcasts : (t.isVideo ? .videos : .songs)
+        case .track(let t): t.isEpisode == true ? .podcasts : (t.isVideo ? .videos : .songs)
         case .button: nil
         }
     }

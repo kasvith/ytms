@@ -18,17 +18,20 @@ final class LibraryIndex {
                 + (sections[.songs] ?? [])
         }
     }
+    /// The artists subscribed to (`UC…`).
     private(set) var subscribedIDs = Set<String>()
+    /// The songs and albums saved, by `ShelfItem.id`.
     private(set) var savedIDs = Set<String>()
     /// All of it, for search. Kept, as search asks on every key typed.
     private(set) var searchable: [ShelfItem] = []
     private(set) var failed: Set<LibrarySection> = []
     /// Prospective save timestamps for items observed arriving after an initial baseline snapshot.
     private(set) var savedDates: [String: Date] = [:]
-    // Keep listening history in memory only, scoped to the active account and Restricted Mode.
+    /// Nil until it has loaded. In memory only, and the account's own: it goes with it.
     var history: [HistorySection]?
     private var historyLoaded: Date?
 
+    /// For search, at most every five minutes; its own page asks each time (`force`).
     func loadHistory(force: Bool = false) async throws {
         if !force, let historyLoaded, Date.now.timeIntervalSince(historyLoaded) < 300 { return }
         let owner = directory
@@ -154,11 +157,41 @@ final class LibraryIndex {
         }
         sections[section] = unique
         loadedDates[section] = now
-        let datesSnapshot = datesChanged ? savedDates : nil
+        write(unique, to: section, in: directory, dates: datesChanged)
+    }
+
+    /// Something taken out of its section: the library's own copy of it, where it was, and when it was saved, if known.
+    struct Place {
+        let item: ShelfItem
+        let index: Int
+        var savedAt: Date?
+    }
+
+    /// Puts one thing in its section (first, or back in its `place`) or takes it out, without asking YouTube Music for
+    /// the whole library again. Out, it returns its place; nil if there was nothing to do.
+    @discardableResult
+    func set(_ item: ShelfItem, in section: LibrarySection, _ isIn: Bool, at place: Place? = nil) -> Place? {
+        guard let directory, var items = sections[section] else { return nil }
+        let index = items.firstIndex { $0.id == item.id }
+        guard isIn == (index == nil) else { return nil }
+        var was: Place?
+        if let index {
+            was = Place(item: items.remove(at: index), index: index, savedAt: savedDates.removeValue(forKey: item.id))
+        } else {
+            items.insert(item, at: min(place?.index ?? 0, items.count))
+            savedDates[item.id] = place == nil ? .now : place?.savedAt
+        }
+        sections[section] = items
+        write(items, to: section, in: directory, dates: true)
+        return was
+    }
+
+    private func write(_ items: [ShelfItem], to section: LibrarySection, in directory: URL, dates: Bool) {
+        let datesSnapshot = dates ? savedDates : nil
         disk.async {
             let url = directory.appending(path: section.rawValue)
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try? JSONEncoder().encode(unique).write(to: url, options: .atomic)
+            try? JSONEncoder().encode(items).write(to: url, options: .atomic)
             if let datesSnapshot {
                 let datesURL = directory.appending(path: "saved-dates.json")
                 try? JSONEncoder().encode(datesSnapshot).write(to: datesURL, options: .atomic)
@@ -213,11 +246,8 @@ enum LibraryFilter {
         var result = saved
         var seen = Set(saved.map(\.id))
         for item in songs {
-            guard let song = item.track, let album = song.album, let id = album.browseID,
-                  seen.insert("a" + id).inserted else { continue }
-            result.append(.album(AlbumCard(browseID: id, title: album.name, subtitle: item.subtitle,
-                                           artists: song.artists, thumbnails: song.thumbnails,
-                                           isExplicit: song.isExplicit)))
+            guard let album = item.track?.albumItem, seen.insert(album.id).inserted else { continue }
+            result.append(album)
         }
         return sorted(result, by: sortTitle)
     }

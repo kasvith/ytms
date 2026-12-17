@@ -112,7 +112,6 @@ struct RootView: View {
     @State private var submittedQuery = ""
     @State private var searchContext = SearchContext()
     @State private var searchFocusRequest = 0
-    @State private var clearingSearch = false
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
     @AppStorage("sidebarHoverReveal") private var sidebarHoverReveal = false
     @AppStorage("sidebarWidth") private var savedSidebarWidth = Double(RootView.minSidebarWidth)
@@ -151,12 +150,7 @@ struct RootView: View {
                     // when the deployment target is macOS 15, and focus stays where macOS put it.
                     .task(id: pageIdentity) {
                         await Task.yield()
-                        if clearingSearch {
-                            clearingSearch = false
-                            searchFocusRequest += 1
-                        } else {
-                            pageHasFocus = true
-                        }
+                        pageHasFocus = true
                     }
                     .linkDrop(.play, cornerRadius: 16)
                 if showsUpNext {
@@ -296,12 +290,6 @@ struct RootView: View {
             }
         }
         .onChange(of: selection) { _, page in page.remember() }
-        .onChange(of: query) { _, text in
-            if selection == .search, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                clearingSearch = !back.isEmpty
-                travel(from: &back, to: &forward)
-            }
-        }
         .onChange(of: account.identity) { old, new in
             // Another account: Home, and Back starts over (a page of the last one's may not be this one's).
             guard old != nil, new != nil else { return }
@@ -346,6 +334,7 @@ struct RootView: View {
 }
 
 private extension RootView {
+    /// A page as it was left: a search with its words, scope and filter.
     private struct Visit {
         let page: SidebarItem
         let query: String

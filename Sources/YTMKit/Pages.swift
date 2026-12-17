@@ -250,8 +250,8 @@ enum Pages {
         var result = Track(videoID: videoID, title: title, artists: artists, album: album, duration: duration,
                            thumbnails: thumbnails, isExplicit: explicit,
                            isVideo: type == "MUSIC_VIDEO_TYPE_OMV" || type == "MUSIC_VIDEO_TYPE_UGC")
-        result.isEpisode = type == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
-            || artists.contains { $0.browseID?.hasPrefix("MPSP") == true }
+        if type == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
+            || artists.contains(where: { $0.browseID?.hasPrefix("MPSP") == true }) { result.isEpisode = true }
         result.plays = plays
         return result
     }

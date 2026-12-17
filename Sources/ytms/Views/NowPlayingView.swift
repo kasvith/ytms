@@ -263,15 +263,12 @@ private struct PlayerColumn: View {
                     Text(player.current?.title ?? "Nothing playing")
                         .font(.system(size: (22 * scale).rounded(), weight: .bold))
                     // Their page, as in the design: Now Playing steps aside for it.
-                    HStack(spacing: 4) {
-                        Button(player.current?.artist ?? "", action: goToArtist)
-                            .buttonStyle(RowLinkStyle())
-                            .font(.system(size: (15 * scale).rounded()))
-                            .foregroundStyle(.secondary)
-                            .accessibilityHint("Shows the artist")
-                        if let id = player.current?.artistID { SubscribedBadge(id: id) }
-                    }
-                    .contextMenu { if let id = player.current?.artistID { ArtistMenu(id: id) } }
+                    Button(player.current?.artist ?? "", action: goToArtist)
+                        .buttonStyle(RowLinkStyle())
+                        .font(.system(size: (15 * scale).rounded()))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHint("Shows the artist")
+                        .contextMenu { if let artist = player.current?.artistItem { LibraryMenu(item: artist) } }
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)

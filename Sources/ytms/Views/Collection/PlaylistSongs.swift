@@ -20,37 +20,36 @@ final class PlaylistSongs {
     private var chosenSort: PlaylistSort?
     private(set) var isSorting = false
     private var sortReload: Int?
+    /// Most liked: by likes on YouTube, here only. YouTube Music has no such order.
     private(set) var sortsByLikes = false
-    /// What the like lookups have reached so far, for the status line: resolved and the playlist's total.
-    private(set) var likesProgress: (resolved: Int, total: Int)?
-    private(set) var likesUnavailable = false
-    /// Like counts, as saved in Application Support/ytms/like-counts.json: a count only drifts on the scale of
-    /// days, so a visit within a day of the last one costs no round trip. Seeded from the disk on init, written
-    /// back on every save; each count expires a day after it was fetched.
-    var likeCache = LikeCountCache()
-    private let likeCacheURL = URL.applicationSupportDirectory.appending(path: "ytms/like-counts.json")
-    /// The order shown under Most liked: rebuilt when the tracks, the mode or the cache change, so the view
-    /// reads an array instead of re-sorting on every UI invalidation.
+    /// Every count is in, as far as YouTube gives them. Only then do the songs go by them, all at once, so that no row
+    /// moves while it's being read.
+    private var likesSettled = false
+    /// While they're being counted: how many songs have theirs, of how many.
+    private(set) var likesProgress: (counted: Int, total: Int)?
+    /// Some couldn't be asked for (no connection, say): they're asked for again on the next visit.
+    private(set) var likesFailed = false
+    /// Read when Most liked is picked, saved after each count.
+    private(set) var likeCache = LikeCountCache()
+    @ObservationIgnored private let likeCacheURL: URL
+    /// The songs in the order shown. Kept, so the page doesn't sort them each time it draws.
     private(set) var displayedTracks: [Track] = []
 
-    init() {
-        likeCache = LikeCountCache.read(from: likeCacheURL)
-        displayedTracks = tracks
+    init(likeCacheURL: URL = .applicationSupportDirectory.appending(path: "ytms/like-counts.json")) {
+        self.likeCacheURL = likeCacheURL
     }
 
-    /// Under Most liked the songs go highest count first; each track's count is looked up once, and a track
-    /// without one (`Int.min`) lands below every counted one, in the page's order. Otherwise the page's own
-    /// order, untouched.
+    /// Under Most liked, the highest count first; songs without one go last, in the page's order. Otherwise the page's
+    /// own order.
     private func rebuildDisplayed() {
-        guard sortsByLikes else { displayedTracks = tracks; return }
-        let counts = likeCache.counts
-        displayedTracks = tracks
-            .enumerated()
-            .map { (index: $0.offset, count: counts[$0.element.videoID] ?? Int.min) }
+        guard sortsByLikes, likesSettled else { return displayedTracks = tracks }
+        displayedTracks = tracks.enumerated()
+            .map { (index: $0.offset, count: likeCache.entries[$0.element.videoID]?.count ?? -1) }
             .sorted { ($0.count, -$0.index) > ($1.count, -$1.index) }
             .map { tracks[$0.index] }
     }
 
+    /// The songs to count, each once; none unless Most liked is picked.
     var likeLookupIDs: [String] {
         sortsByLikes && canShape ? tracks.map(\.videoID).uniqued(by: \.self) : []
     }
@@ -341,6 +340,8 @@ extension PlaylistSongs {
                 rebuildDisplayed()
             case .mostLiked:
                 sortsByLikes = true
+                likeCache = .read(from: likeCacheURL)
+                likesSettled = likeLookupIDs.allSatisfy { likeCache.entries[$0] != nil }
                 rebuildDisplayed()
             }
         }
@@ -350,45 +351,43 @@ extension PlaylistSongs {
     /// Like lookups in flight at once, however long the playlist.
     private static let likeLookupWindow = 4
 
-    /// Fetches the counts the page's tracks don't have yet. The window slides: each time a lookup lands, the next
-    /// missing id starts, so a slow request never idles the other slots the way fixed batches did, and the page
-    /// reflows as each count lands rather than waiting for the slowest of a batch. A failed lookup (a dropped
-    /// connection, a rate limit) is tried once more at the end; the counts that aren't public aren't asked
-    /// again, and any track still without a count after that is what the banner's "some tracks" means.
-    func loadLikes() async {
+    /// Beside the playlist's length: how far the counting is, or that some didn't come.
+    var likesStatus: String? {
+        guard sortsByLikes else { return nil }
+        if let likesProgress {
+            return String(localized: "Counting likes, \(likesProgress.counted) of \(likesProgress.total)")
+        }
+        return likesFailed ? String(localized: "Some likes couldn’t be counted") : nil
+    }
+
+    /// Asks for the counts the songs don't have yet, then puts the songs in order, once. Ones that fail are tried once
+    /// more at the end. Leaving the page, or another sort, stops it, and what came is kept.
+    func loadLikes(_ lookUp: @escaping @Sendable (String) async throws -> YTMClient.LikeLookup = {
+        try await anonymousLikesClient.videoLikeLookup($0)
+    }) async {
         let ids = likeLookupIDs
-        guard !ids.isEmpty else { likesProgress = nil; return }
-        let anonymous = Self.anonymousLikesClient
-        let cached = likeCache.counts
-        let missing = ids.filter { cached[$0] == nil }
-        likesUnavailable = false
-        // What's already cached is resolved from the start; each landing adds one more.
-        var resolved = ids.count - missing.count
-        likesProgress = (resolved, ids.count)
-        var failed: [String] = []
-        // Saved once at the end, whatever the pass ended by: a landing writing the whole file would re-encode
-        // it thousands of times over on a long playlist.
-        defer { try? likeCache.write(to: likeCacheURL) }
-        await lookUpLikes(missing, anonymous: anonymous) { id, lookup in
-            resolved += 1
-            likesProgress = (resolved, ids.count)
-            if case .count(let count) = lookup { record(id, count) }
-            if case .failed = lookup { failed.append(id) }
-            // A count landing moves the order under Most liked as it arrives.
-            rebuildDisplayed()
-        }
-        guard !Task.isCancelled else { return }
-        // One more pass at the ones that failed; an unavailable count is YouTube's answer, not ours.
-        if !failed.isEmpty {
-            likesProgress = (ids.count - failed.count, ids.count)
-            await lookUpLikes(failed, anonymous: anonymous) { id, lookup in
-                if case .count(let count) = lookup { record(id, count) }
+        var missing = ids.filter { likeCache.entries[$0] == nil }
+        likesFailed = false
+        likesProgress = missing.isEmpty ? nil : (ids.count - missing.count, ids.count)
+        if !missing.isEmpty {
+            // Saved once, however it ends: each one writing the whole file would take a long playlist far longer.
+            defer { try? likeCache.write(to: likeCacheURL) }
+            for _ in 0..<2 where !missing.isEmpty && !Task.isCancelled {
+                await lookUpLikes(missing, lookUp) { id, lookup in
+                    switch lookup {
+                    case .count(let count): likeCache.entries[id] = .init(count: count, fetchedAt: .now)
+                    case .unavailable: likeCache.entries[id] = .init(count: nil, fetchedAt: .now)
+                    case .failed: return
+                    }
+                    likesProgress?.counted += 1
+                }
+                missing = missing.filter { likeCache.entries[$0] == nil }
             }
-            guard !Task.isCancelled else { return }
         }
-        let counts = likeCache.counts
-        likesUnavailable = ids.contains { counts[$0] == nil }
+        guard !Task.isCancelled else { return }   // the next one, or none, is in charge now
+        likesFailed = !missing.isEmpty
         likesProgress = nil
+        likesSettled = true
         rebuildDisplayed()
     }
 
@@ -398,7 +397,8 @@ extension PlaylistSongs {
     /// instead left children completing against a group being torn down, a use-after-free in the runtime's task
     /// completion (`__cxa_pure_virtual` in `AsyncTask::completeFuture`), which is what crashed the app under
     /// Most liked when the page's task was cancelled mid-load.
-    private func lookUpLikes(_ ids: [String], anonymous: YTMClient,
+    private func lookUpLikes(_ ids: [String],
+                             _ lookUp: @escaping @Sendable (String) async throws -> YTMClient.LikeLookup,
                              onResult: (String, YTMClient.LikeLookup) -> Void) async {
         var pending = ids
         await withTaskGroup(of: (String, YTMClient.LikeLookup).self) { group in
@@ -414,7 +414,7 @@ extension PlaylistSongs {
                     // awaits an actor is miscompiled under -O (Swift 6.4.2), and the release app aborted in
                     // `AsyncTask::completeFuture` (`__cxa_pure_virtual`) as the lookups landed.
                     let lookup: YTMClient.LikeLookup
-                    do { lookup = try await anonymous.videoLikeLookup(id) } catch { lookup = .failed }
+                    do { lookup = try await lookUp(id) } catch { lookup = .failed }
                     return (id, lookup)
                 }
             }
@@ -433,12 +433,5 @@ extension PlaylistSongs {
                 launch()
             }
         }
-    }
-
-    /// Saves a fetched count, stamped now, in memory; the file is written once at the end of the pass. The
-    /// ones already cached keep the day they were fetched. A count that can't be saved (a full disk, say) is
-    /// simply refetched next visit.
-    private func record(_ videoID: String, _ count: Int) {
-        likeCache.entries[videoID] = LikeCountCache.Entry(count: count, fetchedAt: .now)
     }
 }

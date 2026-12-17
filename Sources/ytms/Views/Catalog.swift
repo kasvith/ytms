@@ -105,22 +105,13 @@ extension ShelfItem: Identifiable {
 struct PageLink<Label: View>: View {
     let item: ShelfItem
     @ViewBuilder let label: Label
-    @Environment(Account.self) private var account
     @Environment(\.page) private var page
     @Environment(\.showsNowPlaying) private var showsNowPlaying
 
     var body: some View {
-        Button(action: open) {
-            label.overlay(alignment: .topLeading) {
-                if case .artist(let artist) = item, account.library.subscribedIDs.contains(artist.browseID) {
-                    SubscribedBadge(id: artist.browseID)
-                        .padding(5)
-                        .background(.regularMaterial, in: .circle)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .contextMenu { LibraryMenu(item: item) }
+        Button(action: open) { label }
+            .buttonStyle(.plain)
+            .contextMenu { LibraryMenu(item: item) }
     }
 
     private func open() {
@@ -272,7 +263,10 @@ struct TrackRow: View {
                     .fontWeight(.medium)
                     .foregroundStyle(isCurrent ? AnyShapeStyle(accent.accessibleText(for: colorScheme))
                                                : AnyShapeStyle(.primary))
-                TrackByline(track: track)
+                Text(([track.artists.map(\.name).joined(separator: ", ")] + [track.album?.name].compactMap { $0 })
+                        .joined(separator: " · "))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
             .lineLimit(1)
             Spacer(minLength: 8)
@@ -394,7 +388,7 @@ struct ShelfView: View {
                     .buttonBorderShape(.capsule)
                 } else if !isMixes, shelf.fullList != nil || hasMore || items.count > perRow {
                     Button(action: seeAll) {
-                        Text(unfolding == .open ? "Show less" : (shelf.fullList != nil ? "See all" : "Show more"))
+                        Text(unfolding == .open ? "Show less" : "See all")
                             .font(.callout.weight(.semibold))
                             .padding(.horizontal, 12)
                     }

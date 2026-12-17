@@ -3,7 +3,7 @@ import YTMKit
 
 struct AllSongsView: View {
     @Environment(Account.self) private var account
-    @State private var groupByDate = false
+    @AppStorage("groupsSongsByDate") private var groupByDate = false
     @State private var loading = false
     @State private var error: String?
     @State private var selection = RowSelection<SongRow.ID>()
@@ -20,12 +20,9 @@ struct AllSongsView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 CollectionHeader(kicker: "Library", title: "All Songs",
                                  art: tracks.first?.thumbnails.url(atLeast: 400),
-                                 summary: tracks.summary, tracks: tracks, source: "All Songs")
+                                 summary: tracks.summary, tracks: tracks, source: "All Songs",
+                                 groupsByDate: $groupByDate)
                     .padding(.bottom, 16)
-                Toggle("Group by date", isOn: $groupByDate)
-                    .toggleStyle(.checkbox)
-                    .padding(.bottom, 8)
-                    .onChange(of: groupByDate) { selection.clear() }
                 SongTable(tracks: tracks, source: "All Songs", selection: $selection, dateHeadings: headings)
             }
             .padding(.horizontal, 4)
@@ -33,6 +30,7 @@ struct AllSongsView: View {
         }
         .contentShape(.rect)
         .onTapGesture { selection.clear() }
+        .onChange(of: groupByDate) { selection.clear() }
         .pageStatus {
             if !account.isSignedIn {
                 ContentUnavailableView("Sign in to see your library", systemImage: "music.note",

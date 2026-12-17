@@ -135,7 +135,7 @@ struct SearchView: View {
     }
 
     @ViewBuilder private var everywhereContent: some View {
-        let previews = SearchPreview.sections(hits, filter: context.filter)
+        let previews = SearchPreview.sections(hits, filter: context.filter, columns: columns)
         let awaitsTop = loadingOnline && context.filter == nil && !hits.isEmpty
 
         if top != nil || awaitsTop { SearchTopResult(top: top) }
@@ -153,12 +153,15 @@ struct SearchView: View {
         }
 
         if let onlineError, !hits.isEmpty {
-            Label("YouTube Music unavailable — showing personal results", systemImage: "wifi.slash")
+            Label("Offline — showing results from your library, downloads and history", systemImage: "wifi.slash")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .help(onlineError)
         } else if loadingOnline, !awaitsTop, !hits.isEmpty {
-            ProgressView("Searching YouTube Music…").controlSize(.small)
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Searching YouTube Music…").font(.callout).foregroundStyle(.secondary)
+            }
         }
 
         let visible = Set(previews.flatMap(\.hits).map(\.id))
@@ -169,7 +172,7 @@ struct SearchView: View {
         hitSections(results)
         if let continuation = pages.continuation {
             if moreFailed {
-                Button("Retry loading more") { moreFailed = false }
+                Button("Couldn’t load more results. Try Again") { moreFailed = false }
             } else {
                 SearchFooter { await loadMore(continuation) }.id(continuation)
             }
@@ -202,7 +205,7 @@ struct SearchView: View {
                 let canExpand = context.scope == .everywhere
                 let expanded = canExpand && expandedGroups.contains(group.kind)
                 let data = expandedData[group.kind]
-                let shown = expanded ? (data?.hits ?? group.hits) : group.hits
+                let shown = expanded ? (data?.hits ?? group.hits) : group.hits.closed(columns: columns)
                 let seeAll = expanded && (data?.hasMore == true) ? target : nil
                 heading(group.title, canExpand: canExpand, expanded: expanded) {
                     toggleGroup(group)
@@ -219,13 +222,17 @@ struct SearchView: View {
     private func hitList(_ list: [MusicHit], seeAll: SearchContext? = nil, seeAllTitle: String = "",
                          isArtistGrid: Bool = false) -> some View {
         let tracks = list.compactMap(\.item.track)
-        let cards = list.filter { $0.item.track == nil }
+        let matches = list.filter { $0.item.track == nil }
+        let leadsOn = seeAll != nil && tracks.isEmpty
+        // With See all's card after them, whole rows.
+        let cards = leadsOn ? matches.prefix(max(1, (matches.count + 1) / columns) * columns - 1) : matches[...]
         if !cards.isEmpty {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 18), count: columns),
                       alignment: .leading, spacing: 18) {
                 ForEach(cards) { hit in
                     PageLink(item: hit.item) {
                         CardView(item: hit.item)
+                            .modifier(SubscribedBadge(item: hit.item))
                             .overlay(alignment: .topTrailing) {
                                 if hit.downloaded {
                                     Image(systemName: "arrow.down.circle.fill")
@@ -238,7 +245,7 @@ struct SearchView: View {
                             }
                     }
                 }
-                if let seeAll, tracks.isEmpty {
+                if let seeAll, leadsOn {
                     SearchSeeAllCard(title: seeAllTitle, isArtist: isArtistGrid) {
                         withAnimation(.smooth) { context = seeAll }
                     }
@@ -248,12 +255,14 @@ struct SearchView: View {
         if !tracks.isEmpty {
             LazyVStack(alignment: .leading, spacing: 4) {
                 ForEach(tracks, id: \.videoID) { track in
-                    Button { TrackActions.play(tracks, from: track, on: player) } label: {
-                        TrackRow(track: track)
+                    VStack(spacing: 4) {   // one view with its line: a lazy stack wants rows of one height
+                        Button { TrackActions.play(tracks, from: track, on: player) } label: {
+                            TrackRow(track: track)
+                        }
+                        .buttonStyle(.plain)
+                        .modifier(TrackActions(tracks: tracks, start: track))
+                        Divider()
                     }
-                    .buttonStyle(.plain)
-                    .modifier(TrackActions(tracks: tracks, start: track))
-                    Divider()
                 }
             }
             if let seeAll {
@@ -270,12 +279,12 @@ private extension SearchView {
             Spacer()
             if canExpand {
                 Button(action: toggle) {
-                    Text(expanded ? "Show less" : "Show more")
+                    Text(expanded ? "Show less" : "See all")
                         .font(.callout.weight(.semibold))
                         .padding(.horizontal, 12)
                 }
                 .buttonStyle(GlyphButtonStyle(size: 28, onGlass: true))
-                .accessibilityLabel(expanded ? "Show fewer results for \(title)" : "Show more results for \(title)")
+                .accessibilityLabel(expanded ? "Show fewer results for \(title)" : "See all results for \(title)")
             }
         }
     }
@@ -342,7 +351,8 @@ private extension SearchView {
             withAnimation(.smooth) { expandedData[kind] = ExpandedGroup(hits: merged, hasMore: hasMore) }
         } catch {
             if !Task.isCancelled {
-                withAnimation(.smooth) { expandedData[kind] = ExpandedGroup(hits: merged, hasMore: false) }
+                // What came shows, and See all leads to the page that says what's wrong and tries again.
+                withAnimation(.smooth) { expandedData[kind] = ExpandedGroup(hits: merged, hasMore: true) }
             }
         }
     }

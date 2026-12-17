@@ -45,13 +45,6 @@ import Testing
 }
 
 extension HistoryParsing {
-    @Test func libraryRemovalUsesOnlyTheRequestedSongsBookmark() throws {
-        let source = try fixture("history")
-        #expect(Pages.songRemoval(source, videoID: "fakeVideo02") == "FAKE_FEEDBACK_TOKEN_5")
-        #expect(Pages.songRemoval(source, videoID: "fakeVideo01") == nil)
-        #expect(Pages.songRemoval(source, videoID: "missing") == nil)
-    }
-
     @Test func albumUsesOnlyItsOwnPlayButton() throws {
         func response(_ id: String) -> JSON {
             let play: JSON = ["watchPlaylistEndpoint": ["playlistId": .string(id)]]

@@ -4,6 +4,9 @@ import YTMKit
 enum SearchScope: Hashable, Sendable {
     case everywhere, library, downloads, liked, history
 
+    /// Where a hit on this Mac can be from, in the order they're shown.
+    static let local: [SearchScope] = [.library, .downloads, .history]
+
     var label: String {
         switch self {
         case .history: String(localized: "History")
@@ -65,6 +68,8 @@ struct MusicHit: Identifiable, Sendable {
     let downloaded: Bool
     var fromHistory = false
     var id: String { item.id }
+    /// Which of `SearchScope.local` it's shown under.
+    var source: SearchScope { fromHistory ? .history : inLibrary ? .library : .downloads }
 }
 
 /// Scope limits the source. A category also limits the field searched to the displayed title or name.
