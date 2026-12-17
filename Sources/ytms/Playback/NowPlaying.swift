@@ -6,7 +6,7 @@ extension Player {
     /// Big enough for Control Center and notch apps, small enough to keep in memory.
     static let nowPlayingArtPixels = 600
     /// The current song's cover as Now Playing has it, and the song whose cover is on its way.
-    private static var nowPlayingArt: (videoID: String, image: CGImage)?
+    private static var nowPlayingArt: (videoID: String, art: MPMediaItemArtwork)?
     private static var fetchingArtFor: String?
 
     func registerRemoteCommands() {
@@ -30,17 +30,14 @@ extension Player {
         }
     }
 
-    func publishNowPlaying(queueChanged: Bool = false) {
+    func publishNowPlaying() {
         let center = MPNowPlayingInfoCenter.default()
-        guard let index, let item = current else {
+        guard let item = current else {
             center.nowPlayingInfo = nil
-            nowPlayingQueue?.publish(nil, to: center, queueChanged: true)
             center.playbackState = .stopped
             return
         }
         var info: [String: Any] = [
-            MPNowPlayingInfoPropertyPlaybackQueueIndex: index,
-            MPNowPlayingInfoPropertyPlaybackQueueCount: queue.count,
             MPMediaItemPropertyTitle: item.title,
             MPMediaItemPropertyArtist: item.artist,
             MPMediaItemPropertyPlaybackDuration: duration,
@@ -50,16 +47,12 @@ extension Player {
             MPNowPlayingInfoPropertyIsLiveStream: isLive   // Control Center shows it live, not a length
         ]
         if let album = item.album { info[MPMediaItemPropertyAlbumTitle] = album }
-        let cover = Self.nowPlayingArt.flatMap { $0.videoID == item.videoID ? $0.image : nil }
-        if let cover {
-            info[MPMediaItemPropertyArtwork] = Self.nowPlayingArtwork(cover)
+        if let cover = Self.nowPlayingArt, cover.videoID == item.videoID {
+            info[MPMediaItemPropertyArtwork] = cover.art
         } else {
             fetchNowPlayingArt(for: item)
         }
         center.nowPlayingInfo = info
-        nowPlayingQueue?.publish(.init(songs: queue, index: index, duration: duration, elapsed: position,
-                                       speed: sound.speed, playing: isPlaying, live: isLive, cover: cover),
-                                 to: center, queueChanged: queueChanged)
         center.playbackState = isPlaying ? .playing : .paused
     }
 
@@ -77,7 +70,7 @@ extension Player {
             if image == nil { image = await url.unboxed.coverImage(maxPixels: pixels) }
             guard let image else { return devLog("now playing: no cover from \(url.host() ?? "?")") }
             guard let self, self.current?.videoID == id else { return }
-            Self.nowPlayingArt = (id, image)
+            Self.nowPlayingArt = (id, Self.nowPlayingArtwork(image))
             self.publishNowPlaying()
         }
     }
