@@ -266,6 +266,7 @@ private struct PlayerColumn: View {
                         .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
+                .nowPlayingTooltip(showsError: false)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 SaveToPlaylistButton(song: player.current, answersShortcut: true)
                     .buttonStyle(GlyphButtonStyle(size: actionSize, onGlass: true))
