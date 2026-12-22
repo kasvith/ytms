@@ -19,6 +19,7 @@ extension QueueItem {
     init(_ track: Track) {
         self.init(videoID: track.videoID, title: track.title,
                   artist: track.artists.map(\.name).joined(separator: ", "),
+                  artists: track.artists.isEmpty ? nil : track.artists,
                   artistID: track.artists.lazy.compactMap(\.browseID).first,
                   albumID: track.album?.browseID, album: track.album?.name,
                   artworkURL: track.thumbnails.url(atLeast: 120),
@@ -30,7 +31,7 @@ extension Track {
     /// A queued song as a track, as far as the queue knows it: for dragging the one that's playing.
     init(_ item: QueueItem) {
         self.init(videoID: item.videoID, title: item.title,
-                  artists: [BrowseLink(name: item.artist, browseID: item.artistID)],
+                  artists: item.bylineArtists,
                   album: item.album.map { BrowseLink(name: $0, browseID: item.albumID) }, duration: item.duration,
                   thumbnails: item.artworkURL.map { [Thumbnail(url: $0, width: 120, height: 120)] } ?? [],
                   isExplicit: false, isVideo: item.isVideo)

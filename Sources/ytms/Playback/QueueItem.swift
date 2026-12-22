@@ -1,4 +1,5 @@
 import Foundation
+import YTMKit
 
 /// One song in the play queue: just enough to show it and to resolve its stream.
 struct QueueItem: Identifiable, Hashable, Sendable, Codable {
@@ -6,6 +7,9 @@ struct QueueItem: Identifiable, Hashable, Sendable, Codable {
     var videoID: String
     var title: String
     var artist: String
+    /// Each artist with their page, so that each name under the playing song opens its own. Nil in queues saved
+    /// before there was such a thing: `bylineArtists` falls back to `artist` and `artistID`.
+    var artists: [BrowseLink]?
     /// The first linked artist's page (`UC…`), for Go to Artist.
     var artistID: String?
     var albumID: String?
@@ -25,8 +29,8 @@ struct QueueItem: Identifiable, Hashable, Sendable, Codable {
 
     /// All but `id`, which is new each launch.
     private enum CodingKeys: String, CodingKey {
-        case videoID, title, artist, artistID, albumID, album, artworkURL, duration, isVideo, isAutoplay, isLive,
-             isEpisode
+        case videoID, title, artist, artists, artistID, albumID, album, artworkURL, duration, isVideo, isAutoplay,
+             isLive, isEpisode
     }
 
     /// A video's own 16:9 picture at 1280×720, whatever crop the list it came from showed.
