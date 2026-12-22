@@ -151,6 +151,7 @@ private struct PlaylistCoverCard: View {
 
     var body: some View {
         PageLink(item: .playlist(shown)) { CardView(item: .playlist(shown), lifts: false) }
+            .modifier(CardLinks(item: .playlist(shown), lifts: false))
             .overlay(alignment: .top) {
                 Color.clear
                     .aspectRatio(1, contentMode: .fit)   // the cover's place

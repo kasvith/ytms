@@ -88,11 +88,8 @@ struct ArtistVideos: View {
     }
 
     private func card(_ video: Track, in videos: [Track]) -> some View {
-        Button { play(video, in: videos) } label: {
-            CardView(item: .track(video), aspectRatio: 16 / 9)
-        }
-        .buttonStyle(.plain)
-        .modifier(TrackActions(tracks: videos, start: video))
+        CardButton(item: .track(video), aspectRatio: 16 / 9) { play(video, in: videos) }
+            .modifier(TrackActions(tracks: videos, start: video))
     }
 
     private func seeAll() {

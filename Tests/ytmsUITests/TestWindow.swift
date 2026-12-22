@@ -24,14 +24,17 @@ import Testing
 
     /// Runs `body` with a window on `library`, then puts the settings back and deletes what the app kept on disk.
     /// Without `animates`, every change is there at once: half a second less for each page opened. `tabsEverywhere` is
-    /// macOS's Keyboard navigation setting, whatever it is on this Mac.
+    /// macOS's Keyboard navigation setting, whatever it is on this Mac. With `linksCards`, the names on cards are links
+    /// as if the pointer had been on each.
     static func with(_ library: FakeYouTube.Library, size: NSSize = NSSize(width: 1280, height: 800),
                      scrollBars: NSScroller.Style = .legacy, signedIn: Bool = true,
-                     animates: Bool = false, tabsEverywhere: Bool = false, player: PlayerStyle = .toolbar,
+                     animates: Bool = false, tabsEverywhere: Bool = false, linksCards: Bool = false,
+                     player: PlayerStyle = .toolbar,
                      _ body: (TestWindow) async throws -> Void) async throws {
         ScrollBars.use(scrollBars)
         KeyboardNavigation.use(tabsEverywhere)
-        let window = try await TestWindow(library, size: size, signedIn: signedIn, animates: animates, style: player)
+        let window = try await TestWindow(library, size: size, signedIn: signedIn, animates: animates,
+                                          linksCards: linksCards, style: player)
         do { try await body(window) } catch {
             window.close()
             throw error
@@ -39,7 +42,7 @@ import Testing
         window.close()
     }
 
-    private init(_ library: FakeYouTube.Library, size: NSSize, signedIn: Bool, animates: Bool,
+    private init(_ library: FakeYouTube.Library, size: NSSize, signedIn: Bool, animates: Bool, linksCards: Bool,
                  style: PlayerStyle) async throws {
         URLProtocol.registerClass(FakeYouTube.self)
         FakeYouTube.library = library
@@ -62,6 +65,7 @@ import Testing
         let downloads = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
         let host = NSHostingView(rootView: RootView().environment(player).environment(account)
             .environment(Downloads(indexURL: downloads, folder: URL(filePath: "/Volumes/ytms-not-connected")))
+            .environment(\.alwaysLinksCards, linksCards)
             .transaction {
                 if !animates { ($0.animation, $0.disablesAnimations) = (nil, true) }
             })

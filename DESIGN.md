@@ -95,7 +95,7 @@ Look here before writing a new one. They're in `Sources/ytms/Views` unless a pat
 
 | For | Use |
 |---|---|
-| A shelf of cards with its heading | `ShelfView`, `CardView`, `PageLink` (Catalog.swift) |
+| A shelf of cards with its heading | `ShelfView`, `CardButton`, `CardView`, `PageLink` (Catalog.swift) |
 | A song in a list | `TrackRow` (Catalog.swift); in a playlist, `SongTable` (Collection/) |
 | A grid page, or any page whose height goes by its width | `SteadyScrollView`; why is in `AGENTS.md`, Pages of covers |
 | A bar the page scrolls under | `topBar` (Style.swift) |
@@ -106,9 +106,10 @@ Look here before writing a new one. They're in `Sources/ytms/Views` unless a pat
 | The song that's playing | `playingBars`, `EqualizerBars` (Style.swift) |
 | A floating surface | `PlayerSurface` (Settings/Preferences.swift) |
 | Who the playing song is by, each name a link | `NowPlayingByline`: "Artist, Artist • Album" |
+| A card to click, its artists' names links | `CardButton` (CardByline.swift): around `CardView`, plays or opens the page |
 | A tooltip | `TooltipPanel` (NowPlayingTooltip.swift): a card on `PlayerSurface`, after a second's rest, fading in |
 
-A title and the line under it that may be cut short (the player's) show whole in one tooltip over both, and
+A title and the line under it that may be cut short (a card's, the player's) show whole in one tooltip over both, and
 only when something is cut: `cutShortTooltip`, which makes nothing until the pointer is on them. Not SwiftUI's `.help`
 where the window draws while a song plays: its wait starts over at each frame, so it never shows. Names that are links
 aren't scrolled to show the rest: they'd move under the pointer.
