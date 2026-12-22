@@ -105,6 +105,7 @@ Look here before writing a new one. They're in `Sources/ytms/Views` unless a pat
 | A name that opens a page | `RowLinkStyle` (Collection/) |
 | The song that's playing | `playingBars`, `EqualizerBars` (Style.swift) |
 | A floating surface | `PlayerSurface` (Settings/Preferences.swift) |
+| Who the playing song is by, each name a link | `NowPlayingByline`: "Artist, Artist • Album" |
 
 Covers have 8 pt corners on a card and 5 pt in a row; artists are round; a video keeps its 16:9 picture. A vertical list
 doesn't snap (`.viewAligned` pulls a slow mouse wheel back), and a `LazyVStack` holds rows of one height only.

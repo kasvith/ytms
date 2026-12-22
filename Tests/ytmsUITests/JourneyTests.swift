@@ -95,6 +95,35 @@ extension WindowTests {
         }
     }
 
+    /// Under the playing song, each artist and the album open their own page, from the bar and from Now Playing, which
+    /// steps aside for it. A name YouTube Music doesn't link is text.
+    @Test(arguments: [PlayerStyle.bar, .sidebar]) func theSongsArtistsAndAlbumOpenTheirPages(style: PlayerStyle) async throws {
+        try await TestWindow.with(Self.small, player: style) { ytms in
+            let song = QueueItem(videoID: "song1", title: "Song 1", artist: "Artist A, Artist B, Artist C",
+                                 artists: [BrowseLink(name: "Artist A", browseID: "UCartistA"),
+                                           BrowseLink(name: "Artist B", browseID: "UCartistB"),
+                                           BrowseLink(name: "Artist C", browseID: nil)],
+                                 artistID: "UCartistA", albumID: "MPREb_albumOne", album: "Album One")
+            ytms.player.play([song])
+            try await ytms.settle()
+            #expect(try await !ytms.elements.all.contains { $0.label == "Artist C" && $0.role == "Button" })
+            #expect(try await ytms.elements.control("Artist B").help == "Shows the artist")
+            #expect(try await ytms.elements.control("Album One").help == "Shows the album")
+            #expect(NowPlayingByline.line(song) == "Artist A, Artist B, Artist C • Album One")
+
+            for (name, asked) in [("Artist B", "browse UCartistB"), ("Album One", "browse MPREb_albumOne")] {
+                try await ytms.press(name)
+                #expect(FakeYouTube.asked.contains(asked), "from the bar")
+            }
+
+            #expect(!FakeYouTube.asked.contains("browse UCartistA"))
+            try await ytms.press("Open Now Playing")
+            try await ytms.press("Artist A")
+            #expect(FakeYouTube.asked.contains("browse UCartistA"), "from Now Playing")
+            #expect(try await ytms.elements.all.contains { $0.label == "Liked Songs" }, "Now Playing stepped aside")
+        }
+    }
+
     /// Each click goes on to the next: off, all, one, off. In the bar and in Now Playing, which say so.
     @Test func repeatGoesRoundItsThreeStates() async throws {
         try await TestWindow.with(Self.small) { ytms in

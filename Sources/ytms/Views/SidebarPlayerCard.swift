@@ -20,7 +20,7 @@ struct SidebarPlayerCard: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(player.current?.title ?? "Nothing playing")
                         .font(.system(size: 12.5, weight: .semibold))
-                    Text(player.lastError ?? player.current?.artist ?? "")
+                    NowPlayingByline()
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                 }
