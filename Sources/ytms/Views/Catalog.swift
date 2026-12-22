@@ -162,25 +162,29 @@ struct CardView: View {
     var hidesSubtitle = false
     /// Off where something over the card lifts with it: then the two go in one `CardHover`.
     var lifts = true
+    /// A copy of the text, with links, is over it (`CardLinks`).
+    @Environment(\.cardTextIsCovered) private var isCovered
+
+    /// A wide card's title has two lines.
+    var titleLines: Int { aspectRatio > 1 ? 2 : 1 }
 
     var body: some View {
+        if lifts { card.modifier(CardHover()) } else { card.contentShape(.rect) }
+    }
+
+    private var card: some View {
         VStack(alignment: alignment, spacing: 5) {
             Color.clear
                 .aspectRatio(aspectRatio, contentMode: .fit)
                 .overlay { art }
                 .clipShape(item.isArtist ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 8)))
-            VStack(alignment: alignment, spacing: 5) {
-                // A wide card's title has two lines: episodes differ only at its end ("… 621 with Anyasa").
-                Text(item.title).fontWeight(.semibold).lineLimit(aspectRatio > 1 ? 2 : 1)
-                if !hidesSubtitle {
-                    Text(item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1).padding(.top, -3)
-                }
-            }
-            // As tall with one line as with two: a lazy grid of every video keeps guessing at rows that differ.
-            .frame(minHeight: aspectRatio > 1 ? 49 : nil, alignment: .top)
+            CardText(item: item, titleLines: titleLines, alignment: alignment, hidesSubtitle: hidesSubtitle)
+                .foregroundStyle(isCovered ? AnyShapeStyle(.clear) : AnyShapeStyle(.primary))
+                .alignmentGuide(.cardText) { $0[.top] }
+                // As tall with one line as with two: a lazy grid of every video keeps guessing at rows that differ.
+                .frame(minHeight: aspectRatio > 1 ? 49 : nil, alignment: .top)
         }
         .frame(width: size)
-        .modifier(CardHover(isOn: lifts))
     }
 
     @ViewBuilder private var art: some View {
@@ -226,6 +230,8 @@ struct CardView: View {
 /// Lifts a card a little under the pointer, with a springy settle.
 struct CardHover: ViewModifier {
     var isOn = true
+    /// Set once the pointer has been on the card.
+    var wasHovered: Binding<Bool>?
     @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -238,7 +244,10 @@ struct CardHover: ViewModifier {
             .scaleEffect(lifted ? 1.025 : 1)
             .offset(y: lifted ? -3 : 0)
             .animation(.spring(duration: 0.45, bounce: 0.4), value: hovering)
-            .onHover { hovering = $0 }
+            .onHover {
+                hovering = $0
+                if $0, let wasHovered, !wasHovered.wrappedValue { wasHovered.wrappedValue = true }
+            }
     }
 }
 
@@ -477,15 +486,10 @@ struct ShelfView: View {
             ForEach(unfolding == .closed ? Array(items.prefix(perRow)) : items) { item in
                 VStack {   // one view per item, whichever kind: keeps the lazy grid's fast path
                     if let track = item.track {
-                        Button {
-                            play(track, in: tracks)
-                        } label: {
-                            CardView(item: item, aspectRatio: wide ? 16 / 9 : 1)
-                        }
-                        .buttonStyle(.plain)
-                        .modifier(TrackActions(tracks: tracks, start: track))
+                        CardButton(item: item, aspectRatio: wide ? 16 / 9 : 1) { play(track, in: tracks) }
+                            .modifier(TrackActions(tracks: tracks, start: track))
                     } else {
-                        PageLink(item: item) { CardView(item: item) }
+                        CardButton(item: item)
                     }
                 }
             }

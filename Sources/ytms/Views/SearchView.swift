@@ -231,7 +231,7 @@ struct SearchView: View {
                       alignment: .leading, spacing: 18) {
                 ForEach(cards) { hit in
                     PageLink(item: hit.item) {
-                        CardView(item: hit.item)
+                        CardView(item: hit.item, lifts: false)
                             .modifier(SubscribedBadge(item: hit.item))
                             .overlay(alignment: .topTrailing) {
                                 if hit.downloaded {
@@ -244,6 +244,7 @@ struct SearchView: View {
                                 }
                             }
                     }
+                    .modifier(CardLinks(item: hit.item))
                 }
                 if let seeAll, leadsOn {
                     SearchSeeAllCard(title: seeAllTitle, isArtist: isArtistGrid) {

@@ -34,6 +34,28 @@ extension WindowTests {
         }
     }
 
+    /// A name under a card opens the artist and nothing else; the card itself still plays its song, or opens its album.
+    @Test func aCardsArtistOpensTheirPage() async throws {
+        try await TestWindow.with(Self.small, linksCards: true) { ytms in
+            func asked(_ page: String) -> Int { FakeYouTube.asked.filter { $0.hasPrefix("browse " + page) }.count }
+            try await ytms.press("Tamlyn Wessels", on: "explore")
+            #expect(asked("UC") == 1 && ytms.player.current == nil, "the artist, and the song didn't play")
+            try await ytms.press("Diep (Official Documentary), Tamlyn Wessels", on: "explore")
+            #expect(asked("UC") == 1 && ytms.player.current?.title == "Diep (Official Documentary)")
+
+            try await ytms.ask(["query": "queen"])
+            let queen = try #require(try await ytms.pageElements.all.first { $0.role == "Button" && $0.label == "Queen" })
+            #expect(queen.help == "Shows the artist")
+            queen.press()
+            try await ytms.settle()
+            #expect(asked("UC") == 2 && asked("MPREb_") == 0, "the album's artist, not the album")
+            try await ytms.ask(["query": "queen"])
+            try await ytms.pageElements.control("Bohemian Rhapsody (The Original Soundtrack), Album • Queen").press()
+            try await ytms.settle()
+            #expect(asked("UC") == 2 && asked("MPREb_") == 1)
+        }
+    }
+
     /// The pick reaches the page at once (with a dot in the setting's name, it didn't).
     @Test func sortingPlaylistsOrdersTheCovers() async throws {
         try await TestWindow.with(Self.small) { ytms in

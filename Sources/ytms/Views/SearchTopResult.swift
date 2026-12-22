@@ -11,13 +11,13 @@ struct SearchTopResult: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Top result").font(.title2.bold())
             if let top, let track = top.track {
-                Button { TrackActions.play([track], from: track, on: player) } label: {
-                    CardView(item: top, size: 180)
-                }
-                .buttonStyle(.plain)
-                .modifier(TrackActions(tracks: [track], start: track))
+                CardButton(item: top, size: 180) { TrackActions.play([track], from: track, on: player) }
+                    .modifier(TrackActions(tracks: [track], start: track))
             } else if let top {
-                PageLink(item: top) { CardView(item: top, size: 180).modifier(SubscribedBadge(item: top)) }
+                PageLink(item: top) {
+                    CardView(item: top, size: 180, lifts: false).modifier(SubscribedBadge(item: top))
+                }
+                .modifier(CardLinks(item: top))
             } else {
                 VStack(alignment: .leading, spacing: 5) {
                     RoundedRectangle(cornerRadius: 8).frame(width: 180, height: 180)
