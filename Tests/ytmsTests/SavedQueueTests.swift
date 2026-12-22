@@ -23,6 +23,24 @@ struct SavedQueueTests {
         #expect(try database.savedQueue() == nil, "nothing playing at quit: nothing to open on")
     }
 
+    /// Each of a song's artists comes back after a quit, so each name under it still opens its own page. A queue saved
+    /// before there was such a list links the names as one, to the first artist, as it always did.
+    @Test func eachArtistComesBack() throws {
+        let database = try AppDatabase()
+        let artists = [BrowseLink(name: "A", browseID: "UCa"), BrowseLink(name: "B", browseID: "UCb")]
+        let song = QueueItem(Track(videoID: "v", title: "T", artists: artists,
+                                   album: BrowseLink(name: "Al", browseID: "MPREb_al"), duration: 1, thumbnails: [],
+                                   isExplicit: false))
+        try database.saveQueue(SavedQueue(items: [song], index: 0, position: 0, source: nil))
+        let saved = try #require(try database.savedQueue()?.items.first)
+        #expect(saved.bylineArtists == artists && saved.albumID == "MPREb_al")
+
+        let older = try JSONDecoder().decode(QueueItem.self, from: Data(#"""
+            {"videoID":"v","title":"T","artist":"A, B","artistID":"UCa","isVideo":false,"isAutoplay":false}
+            """#.utf8))
+        #expect(older.bylineArtists == [BrowseLink(name: "A, B", browseID: "UCa")])
+    }
+
     /// A stream on air opens showing LIVE, before Play loads it, and stays so through the next quit.
     @Test func aLiveStreamOpensLive() throws {
         let database = try AppDatabase()
