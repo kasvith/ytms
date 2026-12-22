@@ -106,6 +106,12 @@ Look here before writing a new one. They're in `Sources/ytms/Views` unless a pat
 | The song that's playing | `playingBars`, `EqualizerBars` (Style.swift) |
 | A floating surface | `PlayerSurface` (Settings/Preferences.swift) |
 | Who the playing song is by, each name a link | `NowPlayingByline`: "Artist, Artist • Album" |
+| A tooltip | `TooltipPanel` (NowPlayingTooltip.swift): a card on `PlayerSurface`, after a second's rest, fading in |
+
+A title and the line under it that may be cut short (the player's) show whole in one tooltip over both, and
+only when something is cut: `cutShortTooltip`, which makes nothing until the pointer is on them. Not SwiftUI's `.help`
+where the window draws while a song plays: its wait starts over at each frame, so it never shows. Names that are links
+aren't scrolled to show the rest: they'd move under the pointer.
 
 Covers have 8 pt corners on a card and 5 pt in a row; artists are round; a video keeps its 16:9 picture. A vertical list
 doesn't snap (`.viewAligned` pulls a slow mouse wheel back), and a `LazyVStack` holds rows of one height only.

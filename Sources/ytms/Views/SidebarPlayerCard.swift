@@ -25,6 +25,7 @@ struct SidebarPlayerCard: View {
                         .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
+                .nowPlayingTooltip()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 SaveToPlaylistButton(song: player.current, arrowEdge: .top,
                                      answersShortcut: showsNowPlaying?.wrappedValue != true)

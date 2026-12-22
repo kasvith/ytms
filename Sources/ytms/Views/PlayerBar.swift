@@ -31,6 +31,7 @@ struct PlayerBar: View {
                         .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
+                .nowPlayingTooltip()
                 SaveToPlaylistButton(song: player.current, arrowEdge: .top,
                                      answersShortcut: showsNowPlaying?.wrappedValue != true)
                 LikeButton(videoID: player.current?.videoID)

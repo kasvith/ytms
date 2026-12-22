@@ -197,6 +197,24 @@ extension WindowTests {
         }
     }
 
+    /// The tooltip for a title or a line cut short: a panel that never takes a click or the focus, just above the view
+    /// it's for, and on screen whatever the view's place.
+    @Test func theTooltipSitsAboveItsViewOnScreen() {
+        let panel = TooltipPanel.makePanel()
+        #expect(!panel.canBecomeKey && !panel.canBecomeMain && panel.ignoresMouseEvents)
+        let (margin, gap) = (TooltipPanel.margin, TooltipPanel.gap)
+        let screen = NSRect(x: 0, y: 0, width: 1000, height: 800)
+        let size = CGSize(width: 200 + 2 * margin, height: 40 + 2 * margin)   // the card, and room for its shadow
+        func card(over box: NSRect) -> NSRect {
+            TooltipPanel.frame(size, over: box, on: screen).insetBy(dx: margin, dy: margin)
+        }
+        #expect(card(over: NSRect(x: 100, y: 100, width: 300, height: 40)) == NSRect(x: 100, y: 140 + gap, width: 200,
+                                                                                    height: 40), "just above it")
+        #expect(card(over: NSRect(x: 900, y: 100, width: 80, height: 40)).maxX == 996, "not off the right edge")
+        #expect(card(over: NSRect(x: 100, y: 760, width: 300, height: 30)).maxY == 760 - gap,
+                "below it, with no room above")
+    }
+
     /// Each click goes on to the next: off, all, one, off. In the bar and in Now Playing, which say so.
     @Test func repeatGoesRoundItsThreeStates() async throws {
         try await TestWindow.with(Self.small) { ytms in
