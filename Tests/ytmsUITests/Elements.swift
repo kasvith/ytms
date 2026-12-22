@@ -17,6 +17,8 @@ import Testing
     }
     var frame: NSRect { (object as? any NSAccessibilityElementProtocol)?.accessibilityFrame() ?? .zero }
     var value: String { ask(#selector(NSAccessibilityProtocol.accessibilityValue)).map { "\($0)" } ?? "" }
+    /// Its tooltip, or what VoiceOver adds after its name (`.help`, `.accessibilityHint`).
+    var help: String { string(#selector(NSAccessibilityProtocol.accessibilityHelp)) }
     var children: [Element] {
         let inOrder = ask(#selector(NSAccessibilityProtocol.accessibilityChildrenInNavigationOrder)) as? [NSObject]
         let children = inOrder ?? ask(#selector(NSAccessibilityProtocol.accessibilityChildren)) as? [NSObject]
