@@ -2,6 +2,33 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.27] - 2026-12-25
+
+### Features
+
+- Artists' and albums' names open their pages under the playing song and on cards (#51)
+
+### Bug Fixes
+
+- Opening a comment's replies no longer crashes ytms (#48)
+- The queue comes back after a crash, not only after Quit (#41)
+- A locked Keychain no longer signs you out, and a like that fails takes back only itself (#39)
+- Signing out removes the account's saved Home page at once, not a moment later (#49)
+- The music goes on past a song that won't play, a failed Autoplay request and a long pause (#40)
+- Songs no longer stay on YouTube's HLS until ytms is reopened when it refuses their files once (#44)
+- Downloads are kept when their drive is unplugged, or YouTube fails for a moment (#38)
+- Remove Download on an album's or a playlist's page takes its songs off the disk too
+- The music goes on when the first song Autoplay adds can't be played
+- After switching accounts, songs are no longer fetched as they were for the account before
+- Search and Downloads fit a narrow window with Up Next open, and the title bar's ends stay in it
+- An artist's page fits a narrow window with Up Next open, top and end included
+
+### Performance
+
+- Decoding a page's data from YouTube Music takes about a tenth of the time (#42)
+- Signed out, the first page after opening ytms no longer waits for music.youtube.com's; nor does the first song (#45)
+- Song lists scroll more smoothly (#43)
+
 ## [0.0.26] - 2026-12-17
 
 ### Features
