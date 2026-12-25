@@ -29,12 +29,12 @@ struct SongTableRow: View {
     var albums = true
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
-    @Environment(\.page) private var page
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     @AppStorage("accent") private var accent = AccentChoice.red
     @State private var hovering = false
-    /// Its "…" stays once shown: its menu can be open with the pointer gone from the row.
+    /// Its "…" stays once shown: its menu can be open with the pointer gone from the row. So do its links.
     @State private var wasHovered = false
 
     var body: some View {
@@ -66,8 +66,8 @@ struct SongTableRow: View {
                             .clipShape(.rect(cornerRadius: 4))
                         title(isCurrent)
                     })
-                    artistLinks.foregroundStyle(.secondary)
-                    if albums { albumLink.foregroundStyle(.secondary) }
+                    names(track.artists.nameParts)
+                    if albums { names(track.album.map { [NamePart(text: $0.name, item: track.albumItem)] } ?? []) }
                 }
                 if likes, let shaping { SongLikes(songs: shaping.songs, videoID: track.videoID) }
                 HStack(spacing: 6) {
@@ -103,7 +103,7 @@ struct SongTableRow: View {
         .background(background(isCurrent), in: .rect(cornerRadius: 7))
         .contentShape(.rect)
         .onTapGesture(perform: click)
-        .onHover {
+        .onRestingHover {
             hovering = $0
             if $0 { wasHovered = true }
         }
@@ -131,33 +131,16 @@ struct SongTableRow: View {
         TrackActions.play(tracks, from: track, on: player, source: source, origin: origin)
     }
 
-    /// Each artist's name, opening their page; one without a page is plain text.
-    private var artistLinks: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(track.artists.enumerated()), id: \.offset) { n, artist in
-                if n > 0 { Text(", ") }
-                if let id = artist.browseID, let item = artist.artistItem {
-                    Button(artist.name) { page?.wrappedValue = .artist(id) }
-                        .buttonStyle(RowLinkStyle())
-                        .contextMenu { LibraryMenu(item: item) }
-                } else {
-                    Text(artist.name)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    /// The names are links once the pointer has been over the row, or for who gets about without one. As links they
+    /// were a fifth of what a row costs to build, and a list that scrolls builds one or two each frame.
+    private var hasLinks: Bool {
+        wasHovered || voiceOver || switchControl || NSApp?.isFullKeyboardAccessEnabled == true
     }
 
-    /// The album's name, opening its page.
-    @ViewBuilder private var albumLink: some View {
-        if let album = track.album, let id = album.browseID, let item = track.albumItem {
-            Button(album.name) { page?.wrappedValue = .collection(id) }
-                .buttonStyle(RowLinkStyle())
-                .contextMenu { LibraryMenu(item: item) }
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            Text(track.album?.name ?? "")
-        }
+    private func names(_ parts: [NamePart]) -> some View {
+        NameLine(parts: parts, isLinked: hasLinks)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The title, for VoiceOver: a button that plays the song (as a double-click does), Select to choose the row

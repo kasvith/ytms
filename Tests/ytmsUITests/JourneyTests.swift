@@ -120,6 +120,54 @@ extension WindowTests {
         }
     }
 
+    /// Each of a song's artists, and its album, open their page. With Keyboard navigation on they're links from the start.
+    @Test func aRowsNamesOpenTheirPages() async throws {
+        try await TestWindow.with(Self.duets, tabsEverywhere: true) { ytms in
+            for (name, page) in [("Artist 2", "UCArtist 2"), ("Guest 2", "UCGuest 2"), ("Album", "MPREb_Album")] {
+                try await ytms.press(name, on: "liked")
+                #expect(FakeYouTube.asked.contains("browse " + page))
+            }
+        }
+    }
+
+    /// The row under the pointer has its "…", and its names are links; one that scrolled away under it isn't still marked
+    /// when it comes back.
+    @Test(.enabled("this macOS doesn't hear the pretend pointer") { await PretendPointer.isHeard() },
+          arguments: [false, true]) func aRowPointedAtShowsWhatItOffers(tabsEverywhere: Bool) async throws {
+        try await TestWindow.with(Self.duets, tabsEverywhere: tabsEverywhere) { ytms in
+            @MainActor func shown(_ role: String, _ name: String = "") async throws -> [String] {
+                try await ytms.pageElements.all.filter { $0.role == role && $0.label.hasPrefix(name) }.map { $0.label }
+            }
+            try await ytms.open("liked")
+            let links = try await shown("Button", "Artist "), menus = try await shown("MenuButton").count
+            #expect(links.isEmpty == !tabsEverywhere, "without it only text, for speed")
+            try await ytms.point(at: ytms.pageElements.control("Song 2"))
+            #expect(try await shown("Button", "Artist ") == (tabsEverywhere ? links : ["Artist 2"]),
+                    "\(ytms.pointerNews)")
+            #expect(try await shown("Button", "Guest ").contains("Guest 2"))
+            #expect(try await shown("MenuButton").count == menus + 1, "the row's …")
+
+            let page = try #require(ytms.page)
+            try await ytms.scroll(page, to: 1)
+            try await ytms.point(at: nil)
+            try await ytms.scroll(page, to: 0)
+            #expect(try await shown("MenuButton").count == menus)
+            try await ytms.press("Guest 2")
+            #expect(FakeYouTube.asked.contains("browse UCGuest 2"))
+        }
+    }
+
+    /// 200 liked songs of two artists each, "Artist 2, Guest 2", every name with a page.
+    private static let duets: FakeYouTube.Library = {
+        var made = library(of: 200)
+        made.liked = made.songs.enumerated().map { n, song in
+            var song = song
+            (song.artist, song.links) = ("Artist \(n + 1), Guest \(n + 1)", true)
+            return song
+        }
+        return made
+    }()
+
     /// In the narrowest window, Up Next open, the choices on Search and Downloads held the bar wider than the window.
     @Test func theBarFitsTheNarrowestWindow() async throws {
         try await TestWindow.with(Self.small, size: NSSize(width: 980, height: 700)) { ytms in
