@@ -229,20 +229,7 @@ struct SearchView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 18), count: columns),
                       alignment: .leading, spacing: 18) {
                 ForEach(cards) { hit in
-                    PageLink(item: hit.item) {
-                        CardView(item: hit.item)
-                            .modifier(SubscribedBadge(item: hit.item))
-                            .overlay(alignment: .topTrailing) {
-                                if hit.downloaded {
-                                    Image(systemName: "arrow.down.circle.fill")
-                                        .foregroundStyle(.white)
-                                        .padding(4)
-                                        .background(.black.opacity(0.6), in: .circle)
-                                        .padding(6)
-                                        .accessibilityLabel("Downloaded")
-                                }
-                            }
-                    }
+                    SearchHitCard(hit: hit)
                 }
                 if let seeAll, leadsOn {
                     SearchSeeAllCard(title: seeAllTitle, isArtist: isArtistGrid) {

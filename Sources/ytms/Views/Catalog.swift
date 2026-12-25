@@ -19,6 +19,7 @@ extension QueueItem {
     init(_ track: Track) {
         self.init(videoID: track.videoID, title: track.title,
                   artist: track.artists.map(\.name).joined(separator: ", "),
+                  artists: track.artists.isEmpty ? nil : track.artists,
                   artistID: track.artists.lazy.compactMap(\.browseID).first,
                   albumID: track.album?.browseID, album: track.album?.name,
                   artworkURL: track.thumbnails.url(atLeast: 120),
@@ -30,7 +31,7 @@ extension Track {
     /// A queued song as a track, as far as the queue knows it: for dragging the one that's playing.
     init(_ item: QueueItem) {
         self.init(videoID: item.videoID, title: item.title,
-                  artists: [BrowseLink(name: item.artist, browseID: item.artistID)],
+                  artists: item.bylineArtists,
                   album: item.album.map { BrowseLink(name: $0, browseID: item.albumID) }, duration: item.duration,
                   thumbnails: item.artworkURL.map { [Thumbnail(url: $0, width: 120, height: 120)] } ?? [],
                   isExplicit: false, isVideo: item.isVideo)
@@ -161,8 +162,11 @@ struct CardView: View {
     var alignment: HorizontalAlignment = .leading
     /// Hides the subtitle line (used for Library Artists when not sorted by Most songs).
     var hidesSubtitle = false
-    /// Off where something over the card lifts with it: then the two go in one `CardHover`.
-    var lifts = true
+    /// Its names are links (`CardLinks`), and what's cut short has its tooltip.
+    var links: LinkedNames?
+    /// Set once the button it's the label of has the keyboard.
+    var wasReached: Binding<Bool>?
+    @Environment(\.isFocused) private var isFocused
 
     var body: some View {
         VStack(alignment: alignment, spacing: 5) {
@@ -170,18 +174,31 @@ struct CardView: View {
                 .aspectRatio(aspectRatio, contentMode: .fit)
                 .overlay { art }
                 .clipShape(item.isArtist ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 8)))
-            VStack(alignment: alignment, spacing: 5) {
-                // A wide card's title has two lines: episodes differ only at its end ("… 621 with Anyasa").
-                Text(item.title).fontWeight(.semibold).lineLimit(aspectRatio > 1 ? 2 : 1)
+            if links == nil, aspectRatio == 1, !item.title.movesOnceRead, !item.subtitle.movesOnceRead {
+                // The same as below, for most cards until they're reached: each view more shows on a page of them.
+                Text(item.title).fontWeight(.semibold).lineLimit(1)
                 if !hidesSubtitle {
                     Text(item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1).padding(.top, -3)
                 }
+            } else {
+                VStack(alignment: alignment, spacing: 5) {
+                    // A wide card's title has two lines: episodes differ only at its end ("… 621 with Anyasa").
+                    Text(item.title).fontWeight(.semibold).lineLimit(aspectRatio > 1 ? 2 : 1)
+                        .helpWhereCut(item.title, isOn: links != nil)
+                    if !hidesSubtitle {
+                        NameText(line: item.subtitle, links: links)
+                            .font(.callout).foregroundStyle(.secondary).lineLimit(1).padding(.top, -3)
+                    }
+                }
+                // As tall with one line as with two: a lazy grid of every video keeps guessing at rows that differ.
+                .frame(minHeight: aspectRatio > 1 ? 49 : nil, alignment: .top)
             }
-            // As tall with one line as with two: a lazy grid of every video keeps guessing at rows that differ.
-            .frame(minHeight: aspectRatio > 1 ? 49 : nil, alignment: .top)
         }
         .frame(width: size)
-        .modifier(CardHover(isOn: lifts))
+        // Only the card's own frame takes the pointer (and clicks): its filled picture runs past it, invisibly once
+        // clipped, and stole the hover from the card before.
+        .contentShape(.rect)
+        .onChange(of: isFocused) { if $1 { wasReached?.wrappedValue = true } }
     }
 
     @ViewBuilder private var art: some View {
@@ -221,25 +238,6 @@ struct CardView: View {
             // A row's artist picture (the Library's) is at most 120 px: ask for the card's size.
             ArtworkView(url: item.isArtist ? url?.artwork(size: 400) : url)
         }
-    }
-}
-
-/// Lifts a card a little under the pointer, with a springy settle.
-struct CardHover: ViewModifier {
-    var isOn = true
-    @State private var hovering = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        let lifted = isOn && hovering && !reduceMotion
-        content
-            // Only the card's own frame takes the pointer (and clicks): its filled picture runs past
-            // it, invisibly once clipped, and stole the hover from the card before.
-            .contentShape(.rect)
-            .scaleEffect(lifted ? 1.025 : 1)
-            .offset(y: lifted ? -3 : 0)
-            .animation(.spring(duration: 0.45, bounce: 0.4), value: hovering)
-            .onRestingHover { hovering = $0 }
     }
 }
 
@@ -478,15 +476,12 @@ struct ShelfView: View {
             ForEach(unfolding == .closed ? Array(items.prefix(perRow)) : items) { item in
                 VStack {   // one view per item, whichever kind: keeps the lazy grid's fast path
                     if let track = item.track {
-                        Button {
-                            play(track, in: tracks)
-                        } label: {
-                            CardView(item: item, aspectRatio: wide ? 16 / 9 : 1)
+                        CardLinks(CardView(item: item, aspectRatio: wide ? 16 / 9 : 1)) { card in
+                            Button { play(track, in: tracks) } label: { card }.buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                         .modifier(TrackActions(tracks: tracks, start: track))
                     } else {
-                        PageLink(item: item) { CardView(item: item) }
+                        CardLinks(CardView(item: item)) { card in PageLink(item: item) { card } }
                     }
                 }
             }

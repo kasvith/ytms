@@ -150,7 +150,9 @@ private struct PlaylistCoverCard: View {
     private var showsPlay: Bool { hovering || focused || isStarting || voiceOver || switchControl }
 
     var body: some View {
-        PageLink(item: .playlist(shown)) { CardView(item: .playlist(shown), lifts: false) }
+        let item = ShelfItem.playlist(shown)
+        let links = wasHovered ? LinkedNames(parts: item.nameParts) : nil   // none has a page: for the tooltips
+        PageLink(item: item) { CardView(item: item, links: links, wasReached: $wasHovered) }
             .overlay(alignment: .top) {
                 Color.clear
                     .aspectRatio(1, contentMode: .fit)   // the cover's place
@@ -159,6 +161,7 @@ private struct PlaylistCoverCard: View {
                             playButton.padding(8)
                         }
                     }
+                    .animation(.spring(duration: 0.45, bounce: 0.4), value: hovering)   // it fades as the card lifts
             }
             .modifier(CardHover())
             .onRestingHover {

@@ -18,9 +18,9 @@ struct SidebarPlayerCard: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Open Now Playing")
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(player.current?.title ?? "Nothing playing")
-                        .font(.system(size: 12.5, weight: .semibold))
-                    Text(player.lastError ?? player.current?.artist ?? "")
+                    let title = player.current?.title ?? "Nothing playing"
+                    Text(title).font(.system(size: 12.5, weight: .semibold)).helpWhereCut(title)
+                    NowPlayingByline()
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                 }

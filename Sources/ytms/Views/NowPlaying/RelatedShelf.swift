@@ -17,11 +17,12 @@ struct RelatedShelf: View {
                 ForEach(shelf.items.prefix(6)) { item in   // three rows: an artist's shelf can hold 45
                     VStack {   // one view per item, whichever kind: keeps the lazy grid's fast path
                         if let track = item.track {
-                            Button { play(track) } label: { CardView(item: item) }
-                                .buttonStyle(.plain)
-                                .modifier(TrackActions(tracks: tracks, start: track))
+                            CardLinks(CardView(item: item)) { card in
+                                Button { play(track) } label: { card }.buttonStyle(.plain)
+                            }
+                            .modifier(TrackActions(tracks: tracks, start: track))
                         } else {
-                            PageLink(item: item) { CardView(item: item) }
+                            CardLinks(CardView(item: item)) { card in PageLink(item: item) { card } }
                         }
                     }
                 }

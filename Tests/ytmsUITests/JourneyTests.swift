@@ -59,6 +59,55 @@ extension WindowTests {
         }
     }
 
+    /// A name under a card opens the artist and nothing else; the card itself still plays its song, or opens its album.
+    /// The names are links once the pointer has been on the card.
+    @Test(.enabled("this macOS doesn't hear the pretend pointer") { await PretendPointer.isHeard() },
+          arguments: [false, true]) func aCardsArtistOpensTheirPage(tabsEverywhere: Bool) async throws {
+        let size = NSSize(width: 1280, height: 1200)
+        try await TestWindow.with(Self.small, size: size, tabsEverywhere: tabsEverywhere) { ytms in
+            func asked(_ page: String) -> Int { FakeYouTube.asked.filter { $0.hasPrefix("browse " + page) }.count }
+            let song = "Diep (Official Documentary), Tamlyn Wessels"
+            try await ytms.open("explore")
+            #expect(try await !ytms.pageElements.all.contains { $0.label == "Tamlyn Wessels" }, "not made with every card")
+            try await ytms.point(at: ytms.pageElements.control(song))
+            #expect(try await ytms.pageElements.all.contains { $0.label == "Tamlyn Wessels" }, "\(ytms.pointerNews)")
+            try await ytms.pageElements.control("Tamlyn Wessels").press()
+            try await ytms.settle()
+            #expect(asked("UC") == 1 && ytms.player.current == nil, "the artist, and the song didn't play")
+            try await ytms.press(song, on: "explore")
+            #expect(asked("UC") == 1 && ytms.player.current?.title == "Diep (Official Documentary)")
+
+            let album = "Bohemian Rhapsody (The Original Soundtrack), Album • Queen"
+            try await ytms.ask(["query": "queen"])
+            try await ytms.point(at: ytms.pageElements.control(album))
+            let queen = try #require(try await ytms.pageElements.all.first { $0.role == "Button" && $0.label == "Queen" })
+            #expect(queen.help == "Shows the artist")
+            queen.press()
+            try await ytms.settle()
+            #expect(asked("UC") == 2 && asked("MPREb_") == 0, "the album's artist, not the album")
+            try await ytms.ask(["query": "queen"])
+            try await ytms.pageElements.control(album).press()
+            try await ytms.settle()
+            #expect(asked("UC") == 2 && asked("MPREb_") == 1)
+        }
+    }
+
+    /// Without a pointer: Tab goes to the card, then to its artist, a link once the card has the keyboard.
+    @Test(.enabled("this macOS doesn't hear the pretend keyboard") { await KeyboardNavigation.isHeard() })
+    func tabReachesACardsArtist() async throws {
+        try await TestWindow.with(Self.small, tabsEverywhere: true) { ytms in
+            try await ytms.open("explore")
+            let card = "2TON x FATLINDA - DOPAMINE, 2TONoffical"
+            var reached: [String] = []
+            for _ in 0..<60 where reached.last != card { try await reached.append(ytms.tab()) }
+            try await reached.append(ytms.tab())
+            #expect(!FakeYouTube.asked.contains { $0.hasPrefix("browse UC") })
+            try await ytms.space()
+            #expect(FakeYouTube.asked.contains { $0.hasPrefix("browse UC") } && ytms.player.current == nil,
+                    "Tab went to \(reached), Space played \(ytms.player.current?.title ?? "nothing")")
+        }
+    }
+
     /// The pick reaches the page at once (with a dot in the setting's name, it didn't).
     @Test func sortingPlaylistsOrdersTheCovers() async throws {
         try await TestWindow.with(Self.small) { ytms in
@@ -167,6 +216,72 @@ extension WindowTests {
         }
         return made
     }()
+
+    /// Under the playing song, each artist and the album open their own page, from the bar and from Now Playing, which
+    /// steps aside for it. A name YouTube Music doesn't link is text.
+    @Test(arguments: [PlayerStyle.bar, .sidebar]) func theSongsArtistsAndAlbumOpenTheirPages(style: PlayerStyle) async throws {
+        try await TestWindow.with(Self.small, player: style) { ytms in
+            let song = QueueItem(videoID: "song1", title: "Song 1", artist: "Artist A, Artist B, Artist C",
+                                 artists: [BrowseLink(name: "Artist A", browseID: "UCartistA"),
+                                           BrowseLink(name: "Artist B", browseID: "UCartistB"),
+                                           BrowseLink(name: "Artist C", browseID: nil)],
+                                 artistID: "UCartistA", albumID: "MPREb_albumOne", album: "Album One")
+            ytms.player.play([song])
+            try await ytms.settle()
+            #expect(try await !ytms.elements.all.contains { $0.label == "Artist C" && $0.role == "Button" })
+            #expect(try await ytms.elements.control("Artist B").help == "Shows the artist")
+            #expect(try await ytms.elements.control("Album One").help == "Shows the album")
+
+            for (name, asked) in [("Artist B", "browse UCartistB"), ("Album One", "browse MPREb_albumOne")] {
+                try await ytms.press(name)
+                #expect(FakeYouTube.asked.contains(asked), "from the bar")
+            }
+
+            #expect(!FakeYouTube.asked.contains("browse UCartistA"))
+            try await ytms.press("Open Now Playing")
+            try await ytms.press("Artist A")
+            #expect(FakeYouTube.asked.contains("browse UCartistA"), "from Now Playing")
+            #expect(try await ytms.elements.all.contains { $0.label == "Liked Songs" }, "Now Playing stepped aside")
+        }
+    }
+
+    /// The names a line has no room for are still there for VoiceOver and the keyboard, and a click beside them isn't
+    /// theirs.
+    @Test func aNameCutOffIsStillReached() async throws {
+        try await TestWindow.with(Self.small, player: .sidebar) { ytms in
+            ytms.player.play([QueueItem(Self.song(by: ["Above & Beyond", "Richard Bedford", "Zoë Johnston"]))])
+            try await ytms.settle()
+            let names = try await ytms.elements.all.filter { $0.role == "Button" && $0.help == "Shows the artist" }
+            #expect(names.map { $0.label } == ["Above & Beyond", "Richard Bedford", "Zoë Johnston"])
+            try await ytms.press("Zoë Johnston")
+            #expect(FakeYouTube.asked.contains("browse UCZoë Johnston"))
+        }
+    }
+
+    /// All of what's cut short is in macOS's tooltip over it, also over a name that's a link; what fits has none.
+    @Test(.enabled("this macOS keeps its tooltips to itself") { await TestWindow.tellsTooltips() })
+    func theTooltipHasAllOfALineCutShort() async throws {
+        try await TestWindow.with(Self.small, player: .bar) { ytms in
+            let artists = ["Above & Beyond", "Richard Bedford", "Zoë Johnston"]
+            var song = Self.song(by: artists, title: "Letters from the Long Way Home, Live at the Harbour")
+            ytms.player.play([QueueItem(song)])
+            try await ytms.settle()
+            let line = artists.joined(separator: ", ") + " • Album"
+            #expect(try await ytms.tooltip(over: song.title) == song.title)
+            #expect(try await ytms.tooltip(over: "Above & Beyond") == line)
+
+            song = Self.song(by: ["ABBA"], title: "SOS")
+            ytms.player.play([QueueItem(song)])
+            try await ytms.settle()
+            #expect(try await ytms.tooltip(over: "SOS") == nil)
+            #expect(try await ytms.tooltip(over: "ABBA") == nil)
+        }
+    }
+
+    private static func song(by artists: [String], title: String = "Song") -> Track {
+        Track(videoID: title, title: title, artists: artists.map { BrowseLink(name: $0, browseID: "UC" + $0) },
+              album: BrowseLink(name: "Album", browseID: "MPREb_album"), duration: 200, thumbnails: [], isExplicit: false)
+    }
 
     /// In the narrowest window, Up Next open, the choices on Search and Downloads held the bar wider than the window.
     @Test func theBarFitsTheNarrowestWindow() async throws {

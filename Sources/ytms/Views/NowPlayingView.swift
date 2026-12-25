@@ -249,8 +249,6 @@ private struct PlayerColumn: View {
     let extras: SongExtras
     let systemColorScheme: ColorScheme
     @Environment(Player.self) private var player
-    @Environment(\.page) private var page
-    @Environment(\.showsNowPlaying) private var showsNowPlaying
 
     var body: some View {
         let scale = layout.controlScale
@@ -260,15 +258,12 @@ private struct PlayerColumn: View {
                              systemColorScheme: systemColorScheme)
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(player.current?.title ?? "Nothing playing")
-                        .font(.system(size: (22 * scale).rounded(), weight: .bold))
-                    // Their page, as in the design: Now Playing steps aside for it.
-                    Button(player.current?.artist ?? "", action: goToArtist)
-                        .buttonStyle(RowLinkStyle())
+                    let title = player.current?.title ?? "Nothing playing"
+                    Text(title).font(.system(size: (22 * scale).rounded(), weight: .bold)).helpWhereCut(title)
+                    // Their pages, as in the design: Now Playing steps aside for them.
+                    NowPlayingByline(showsError: false)
                         .font(.system(size: (15 * scale).rounded()))
                         .foregroundStyle(.secondary)
-                        .accessibilityHint("Shows the artist")
-                        .contextMenu { if let artist = player.current?.artistItem { LibraryMenu(item: artist) } }
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -305,11 +300,5 @@ private struct PlayerColumn: View {
                 .frame(width: layout.volumeWidth)
                 .fadesWhenIdle()
         }
-    }
-
-    private func goToArtist() {
-        guard let id = player.current?.artistID else { return }
-        showsNowPlaying?.wrappedValue = false
-        page?.wrappedValue = .artist(id)
     }
 }

@@ -64,6 +64,15 @@ extension BrowseLink {
 
 extension QueueItem {
     var artistItem: ShelfItem? { BrowseLink(name: artist, browseID: artistID).artistItem }
+
+    /// Each artist under the song: the saved list, or (in a queue older than it) the names as one, linked to the first.
+    var bylineArtists: [BrowseLink] {
+        if let artists, !artists.isEmpty { return artists }
+        return artist.isEmpty ? [] : [BrowseLink(name: artist, browseID: artistID)]
+    }
+
+    /// The album, for its menu: as a song row's, with what the queue knows.
+    var albumItem: ShelfItem? { Track(self).albumItem }
 }
 
 extension Track {

@@ -9,7 +9,7 @@ StaticText = Playing from Songs
 MenuButton
 Button "Track Info"
 StaticText = Song 1
-Button "Artist 1"
+StaticText = Artist 1
 Button "Save to Playlist"
 Button "Like"
 MenuButton

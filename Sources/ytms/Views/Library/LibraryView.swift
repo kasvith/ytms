@@ -121,10 +121,9 @@ struct LibraryView: View {
     private func cardGrid(_ list: [ShelfItem]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 142), spacing: 18)], alignment: .leading, spacing: 22) {
             ForEach(list) { item in
-                PageLink(item: item) {
-                    CardView(item: item,
-                             alignment: item.isArtist ? .center : .leading,
-                             hidesSubtitle: hidesArtistSubtitle)
+                CardLinks(CardView(item: item, alignment: item.isArtist ? .center : .leading,
+                                   hidesSubtitle: hidesArtistSubtitle)) { card in
+                    PageLink(item: item) { card }
                 }
             }
         }
