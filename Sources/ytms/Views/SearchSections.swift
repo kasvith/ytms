@@ -52,6 +52,30 @@ struct SearchSeeAllCard: View {
     }
 }
 
+/// A card among the results, with whether it's subscribed to or downloaded.
+struct SearchHitCard: View {
+    let hit: MusicHit
+
+    var body: some View {
+        CardLinks(CardView(item: hit.item)) { card in
+            PageLink(item: hit.item) {
+                card
+                    .modifier(SubscribedBadge(item: hit.item))
+                    .overlay(alignment: .topTrailing) {
+                        if hit.downloaded {
+                            Image(systemName: "arrow.down.circle.fill")
+                                .foregroundStyle(.white)
+                                .padding(4)
+                                .background(.black.opacity(0.6), in: .circle)
+                                .padding(6)
+                                .accessibilityLabel("Downloaded")
+                        }
+                    }
+            }
+        }
+    }
+}
+
 /// Groups mixed search hits into display sections for the "All" category.
 struct SearchHitGroup: Identifiable {
     typealias Kind = SearchFilter

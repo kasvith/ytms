@@ -72,13 +72,16 @@ extension TestWindow {
     /// Everything in the window. Asked from the top each time: a part of it only has elements once the window has.
     var elements: Element {
         get async throws {
-            Self.listening
-            let window = Element(object: window.contentView!)
-            _ = window.all.count
+            _ = Self.elements(in: window).all.count
             try await settle()
-            return window
+            return Self.elements(in: window)
         }
     }
+    static func elements(in window: NSWindow) -> Element {
+        listening
+        return Element(object: window.contentView!)
+    }
+
     /// What's on the page, without the bar and the sidebar.
     var pageElements: Element {
         get async throws {

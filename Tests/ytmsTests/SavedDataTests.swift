@@ -57,6 +57,16 @@ import YTMKit
         for page in [#"{"home":{}}"#, #"{"allSongs":{}}"#, #"{"collection":{"_0":"VL1"}}"#] { _ = try read(SidebarItem.self, page) }
     }
 
+    /// Each of a queued song's artists with their page, as 0.0.27 saves them. `song` above, saved without, still opens.
+    @Test func aQueuedSongsArtists() throws {
+        let song = try read(QueueItem.self, #"""
+            {"videoID":"v","title":"T","artist":"A, B","artists":[{"name":"A","browseID":"UCa"},{"name":"B"}],
+             "artistID":"UCa","isVideo":false,"isAutoplay":false}
+            """#)
+        #expect(song.artists == [BrowseLink(name: "A", browseID: "UCa"), BrowseLink(name: "B", browseID: nil)])
+        #expect(try read(QueueItem.self, Self.song).artists == nil)
+    }
+
     @Test func widgets() throws {
         _ = try read(WidgetSnapshot.self, #"""
             {"song":{"id":"v","title":"T","artist":"A"},"isPlaying":true,"position":0,"duration":1,"date":0,"upNext":[]}

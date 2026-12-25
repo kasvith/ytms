@@ -18,14 +18,13 @@ struct SidebarPlayerCard: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Open Now Playing")
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(player.current?.title ?? "Nothing playing")
-                        .font(.system(size: 12.5, weight: .semibold))
+                    let title = player.current?.title ?? "Nothing playing"
+                    Text(title).font(.system(size: 12.5, weight: .semibold)).helpWhereCut(title)
                     NowPlayingByline()
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
-                .nowPlayingTooltip()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 SaveToPlaylistButton(song: player.current, arrowEdge: .top,
                                      answersShortcut: showsNowPlaying?.wrappedValue != true)

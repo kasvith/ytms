@@ -258,15 +258,14 @@ private struct PlayerColumn: View {
                              systemColorScheme: systemColorScheme)
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(player.current?.title ?? "Nothing playing")
-                        .font(.system(size: (22 * scale).rounded(), weight: .bold))
+                    let title = player.current?.title ?? "Nothing playing"
+                    Text(title).font(.system(size: (22 * scale).rounded(), weight: .bold)).helpWhereCut(title)
                     // Their pages, as in the design: Now Playing steps aside for them.
                     NowPlayingByline(showsError: false)
                         .font(.system(size: (15 * scale).rounded()))
                         .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
-                .nowPlayingTooltip(showsError: false)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 SaveToPlaylistButton(song: player.current, answersShortcut: true)
                     .buttonStyle(GlyphButtonStyle(size: actionSize, onGlass: true))

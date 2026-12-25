@@ -25,13 +25,13 @@ struct PlayerBar: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Open Now Playing")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(player.current?.title ?? "Nothing playing").fontWeight(.semibold)
+                    let title = player.current?.title ?? "Nothing playing"
+                    Text(title).fontWeight(.semibold).helpWhereCut(title)
                     NowPlayingByline()
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
-                .nowPlayingTooltip()
                 SaveToPlaylistButton(song: player.current, arrowEdge: .top,
                                      answersShortcut: showsNowPlaying?.wrappedValue != true)
                 LikeButton(videoID: player.current?.videoID)

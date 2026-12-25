@@ -24,17 +24,14 @@ import Testing
 
     /// Runs `body` with a window on `library`, then puts the settings back and deletes what the app kept on disk.
     /// Without `animates`, every change is there at once: half a second less for each page opened. `tabsEverywhere` is
-    /// macOS's Keyboard navigation setting, whatever it is on this Mac. With `linksCards`, the names on cards are links
-    /// as if the pointer had been on each.
+    /// macOS's Keyboard navigation setting, whatever it is on this Mac.
     static func with(_ library: FakeYouTube.Library, size: NSSize = NSSize(width: 1280, height: 800),
                      scrollBars: NSScroller.Style = .legacy, signedIn: Bool = true,
-                     animates: Bool = false, tabsEverywhere: Bool = false, linksCards: Bool = false,
-                     player: PlayerStyle = .toolbar,
+                     animates: Bool = false, tabsEverywhere: Bool = false, player: PlayerStyle = .toolbar,
                      _ body: (TestWindow) async throws -> Void) async throws {
         ScrollBars.use(scrollBars)
         KeyboardNavigation.use(tabsEverywhere)
-        let window = try await TestWindow(library, size: size, signedIn: signedIn, animates: animates,
-                                          linksCards: linksCards, style: player)
+        let window = try await TestWindow(library, size: size, signedIn: signedIn, animates: animates, style: player)
         do { try await body(window) } catch {
             window.close()
             throw error
@@ -42,7 +39,7 @@ import Testing
         window.close()
     }
 
-    private init(_ library: FakeYouTube.Library, size: NSSize, signedIn: Bool, animates: Bool, linksCards: Bool,
+    private init(_ library: FakeYouTube.Library, size: NSSize, signedIn: Bool, animates: Bool,
                  style: PlayerStyle) async throws {
         URLProtocol.registerClass(FakeYouTube.self)
         FakeYouTube.library = library
@@ -65,7 +62,6 @@ import Testing
         let downloads = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
         let host = NSHostingView(rootView: RootView().environment(player).environment(account)
             .environment(Downloads(indexURL: downloads, folder: URL(filePath: "/Volumes/ytms-not-connected")))
-            .environment(\.alwaysLinksCards, linksCards)
             .transaction {
                 if !animates { ($0.animation, $0.disablesAnimations) = (nil, true) }
             })
@@ -78,6 +74,23 @@ import Testing
             await ytm.setAuth(nil)
         }
         try await settle()
+    }
+
+    /// A plain list in a window like it, with nothing of ytms in it: what a macOS lets a test at is asked of its rows.
+    static func plainList(_ row: @escaping (Int) -> some View) async -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800), styleMask: [.titled, .resizable],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let host = NSHostingView(rootView: ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(0..<200, id: \.self) { row($0).frame(maxWidth: .infinity).frame(height: 46) }
+            }
+        })
+        host.sizingOptions = []
+        window.contentView = host
+        window.layoutIfNeeded()
+        try? await Task.sleep(for: .milliseconds(100))
+        return window
     }
 
     private func close() {
@@ -135,6 +148,57 @@ import Testing
 
     /// For a test the pointer's news didn't reach: where it is, what's there, and who follows it.
     var pointerNews: String { window.contentView.map(PretendPointer.news) ?? "no view" }
+
+    /// Presses Space, for whatever has the keyboard.
+    func space() async throws {
+        KeyboardNavigation.type(" ", code: 49, in: window)
+        try await settle()
+    }
+
+    /// Presses Tab, and says what has the keyboard then.
+    func tab() async throws -> String {
+        KeyboardNavigation.take(window)
+        KeyboardNavigation.type("\t", code: 48, in: window)
+        _ = try await elements
+        return Self.hasKeyboard(in: window)
+    }
+
+    /// The label of what has the keyboard.
+    static func hasKeyboard(in window: NSWindow) -> String {
+        guard let focused = window.firstResponder as? NSView else { return "" }
+        let place = window.convertToScreen(focused.convert(focused.bounds, to: nil))
+        return elements(in: window).all.last {
+            abs($0.frame.midX - place.midX) < 2 && abs($0.frame.midY - place.midY) < 2 && !$0.label.isEmpty
+        }?.label ?? ""
+    }
+
+    /// SwiftUI's own keeper of a window's tooltips, asked as AppKit asks it once the pointer has rested. Not public.
+    private static let tooltips = NSSelectorFromString("_dynamicToolTipManager")
+    private static let tooltipAt = NSSelectorFromString("dynamicToolTipStringAtPoint:trackingRect:")
+    static func tellsTooltips() async -> Bool {
+        let window = await plainList { n in Text(verbatim: "Row \(n)").help(Text(verbatim: "All of row \(n)")) }
+        let tooltip = try? tooltip(over: "Row 5", in: window)
+        window.close()
+        return isCovered(tooltip == "All of row 5", "the tooltips of what's cut short")
+    }
+
+    /// The tooltip macOS shows once the pointer has rested on the first thing that says `text`.
+    func tooltip(over text: String) async throws -> String? {
+        _ = try await elements
+        return try Self.tooltip(over: text, in: window)
+    }
+
+    private static func tooltip(over text: String, in window: NSWindow) throws -> String? {
+        let element = try #require(elements(in: window).all.first { $0.label == text || $0.value == text }, "\(text) isn't there")
+        guard let view = window.contentView, view.responds(to: tooltips),
+              let manager = view.perform(tooltips)?.takeUnretainedValue() as? NSObject, manager.responds(to: tooltipAt)
+        else { return nil }
+        let ask = unsafeBitCast(manager.method(for: tooltipAt), to: (@convention(c) (
+            AnyObject, Selector, NSPoint, UnsafeMutablePointer<NSRect>?) -> AnyObject?).self)
+        let place = window.convertPoint(fromScreen: NSPoint(x: element.frame.midX, y: element.frame.midY))
+        var area = NSRect.zero
+        return ask(manager, tooltipAt, view.convert(place, from: nil), &area) as? String
+    }
 
     struct NeverSettles: Error { let window: NSSize, page: NSSize }
 
@@ -195,8 +259,71 @@ import Testing
 
     static func use(_ on: Bool) {
         replaced
-        isOn = on
+        (isOn, window) = (on, nil)
     }
+
+    /// The window Tab moves in, as if it were in front, which it never is: SwiftUI has no focus in any other.
+    private static weak var window: NSWindow? { didSet { inFront } }
+    private static let inFront: Void = {
+        func answer(_ type: AnyClass, _ getter: String, _ block: Any) {
+            guard let method = class_getInstanceMethod(type, NSSelectorFromString(getter)) else { return }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        }
+        let isActive: @convention(block) (AnyObject) -> Bool = { _ in MainActor.assumeIsolated { window != nil } }
+        let keyWindow: @convention(block) (AnyObject) -> AnyObject? = { _ in MainActor.assumeIsolated { window } }
+        let isKey: @convention(block) (AnyObject) -> Bool = {
+            let asked = ObjectIdentifier($0)
+            return MainActor.assumeIsolated { window.map { ObjectIdentifier($0) } == asked }
+        }
+        answer(NSApplication.self, "isActive", isActive)
+        answer(NSApplication.self, "keyWindow", keyWindow)
+        answer(NSWindow.self, "isKeyWindow", isKey)
+    }()
+
+    static func take(_ new: NSWindow) {
+        guard window !== new else { return }
+        window = new
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: new)
+        new.makeFirstResponder(new.contentView)
+    }
+
+    static func type(_ key: String, code: UInt16, in window: NSWindow) {
+        for kind in [NSEvent.EventType.keyDown, .keyUp] {
+            guard let event = NSEvent.keyEvent(with: kind, location: .zero, modifierFlags: [], timestamp: 0,
+                                               windowNumber: window.windowNumber, context: nil, characters: key,
+                                               charactersIgnoringModifiers: key, isARepeat: false, keyCode: code)
+            else { continue }
+            window.sendEvent(event)
+        }
+    }
+
+    /// Whether Tab and Space work in a plain list on this macOS, asked as `PretendPointer.isHeard` is.
+    static func isHeard() async -> Bool {
+        final class Heard { var rows: [Int] = [] }
+        let heard = Heard()
+        use(true)
+        let window = await TestWindow.plainList { n in Button(String("Row \(n)")) { heard.rows.append(n) } }
+        take(window)
+        var reached: [String] = []
+        for _ in 0..<3 {
+            type("\t", code: 48, in: window)
+            try? await Task.sleep(for: .milliseconds(100))
+            reached.append(TestWindow.hasKeyboard(in: window))
+        }
+        type(" ", code: 49, in: window)
+        try? await Task.sleep(for: .milliseconds(100))
+        use(false)
+        window.close()
+        let isHeard = reached == ["Row 0", "Row 1", "Row 2"] && heard.rows == [2]
+        if !isHeard { print("Tab reached \(reached), and Space pressed \(heard.rows)") }
+        return isCovered(isHeard, "what Tab reaches on cards")
+    }
+}
+
+/// Says in the log what's left out where macOS doesn't let a test at it: GitHub's isn't the one here.
+func isCovered(_ isCovered: Bool, _ what: String) -> Bool {
+    if !isCovered { print("NOT COVERED on this macOS: \(what)") }
+    return isCovered
 }
 
 /// The pointer as a window hears of it, with the real one left alone: a window off screen never gets it.
@@ -284,8 +411,7 @@ final class PretendPointer: NSEvent {
         }
         move(to: nil, in: view)
         window.close()
-        if !heard.pointer { print("NOT COVERED on this macOS: what rows and cards show under the pointer") }
-        return heard.pointer
+        return isCovered(heard.pointer, "what rows and cards show under the pointer")
     }
 }
 
