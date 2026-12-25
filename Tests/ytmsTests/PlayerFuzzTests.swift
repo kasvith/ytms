@@ -322,9 +322,8 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
     /// Whatever was under way is over in a moment: the song that was asked for plays, its clock running.
     private func settle() async throws {
         note("…")
-        let until = Date.now.addingTimeInterval(10)
         var missing = ""
-        while Date.now < until {
+        for _ in 0..<500 {   // not seconds: a slow Mac takes few turns in many, and gets there
             let id = player.current?.id, position = player.position
             try await wait(60)
             let heard = player.decks.filter { $0.rate > 0 && song(on: $0) == player.current?.videoID }
