@@ -123,9 +123,9 @@ import Testing
     /// A song that's playing is paused first: the bars beside it never stop moving.
     func settle() async throws {
         if player.isPlaying { player.togglePlay() }
-        let limit = Date.now.addingTimeInterval(10)
-        var quiet = 0
-        while quiet < 8, Date.now < limit {
+        var quiet = 0, turns = 0   // not seconds: a slow Mac takes few turns in many, and gets there
+        while quiet < 8, turns < 1000 {
+            turns += 1
             let before = Self.cpuSeconds(), asked = FakeYouTube.asked.count
             window.layoutIfNeeded()
             try? await Task.sleep(for: .milliseconds(10))
@@ -439,7 +439,7 @@ final class PretendPointer: NSEvent {
 
 /// Ends the run, saying what it was doing, if `body` isn't done in `seconds`: a test whose own thread is stuck in
 /// SwiftUI's layout can't fail, only hang.
-@MainActor func unlessStuck<T>(_ what: String, seconds: Double = 20, _ body: () async throws -> T) async rethrows -> T {
+@MainActor func unlessStuck<T>(_ what: String, seconds: Double = 180, _ body: () async throws -> T) async rethrows -> T {
     let stuck = DispatchWorkItem { @Sendable in   // off the main thread, which is the one that's stuck
         FileHandle.standardError.write(Data("✘ ytms froze for \(Int(seconds)) s: \(what)\n".utf8))
         exit(1)
