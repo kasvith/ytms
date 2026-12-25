@@ -139,13 +139,19 @@ import Testing
             PretendPointer.move(to: nil, in: view)
             return try await settle()
         }
-        var place = window.convertPoint(fromScreen: NSPoint(x: element.frame.midX, y: element.frame.midY))
-        // macOS 26 leaves the page's leading margin out of where its elements are: that's on the sidebar.
-        if #unavailable(macOS 27) { place.x += page?.contentInsets.left ?? 0 }
+        let place = Self.middle(of: element, on: page, in: window)
         for step in (0..<4).reversed() {
             PretendPointer.move(to: NSPoint(x: place.x - Double(step), y: place.y), in: view)
             try await settle()
         }
+    }
+
+    /// The middle of an element, in the window; `page` is what scrolls, for one that's on it.
+    private static func middle(of element: Element, on page: NSScrollView? = nil, in window: NSWindow) -> NSPoint {
+        var place = window.convertPoint(fromScreen: NSPoint(x: element.frame.midX, y: element.frame.midY))
+        // macOS 26 leaves the page's leading margin out of where its elements are: that's on the sidebar.
+        if #unavailable(macOS 27) { place.x += page?.contentInsets.left ?? 0 }
+        return place
     }
 
     /// For a test the pointer's news didn't reach: where it is, what's there, and who follows it.
@@ -162,16 +168,19 @@ import Testing
         KeyboardNavigation.take(window)
         KeyboardNavigation.type("\t", code: 48, in: window)
         _ = try await elements
-        return Self.hasKeyboard(in: window)
+        return Self.hasKeyboard(in: window, page: page)
     }
 
-    /// The label of what has the keyboard.
-    static func hasKeyboard(in window: NSWindow) -> String {
+    /// The label of what has the keyboard: of what's where it is.
+    static func hasKeyboard(in window: NSWindow, page: NSScrollView? = nil) -> String {
         guard let focused = window.firstResponder as? NSView else { return "" }
-        let place = window.convertToScreen(focused.convert(focused.bounds, to: nil))
-        return elements(in: window).all.last {
-            abs($0.frame.midX - place.midX) < 2 && abs($0.frame.midY - place.midY) < 2 && !$0.label.isEmpty
-        }?.label ?? ""
+        let place = focused.convert(NSPoint(x: focused.bounds.midX, y: focused.bounds.midY), to: nil)
+        func isThere(_ element: Element, on page: NSScrollView? = nil) -> Bool {
+            let its = middle(of: element, on: page, in: window)
+            return abs(its.x - place.x) < 2 && abs(its.y - place.y) < 2 && !element.label.isEmpty
+        }
+        let found = page.flatMap { page in Element(object: page).all.last { isThere($0, on: page) } }
+        return (found ?? elements(in: window).all.last { isThere($0) })?.label ?? ""
     }
 
     /// SwiftUI's own keeper of a window's tooltips, asked as AppKit asks it once the pointer has rested. Not public.
@@ -197,9 +206,8 @@ import Testing
         else { return nil }
         let ask = unsafeBitCast(manager.method(for: tooltipAt), to: (@convention(c) (
             AnyObject, Selector, NSPoint, UnsafeMutablePointer<NSRect>?) -> AnyObject?).self)
-        let place = window.convertPoint(fromScreen: NSPoint(x: element.frame.midX, y: element.frame.midY))
         var area = NSRect.zero
-        return ask(manager, tooltipAt, view.convert(place, from: nil), &area) as? String
+        return ask(manager, tooltipAt, view.convert(middle(of: element, in: window), from: nil), &area) as? String
     }
 
     struct NeverSettles: Error { let window: NSSize, page: NSSize }
