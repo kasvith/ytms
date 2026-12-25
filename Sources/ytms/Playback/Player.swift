@@ -256,8 +256,14 @@ extension Player {
             Task { @MainActor in   // superseded or done, either way over
                 guard let self, let deck, self.decks[n] === deck else { return }
                 self.seeking[n] -= 1
-                // Back from the song's end, where the deck stopped.
-                if n == self.active, self.isPlaying, deck.currentItem != nil, deck.rate == 0 { deck.play() }
+                guard n == self.active, self.isPlaying, deck.rate == 0, let item = deck.currentItem else { return }
+                // It stopped at the song's end. Sought back from there, it plays on. Still there, the song is over, and
+                // `itemEnded` took it for a seek back: told to play, a deck that has ended does nothing.
+                if let end = self.length(of: item), deck.currentTime().seconds > end - 0.1 {
+                    self.itemEnded(ObjectIdentifier(item))
+                } else {
+                    deck.play()
+                }
             }
         }
         position = seconds
