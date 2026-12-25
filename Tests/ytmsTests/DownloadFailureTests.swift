@@ -66,9 +66,7 @@ struct DownloadFailureTests {
     private let album = DownloadItem(id: "MPREb_1", kind: .album, title: "Album", subtitle: "", videoIDs: [])
 
     private func finish(_ downloads: Downloads) async {
-        // By turns, not by the clock: in the whole run the main thread is shared with every other test.
-        for _ in 0..<5000 where !downloads.progress.isEmpty { try? await Task.sleep(for: .milliseconds(2)) }
-        #expect(downloads.progress.isEmpty, "still downloading")
+        try? await wait { downloads.progress.isEmpty }
     }
 
     /// With its drive unplugged, every song was fetched whole at each launch, and thrown away.

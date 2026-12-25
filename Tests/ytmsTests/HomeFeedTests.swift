@@ -17,9 +17,9 @@ import YTMKit
         defer { try? FileManager.default.removeItem(at: root) }
         LibraryIndex(root: root).keepHome(feed("Listen again"), of: mine)
         var next: HomeFeed?
-        for _ in 0..<100 where next == nil {   // written off the main thread
-            try await Task.sleep(for: .milliseconds(10))
+        try await wait {   // written off the main thread
             next = LibraryIndex(root: root).homeFeed(of: mine)
+            return next != nil
         }
         #expect(next?.shelves.map(\.title) == ["Listen again"])
         #expect(next?.shelves.first?.items == feed("").shelves.first?.items)

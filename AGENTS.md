@@ -93,6 +93,9 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
 - A bug fixed gets a test that fails without the fix: take the fix out, see it fail, put it back. A test that was never
   seen failing may not be able to: the first page fuzz test passed with the old freeze put back.
 - `TestWindow.settle()` is the wait in a window test: until the app has nothing left to do. Never sleep for a guess.
+- `wait { … }` (`Waiting.swift`) is the wait in an app test: until it's so, however slow the Mac. All the tests share one
+  main thread, so a few seconds' limit fails now and then. Nor give one a moment to act in: a song that isn't to end lasts
+  900 s, a fade to act in a minute. To see it as a busy CI Mac does: `taskpolicy -b swift test`.
 - **No test takes the focus** of whoever is at this Mac. `ytms-e2e` is a background app behind every window, and a run
   fails if it comes to the front. Keep it so: anything that needs an app in front runs on CI alone.
 - The in-process outline can't tell a SwiftUI `Menu`'s name, nor what's in the menu bar, the Dock or a menu that's open.

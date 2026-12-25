@@ -12,7 +12,7 @@ struct AutoplayTests {
         player.volume = 0
         player.play(["x", "y"].map(Self.item))
         player.autoplay = true   // down to its last two songs: Autoplay fetches more
-        try await waitUntil(5) { player.queue.count == 4 }
+        try await wait { player.queue.count == 4 }
         #expect(player.queue.map(\.videoID) == ["x", "y", "a", "b"], "a song already queued isn't added twice")
         #expect(player.queue[2...].allSatisfy(\.isAutoplay) && !player.queue[1].isAutoplay)
 
@@ -36,11 +36,11 @@ struct AutoplayTests {
         player.volume = 0
         player.play([Self.item("x")])
         player.autoplay = true
-        try await waitUntil(5) { player.queue.count == 12 }
+        try await wait { player.queue.count == 12 }
         #expect(player.queue.map(\.videoID).joined() == "xabcdefghijk", "a thin first page brings the next")
         player.start(11)
         player.topUp()
-        try await waitUntil(5) { player.queue.count == 13 }
+        try await wait { player.queue.count == 13 }
         #expect(player.queue.last?.videoID == "m", "the radio goes on from its next page, not a new one")
     }
 
@@ -89,13 +89,5 @@ struct AutoplayTests {
 
     nonisolated private static func item(_ id: String) -> QueueItem {
         QueueItem(videoID: id, title: id, artist: "")
-    }
-
-    private func waitUntil(_ seconds: Double, _ condition: () -> Bool) async throws {
-        let deadline = Date.now.addingTimeInterval(seconds)
-        while !condition() {
-            guard Date.now < deadline else { throw CancellationError() }
-            try await Task.sleep(for: .milliseconds(50))
-        }
     }
 }

@@ -15,7 +15,7 @@ struct HoverAtRestTests {
         second.pointer(isOver: true) { stayedOver.append($0) }
         #expect(stayedOver.isEmpty, "not while it scrolls")
         page.scrolls = false
-        for _ in 0..<200 where stayedOver.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        try await wait { !stayedOver.isEmpty }
         #expect(passedBy.isEmpty && stayedOver == [true])
         second.pointer(isOver: false) { stayedOver.append($0) }
         first.pointer(isOver: true) { passedBy.append($0) }

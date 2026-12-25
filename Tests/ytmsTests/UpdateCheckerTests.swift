@@ -37,11 +37,6 @@ struct UpdateCheckerTests {
         )
     }
 
-    /// Polls (up to a second) until `done`, letting Update Now's task run.
-    private static func wait(until done: () -> Bool) async throws {
-        for _ in 0..<100 where !done() { try await Task.sleep(for: .milliseconds(10)) }
-    }
-
     @Test func aNewerReleaseIsOfferedWithADotAndOneNotification() async {
         let banners = Banners()
         let checker = Self.checker(banners: banners)
@@ -135,7 +130,7 @@ struct UpdateCheckerTests {
         #expect(!checker.isUnseen)
         await checker.check()
         #expect(checker.available?.version == "0.2.0", "no checks mid-install")
-        try await Self.wait { restarts.count > 0 }
+        try await wait { restarts.count > 0 }
         #expect(restarts.count == 1)
         #expect(checker.installState == .installing, "it stays up until ytms quits")
     }
@@ -145,7 +140,7 @@ struct UpdateCheckerTests {
         let checker = Self.checker(installer: { _ in throw UpdateInstaller.Failure.checksumMismatch }, restarts: restarts)
         await checker.check()
         checker.install()
-        try await Self.wait { checker.installState != .installing }
+        try await wait { checker.installState != .installing }
         #expect(checker.installState == .failed("The download didn't match its checksum."))
         #expect(checker.available != nil, "still on offer")
         #expect(restarts.count == 0)
