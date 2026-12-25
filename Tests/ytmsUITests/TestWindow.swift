@@ -131,15 +131,17 @@ import Testing
         if quiet < 8 { throw NeverSettles(window: window.frame.size, page: page?.documentView?.frame.size ?? .zero) }
     }
 
-    /// Rests the pointer on the middle of an element or, with nil, off the window. It gets there in a few small steps, as
-    /// a hand's does.
+    /// Rests the pointer on the middle of one of the page's elements or, with nil, off the window. It gets there in a few
+    /// small steps, as a hand's does.
     func point(at element: Element?) async throws {
         let view = try #require(window.contentView)
         guard let element else {
             PretendPointer.move(to: nil, in: view)
             return try await settle()
         }
-        let place = window.convertPoint(fromScreen: NSPoint(x: element.frame.midX, y: element.frame.midY))
+        var place = window.convertPoint(fromScreen: NSPoint(x: element.frame.midX, y: element.frame.midY))
+        // macOS 26 leaves the page's leading margin out of where its elements are: that's on the sidebar.
+        if #unavailable(macOS 27) { place.x += page?.contentInsets.left ?? 0 }
         for step in (0..<4).reversed() {
             PretendPointer.move(to: NSPoint(x: place.x - Double(step), y: place.y), in: view)
             try await settle()
@@ -418,7 +420,7 @@ final class PretendPointer: NSEvent {
 /// Ends the run, saying what it was doing, if `body` isn't done in `seconds`: a test whose own thread is stuck in
 /// SwiftUI's layout can't fail, only hang.
 @MainActor func unlessStuck<T>(_ what: String, seconds: Double = 20, _ body: () async throws -> T) async rethrows -> T {
-    let stuck = DispatchWorkItem {
+    let stuck = DispatchWorkItem { @Sendable in   // off the main thread, which is the one that's stuck
         FileHandle.standardError.write(Data("✘ ytms froze for \(Int(seconds)) s: \(what)\n".utf8))
         exit(1)
     }
