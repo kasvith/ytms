@@ -17,6 +17,8 @@ import Testing
 /// never on screen, so it takes nothing from whoever runs the tests.
 @MainActor final class TestWindow {
     let window: NSWindow
+    /// The page `placePage` has seen to.
+    private weak var placed: NSScrollView?
     let account: Account
     let player: Player
     private let savedSettings: [String: Any]
@@ -107,6 +109,7 @@ import Testing
     /// What the dev harness's `ui` tool does: `upNext`, `nowPlaying`, `query`.
     func ask(_ what: [String: Any]) async throws {
         NotificationCenter.default.post(name: .devUI, object: nil, userInfo: what)
+        placed = nil
         try await settle()
     }
 
@@ -139,20 +142,16 @@ import Testing
             PretendPointer.move(to: nil, in: view)
             return try await settle()
         }
-        let place = Self.middle(of: element, on: page, in: window)
+        let place = Self.middle(of: element, in: window)
         for step in (0..<4).reversed() {
             PretendPointer.move(to: NSPoint(x: place.x - Double(step), y: place.y), in: view)
             try await settle()
         }
     }
 
-    /// The middle of an element, in the window; `page` is what scrolls, for one that's on it.
-    private static func middle(of element: Element, on page: NSScrollView? = nil, in window: NSWindow) -> NSPoint {
-        var place = window.convertPoint(fromScreen: NSPoint(x: element.frame.midX, y: element.frame.midY))
-        // macOS 26 leaves the page's leading margin out of where some of its elements are, a song's row but not a card:
-        // that's on the sidebar.
-        if let margin = page?.contentInsets.left, place.x < margin { place.x += margin }
-        return place
+    /// The middle of an element, in the window.
+    private static func middle(of element: Element, in window: NSWindow) -> NSPoint {
+        window.convertPoint(fromScreen: NSPoint(x: element.frame.midX, y: element.frame.midY))
     }
 
     /// For a test the pointer's news didn't reach: where it is, what's there, and who follows it.
@@ -168,20 +167,18 @@ import Testing
     func tab() async throws -> String {
         KeyboardNavigation.take(window)
         KeyboardNavigation.type("\t", code: 48, in: window)
-        _ = try await elements
-        return Self.hasKeyboard(in: window, page: page)
+        _ = try await pageElements
+        return Self.hasKeyboard(in: window)
     }
 
     /// The label of what has the keyboard: of what's where it is.
-    static func hasKeyboard(in window: NSWindow, page: NSScrollView? = nil) -> String {
+    static func hasKeyboard(in window: NSWindow) -> String {
         guard let focused = window.firstResponder as? NSView else { return "" }
         let place = focused.convert(NSPoint(x: focused.bounds.midX, y: focused.bounds.midY), to: nil)
-        func isThere(_ element: Element, on page: NSScrollView? = nil) -> Bool {
-            let its = middle(of: element, on: page, in: window)
-            return abs(its.x - place.x) < 2 && abs(its.y - place.y) < 2 && !element.label.isEmpty
-        }
-        let found = page.flatMap { page in Element(object: page).all.last { isThere($0, on: page) } }
-        return (found ?? elements(in: window).all.last { isThere($0) })?.label ?? ""
+        return elements(in: window).all.last {
+            let its = middle(of: $0, in: window)
+            return abs(its.x - place.x) < 2 && abs(its.y - place.y) < 2 && !$0.label.isEmpty
+        }?.label ?? ""
     }
 
     /// SwiftUI's own keeper of a window's tooltips, asked as AppKit asks it once the pointer has rested. Not public.
@@ -228,6 +225,20 @@ import Testing
     }
     var page: NSScrollView? { scrollViews.first }
     var sidebar: NSScrollView? { scrollViews.last }
+
+    /// Has SwiftUI know where the page is. In a window that's off screen, macOS 26 doesn't tell it that the page is beside
+    /// the sidebar, not under it, until it scrolls: what's on it says it's that much further left, and the pointer, on one
+    /// card, was on the next.
+    func placePage() async throws {
+        guard #unavailable(macOS 27), let page, page !== placed else { return }
+        placed = page
+        let clip = page.contentView, place = clip.bounds.origin
+        for x in [place.x + 1, place.x] {
+            clip.scroll(to: NSPoint(x: x, y: place.y))
+            page.reflectScrolledClipView(clip)
+            try await settle()
+        }
+    }
 
     /// Scrolls to `part` of the way down, 0 to 1.
     func scroll(_ view: NSScrollView, to part: Double) async throws {

@@ -86,6 +86,7 @@ extension TestWindow {
     var pageElements: Element {
         get async throws {
             _ = try await elements
+            try await placePage()
             return Element(object: try #require(page))
         }
     }
