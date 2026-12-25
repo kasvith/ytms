@@ -45,6 +45,7 @@ struct SearchSeeAllCard: View {
                 Text(" ").fontWeight(.semibold).hidden()
                 Text(" ").font(.callout).padding(.top, -3).hidden()
             }
+            .contentShape(.rect)
             .modifier(CardHover())
         }
         .buttonStyle(.plain)

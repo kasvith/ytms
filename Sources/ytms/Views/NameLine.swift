@@ -161,8 +161,8 @@ private struct NameLinkStyle: ButtonStyle {
 /// What a `NameText` draws while its names are links.
 struct LinkedNames: Equatable {
     let parts: [NamePart]
-    let pointed: Int?
-    let isPressed: Bool
+    var pointed: Int?
+    var isPressed = false
 }
 
 extension View {
@@ -173,18 +173,25 @@ extension View {
 
     /// `overlay`, made from how a text is drawn, where `isOn`.
     ///
-    /// Cut short, a text that isn't all in Latin, Greek or Cyrillic letters is drawn a little differently once its
-    /// layout is read: Arabic some 2 pt aside, Korean with another "…". So such a text's is read all the same, or it
-    /// would move under the pointer. Not every text's: that's half as much work again.
+    /// A text's is read all the same where it would move under the pointer otherwise. Not every text's: that's half as
+    /// much work again.
     @ViewBuilder fileprivate func readingLayout<Overlay: View>(
         of text: String, isOn: Bool, @ViewBuilder _ overlay: @escaping ([Text.LayoutKey.AnchoredLayout]) -> Overlay
     ) -> some View {
-        // From Hebrew on, but for more Latin and Greek letters, "•" and other marks.
-        if isOn || text.unicodeScalars.contains(where: { $0.value >= 0x590 && !(0x1E00..<0x2C00).contains($0.value) }) {
+        if isOn || text.movesOnceRead {
             overlayPreferenceValue(Text.LayoutKey.self) { texts in if isOn { overlay(texts) } }
         } else {
             self
         }
+    }
+}
+
+extension String {
+    /// Cut short, a text that isn't all in Latin, Greek or Cyrillic letters is drawn a little differently once its
+    /// layout is read: Arabic some 2 pt aside, Korean with another "…".
+    var movesOnceRead: Bool {
+        // From Hebrew on, but for more Latin and Greek letters, "•" and other marks.
+        unicodeScalars.contains { $0.value >= 0x590 && !(0x1E00..<0x2C00).contains($0.value) }
     }
 }
 

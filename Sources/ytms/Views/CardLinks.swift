@@ -19,10 +19,16 @@ struct CardLinks<Button: View>: View {
     }
 
     var body: some View {
-        NameLinks(parts: wasReached || voiceOver || switchControl ? card.item.nameParts : nil) { links in
-            button(card.linked(links, wasReached: $wasReached))
+        card(isReached: wasReached || voiceOver || switchControl).modifier(CardHover(wasHovered: $wasReached))
+    }
+
+    /// An artist's or a playlist's card has no names to click: only the tooltips.
+    @ViewBuilder private func card(isReached: Bool) -> some View {
+        let parts = isReached ? card.item.nameParts : nil
+        switch card.item {
+        case .track, .album: NameLinks(parts: parts) { button(card.linked($0, wasReached: $wasReached)) }
+        default: button(card.linked(parts.map { LinkedNames(parts: $0) }, wasReached: $wasReached))
         }
-        .modifier(CardHover(wasHovered: $wasReached))
     }
 }
 
@@ -31,6 +37,27 @@ private extension CardView {
         var card = self
         (card.links, card.wasReached) = (links, wasReached)
         return card
+    }
+}
+
+/// Lifts a card a little under the pointer, with a springy settle.
+struct CardHover: ViewModifier {
+    /// Set once the pointer has been on the card.
+    var wasHovered: Binding<Bool>?
+    @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let lifted = hovering && !reduceMotion
+        content
+            // Only the lift: with all of the card in it, its texts fade as they become links.
+            .animation(.spring(duration: 0.45, bounce: 0.4)) {
+                $0.scaleEffect(lifted ? 1.025 : 1).offset(y: lifted ? -3 : 0)
+            }
+            .onRestingHover {
+                hovering = $0
+                if $0, let wasHovered, !wasHovered.wrappedValue { wasHovered.wrappedValue = true }
+            }
     }
 }
 

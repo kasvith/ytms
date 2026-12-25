@@ -174,19 +174,29 @@ struct CardView: View {
                 .aspectRatio(aspectRatio, contentMode: .fit)
                 .overlay { art }
                 .clipShape(item.isArtist ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 8)))
-            VStack(alignment: alignment, spacing: 5) {
-                // A wide card's title has two lines: episodes differ only at its end ("… 621 with Anyasa").
-                Text(item.title).fontWeight(.semibold).lineLimit(aspectRatio > 1 ? 2 : 1)
-                    .helpWhereCut(item.title, isOn: links != nil)
+            if links == nil, aspectRatio == 1, !item.title.movesOnceRead, !item.subtitle.movesOnceRead {
+                // The same as below, for most cards until they're reached: each view more shows on a page of them.
+                Text(item.title).fontWeight(.semibold).lineLimit(1)
                 if !hidesSubtitle {
-                    NameText(line: item.subtitle, links: links)
-                        .font(.callout).foregroundStyle(.secondary).lineLimit(1).padding(.top, -3)
+                    Text(item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1).padding(.top, -3)
                 }
+            } else {
+                VStack(alignment: alignment, spacing: 5) {
+                    // A wide card's title has two lines: episodes differ only at its end ("… 621 with Anyasa").
+                    Text(item.title).fontWeight(.semibold).lineLimit(aspectRatio > 1 ? 2 : 1)
+                        .helpWhereCut(item.title, isOn: links != nil)
+                    if !hidesSubtitle {
+                        NameText(line: item.subtitle, links: links)
+                            .font(.callout).foregroundStyle(.secondary).lineLimit(1).padding(.top, -3)
+                    }
+                }
+                // As tall with one line as with two: a lazy grid of every video keeps guessing at rows that differ.
+                .frame(minHeight: aspectRatio > 1 ? 49 : nil, alignment: .top)
             }
-            // As tall with one line as with two: a lazy grid of every video keeps guessing at rows that differ.
-            .frame(minHeight: aspectRatio > 1 ? 49 : nil, alignment: .top)
         }
         .frame(width: size)
+        // Only the card's own frame takes the pointer (and clicks): its filled picture runs past it, invisibly once
+        // clipped, and stole the hover from the card before.
         .contentShape(.rect)
         .onChange(of: isFocused) { if $1 { wasReached?.wrappedValue = true } }
     }
@@ -228,29 +238,6 @@ struct CardView: View {
             // A row's artist picture (the Library's) is at most 120 px: ask for the card's size.
             ArtworkView(url: item.isArtist ? url?.artwork(size: 400) : url)
         }
-    }
-}
-
-/// Lifts a card a little under the pointer, with a springy settle.
-struct CardHover: ViewModifier {
-    /// Set once the pointer has been on the card.
-    var wasHovered: Binding<Bool>?
-    @State private var hovering = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        let lifted = hovering && !reduceMotion
-        content
-            // Only the card's own frame takes the pointer (and clicks): its filled picture runs past
-            // it, invisibly once clipped, and stole the hover from the card before.
-            .contentShape(.rect)
-            .scaleEffect(lifted ? 1.025 : 1)
-            .offset(y: lifted ? -3 : 0)
-            .animation(.spring(duration: 0.45, bounce: 0.4), value: hovering)
-            .onRestingHover {
-                hovering = $0
-                if $0, let wasHovered, !wasHovered.wrappedValue { wasHovered.wrappedValue = true }
-            }
     }
 }
 
