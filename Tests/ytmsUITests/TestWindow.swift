@@ -149,8 +149,9 @@ import Testing
     /// The middle of an element, in the window; `page` is what scrolls, for one that's on it.
     private static func middle(of element: Element, on page: NSScrollView? = nil, in window: NSWindow) -> NSPoint {
         var place = window.convertPoint(fromScreen: NSPoint(x: element.frame.midX, y: element.frame.midY))
-        // macOS 26 leaves the page's leading margin out of where its elements are: that's on the sidebar.
-        if #unavailable(macOS 27) { place.x += page?.contentInsets.left ?? 0 }
+        // macOS 26 leaves the page's leading margin out of where some of its elements are, a song's row but not a card:
+        // that's on the sidebar.
+        if let margin = page?.contentInsets.left, place.x < margin { place.x += margin }
         return place
     }
 
