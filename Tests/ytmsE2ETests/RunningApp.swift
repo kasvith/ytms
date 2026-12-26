@@ -22,7 +22,9 @@ import Testing
             // The harness starts with the window.
             try await waitUntil("its window opens") { (try? await ytms.state()) != nil }
             try await ytms.call("control", ["action": "volume", "level": 0])
-            #expect(!ytms.windows.isEmpty && ytms.windows.allSatisfy { $0.level < 0 }, "over the person's windows")
+            let windows = ytms.windows
+            #expect(windows.contains { $0.level < 0 } && windows.allSatisfy { $0.level < 0 || !$0.isOnScreen },
+                    "over the person's windows: \(windows)")
             result = .success(try await body(ytms))
         } catch {
             result = .failure(error)
@@ -181,14 +183,14 @@ import Testing
         return Double(usage.ri_user_time + usage.ri_system_time) * Double(clock.numer) / Double(clock.denom) / 1e9
     }
 
-    /// Its windows as macOS lists them; a level below 0 is behind every ordinary window. All of them, not those on screen:
-    /// with an app in full screen, that's only what's in its space.
-    var windows: [(frame: CGRect, level: Int)] {
+    /// Its windows as macOS lists them; a level below 0 is behind every ordinary window. Those off screen too: with an app
+    /// in full screen, its own is one. So are the strips macOS keeps for its menu bar, at level 0.
+    var windows: [(frame: CGRect, level: Int, isOnScreen: Bool)] {
         let all = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[CFString: Any]] ?? []
         return all.filter { $0[kCGWindowOwnerPID] as? pid_t == pid }.compactMap { window in
             guard let bounds = window[kCGWindowBounds] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds),
                   let level = window[kCGWindowLayer] as? Int else { return nil }
-            return (frame, level)
+            return (frame, level, window[kCGWindowIsOnscreen] as? Bool ?? false)
         }
     }
 
