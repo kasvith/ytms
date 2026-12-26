@@ -2,6 +2,13 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.28] - 2026-12-26
+
+### Bug Fixes
+
+- Songs no longer get stuck before they start on Macs with few cores (#52)
+- The music goes on when a song ends just after you skip to near its end (#54)
+
 ## [0.0.27] - 2026-12-25
 
 ### Features
