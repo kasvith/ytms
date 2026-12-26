@@ -306,6 +306,20 @@ struct PlayerTests {
         #expect(player.position >= 2)
     }
 
+    /// It ended before the seek there was over, as it can on a busy Mac: that was taken for a seek back, and the music
+    /// stopped for good.
+    @Test(arguments: [false, true]) func aSongThatEndsBeforeItsSeekIsOver(repeats: Bool) async throws {
+        let player = try await makePlayer(["a": 60, "b": 800])
+        keepingDefaults { player.settings.enabled = false }
+        if repeats { player.repeats = .one }
+        player.play(["a", "b"].map(song))
+        try await ready(player)
+        try await hears("a", player)
+        object_setClass(player.decks[0], LateSeeks.self)
+        player.seek(to: 59.6)
+        try await hears(repeats ? "a" : "b", player)
+    }
+
     /// A song's radio starts with the song. From the one fading out, that played it a second time.
     @Test(arguments: [false, true]) func theRadioOfTheSongFadingOut(skipped: Bool) async throws {
         let player = try await makePlayer(["a": 4, "b": 8, "c": 7], radio: { _ in
@@ -459,4 +473,14 @@ func silence(seconds: Double) async throws -> URL {
     let keys = ["autoplay", "crossfade"], saved = keys.map { UserDefaults.standard.object(forKey: $0) }
     change()
     for (key, value) in zip(keys, saved) { UserDefaults.standard.set(value, forKey: key) }
+}
+
+/// Says a seek is over a second late.
+private final class LateSeeks: AVPlayer, @unchecked Sendable {
+    override func seek(to time: CMTime, toleranceBefore: CMTime, toleranceAfter: CMTime,
+                       completionHandler: @escaping @Sendable (Bool) -> Void) {
+        super.seek(to: time, toleranceBefore: toleranceBefore, toleranceAfter: toleranceAfter) { done in
+            DispatchQueue(label: "late").asyncAfter(deadline: .now() + 1) { completionHandler(done) }
+        }
+    }
 }
