@@ -21,7 +21,7 @@ Nothing to compare (docs, a refactor)? Say so and delete the table.
 **Checked** <!-- Tick what you did, delete what doesn't apply, and add what you tried in the running app. -->
 
 - [ ] `swift test` and `./scripts/lint.sh` pass
-- [ ] `./scripts/e2e.sh`: … of … tests passed (it isn't on CI)
+- [ ] `./scripts/e2e.sh`: … of … tests passed
 - [ ] A bug: its test was seen failing without the fix
 - [ ] A page, list, row, card or the launch: measured, no slower than main (`PERFORMANCE.md`)
 - [ ] A page, a list or the player: … fuzz rounds passed

@@ -77,17 +77,17 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
 
 ## Tests
 
-`swift test` runs all but the last of these, here and on CI:
+`swift test` runs all but the last of these; CI runs them all:
 
 | | What it does | When it fails |
 |---|---|---|
 | `YTMKitTests`, `ytmsTests` | Parsers, player and saved data, piece by piece | |
 | `ytmsUITests` | The real main window, off screen, on a pretend YouTube Music (`FakeYouTube`): what every page says (`OutlineTests`), what its controls do (`JourneyTests`), what it costs to open (`CostTests`) | An outline that was meant to change: `YTMS_RECORD=1 swift test --filter outline`, and commit the changed `Outlines/` |
 | `…FuzzTests` in all three | Made-up libraries, window sizes, moves, queues and responses, against rules that hold for all of them | `YTMS_FUZZ_SEED=<the seed it names> swift test --filter <the test>` runs that case again |
-| `ytmsE2ETests` | The packaged app, launched by `scripts/e2e.sh` as `ytms-e2e` (its side: `Sources/ytms/Dev/E2E.swift`): opens, plays, quits and comes back, copes with YouTube Music failing, rests when nothing happens | Its logs, crash reports and what each thread was doing are in `dist/e2e-logs` |
+| `ytmsE2ETests` | The packaged app, launched by `scripts/e2e.sh` as `ytms-e2e` (its side: `Sources/ytms/Dev/E2E.swift`): opens, plays, quits and comes back, copes with YouTube Music failing, rests when nothing happens | Its logs, crash reports and what each thread was doing are in `dist/e2e-logs`, on CI an artifact |
 
-- `scripts/e2e.sh` isn't on CI for now: on its runners a song never starts playing in one or two of its tests each
-  run (December 2026), and why isn't known yet. So run it here, for every PR that changes the app (Pull requests).
+- CI's Macs have three cores, and Swift's tasks share a thread for each: work that keeps its thread waiting (decoding, a
+  semaphore) goes on a queue of its own, as in `MusicEdges`. Two songs' was enough for none to start there.
 - CI runs the same few seeds every time. After changing a page, a list or the player, try new ones:
   `YTMS_FUZZ_ROUNDS=200 swift test --filter '[Ff]uzz'`.
 - A bug fixed gets a test that fails without the fix: take the fix out, see it fail, put it back. A test that was never
@@ -114,7 +114,7 @@ use the same headings, and the label (`bug`, `enhancement`).
 Every change goes through a PR to main, docs too: one for each issue, on a branch named for it (`fix/player-edges`).
 Only `release.yml` pushes to main. A PR is merged once CI is green and the maintainer has said so.
 
-**Before you open it**, run what the change calls for. CI does the first row only:
+**Before you open it**, run what the change calls for. CI does the first two rows:
 
 | The PR changes | Run | Put in the PR |
 |---|---|---|
