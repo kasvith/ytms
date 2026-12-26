@@ -28,8 +28,8 @@ enum MusicEdges {
 
     /// Decodes `file` (or `range` of it) and finds its edge. A clip's own clock may start anywhere, so its
     /// times count from its first sample, at `startsAt` seconds into the song.
-    private nonisolated static func edge(in file: URL, startsAt: Double?, range: CMTimeRange?,
-                                         atEnd: Bool) async -> Double? {
+    @Decoding private static func edge(in file: URL, startsAt: Double?, range: CMTimeRange?,
+                                       atEnd: Bool) async -> Double? {
         let asset = AVURLAsset(url: file)
         guard let track = try? await asset.loadTracks(withMediaType: .audio).first,
               let reader = try? AVAssetReader(asset: asset) else { return nil }
@@ -72,4 +72,12 @@ enum MusicEdges {
         let window = Double(frames) / rate, length = Double(samples.count / channels) / rate
         return Double(first) * window...min(Double(last + 1) * window, length)
     }
+}
+
+/// A queue of its own for decoding, which keeps its thread waiting for macOS to do some of it. That needs a thread as
+/// Swift's tasks do, and there's one for each core: two songs' edges took all of a small Mac's, and nothing went on.
+@globalActor private actor Decoding {
+    static let shared = Decoding()
+    private let queue = DispatchSerialQueue(label: "ytms.music-edges", qos: .userInitiated)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 }
