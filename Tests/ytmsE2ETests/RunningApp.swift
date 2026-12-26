@@ -181,9 +181,10 @@ import Testing
         return Double(usage.ri_user_time + usage.ri_system_time) * Double(clock.numer) / Double(clock.denom) / 1e9
     }
 
-    /// Its windows on screen as macOS lists them; a level below 0 is behind every ordinary window.
+    /// Its windows as macOS lists them; a level below 0 is behind every ordinary window. All of them, not those on screen:
+    /// with an app in full screen, that's only what's in its space.
     var windows: [(frame: CGRect, level: Int)] {
-        let all = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[CFString: Any]] ?? []
+        let all = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[CFString: Any]] ?? []
         return all.filter { $0[kCGWindowOwnerPID] as? pid_t == pid }.compactMap { window in
             guard let bounds = window[kCGWindowBounds] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds),
                   let level = window[kCGWindowLayer] as? Int else { return nil }

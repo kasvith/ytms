@@ -44,10 +44,6 @@ struct PlayheadTests {
         #expect(player.duration == 777)
     }
 
-    private func wait(for done: () -> Bool) async throws {
-        for _ in 0..<100 where !done() { try await Task.sleep(for: .milliseconds(50)) }
-    }
-
     private func makePlayer(_ file: URL) -> Player {
         let player = Player(resolve: { _ in .local(file, duration: 20, loudnessDb: nil) })
         player.volume = 0

@@ -17,10 +17,9 @@ struct PlayerFailureTests {
         })
         keepingDefaults { player.autoplay = true }
         player.play([song("a")])
-        player.topUp()
-        for _ in 0..<200 where player.queue.count < 2 {
-            try await Task.sleep(for: .milliseconds(10))
+        try await wait {
             player.topUp()
+            return player.queue.count > 1
         }
         // Asked again, then maybe once more, for what goes after "b".
         #expect(player.queue.map(\.videoID) == ["a", "b"] && asked.withLock(\.self) >= 2)
@@ -37,10 +36,10 @@ struct PlayerFailureTests {
 
     /// So is the first that Autoplay adds, when the music waits for it at the queue's end.
     @Test func autoplaysFirstSongIsPassedOverToo() async throws {
-        let file = try await silence(seconds: 9)
+        let file = try await silence(seconds: 900)
         let player = Player(resolve: { id in
             if id == "b" { throw YTMError.unplayable("removed") }
-            return .local(file, duration: 9, loudnessDb: nil)
+            return .local(file, duration: 900, loudnessDb: nil)
         }, radio: { _ in
             try await Task.sleep(for: .milliseconds(100))
             return Player.RadioSongs(items: ["b", "c"].map(song), more: nil)
@@ -83,10 +82,10 @@ struct PlayerFailureTests {
 
     /// Paused overnight, a song's address no longer works: Play asks for a new one, and goes on from there.
     @Test func playAfterTheAddressRanOut() async throws {
-        let file = try await silence(seconds: 9), asked = OSAllocatedUnfairLock(initialState: 0)
+        let file = try await silence(seconds: 900), asked = OSAllocatedUnfairLock(initialState: 0)
         let player = Player(resolve: { _ in
             let n = asked.withLock { $0 += 1; return $0 }
-            return ResolvedStream(url: file, isHLS: false, mimeType: "", bitrate: nil, contentLength: nil, duration: 9,
+            return ResolvedStream(url: file, isHLS: false, mimeType: "", bitrate: nil, contentLength: nil, duration: 900,
                                   loudnessDb: nil, expiresAt: n == 1 ? .now : .distantFuture, hlsURL: nil)
         })
         player.play([song("a")], at: 3)
@@ -99,15 +98,11 @@ struct PlayerFailureTests {
     }
 
     private func makePlayer(refused: Set<String>, error: any Error) async throws -> Player {
-        let file = try await silence(seconds: 9)
+        let file = try await silence(seconds: 900)
         return Player(resolve: { id in
             if refused.contains(id) { throw error }
-            return .local(file, duration: 9, loudnessDb: nil)
+            return .local(file, duration: 900, loudnessDb: nil)
         })
-    }
-
-    private func wait(for done: () -> Bool) async throws {
-        for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(30)) }
     }
 }
 

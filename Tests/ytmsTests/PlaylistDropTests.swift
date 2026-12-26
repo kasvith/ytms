@@ -42,11 +42,11 @@ struct PlaylistDropTests {
         withExtendedLifetime(account) {}
     }
 
-    @Test func refusedThePageLoadsAgain() async {
+    @Test func refusedThePageLoadsAgain() async throws {
         let (songs, account) = own([song(1)])
         let before = songs.reloads
         songs.add([song(9, entry: false)], before: nil)
-        for _ in 0..<200 where songs.reloads == before { try? await Task.sleep(for: .milliseconds(10)) }
+        try await wait { songs.reloads != before }
         #expect(songs.reloads == before + 1, "the page loads again, without the song")
         #expect(account.problem != nil, "and says why")
     }
