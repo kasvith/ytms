@@ -89,11 +89,13 @@ struct CollectionHeader: View {
 
     /// What there's room for, by the width, as in an artist's head (`ArtistHero`): all of it on a line, the playlist's
     /// own buttons as icons, the Sort or Group menu on a line of its own, or that beside a smaller cover.
-    private enum Room { case names, icons, twoLines, smallCover }
+    private enum Room {
+        case names, icons, twoLines, smallCover
 
-    private func room(in width: CGFloat) -> Room {
-        let names: CGFloat = own != nil ? 810 : groupsByDate != nil ? 600 : 440
-        return width >= names ? .names : own != nil && width >= 670 ? .icons : width >= 440 ? .twoLines : .smallCover
+        init(width: CGFloat, isOwn: Bool, isGrouped: Bool) {
+            let names: CGFloat = isOwn ? 810 : isGrouped ? 600 : 440
+            self = width >= names ? .names : isOwn && width >= 670 ? .icons : width >= 440 ? .twoLines : .smallCover
+        }
     }
 
     var body: some View {
@@ -146,7 +148,9 @@ struct CollectionHeader: View {
         // As tall with the smaller cover: a page that's shorter where it's narrower gains and loses its scroll bar
         // without end (`SteadyScrollView`). And never wider than the page.
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 188, alignment: .bottomLeading)
-        .onGeometryChange(for: Room.self) { room(in: $0.size.width) } action: { room = $0 }
+        .onGeometryChange(for: Room.self) { [isOwn = own != nil, isGrouped = groupsByDate != nil] in
+            Room(width: $0.size.width, isOwn: isOwn, isGrouped: isGrouped)
+        } action: { room = $0 }
     }
 
     private var buttons: some View {
