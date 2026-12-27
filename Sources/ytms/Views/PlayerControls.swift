@@ -62,7 +62,7 @@ struct NowPlayingLCD: View {
             .accessibilityLabel("Open Now Playing")
             Button(action: open) {
                 VStack(spacing: 1) {
-                    Text(title)
+                    PlayerTitle(title: title, isScrubbing: scrubbing)
                         .font(.system(size: 12.5, weight: .semibold))
                     HStack(spacing: 5) {
                         if showsLive { LiveDot() }

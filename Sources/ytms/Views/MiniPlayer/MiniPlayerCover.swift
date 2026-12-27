@@ -254,7 +254,7 @@ struct MiniPlayerCover: View {
         return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(player.current?.title ?? "Nothing playing")
+                    PlayerTitle(title: player.current?.title ?? "Nothing playing")
                         .font(.system(size: 13, weight: .semibold))
                     if let artist = player.current?.artist {
                         Text(artist)

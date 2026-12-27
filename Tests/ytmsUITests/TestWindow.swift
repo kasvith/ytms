@@ -29,11 +29,13 @@ import Testing
     /// macOS's Keyboard navigation setting, whatever it is on this Mac.
     static func with(_ library: FakeYouTube.Library, size: NSSize = NSSize(width: 1280, height: 800),
                      scrollBars: NSScroller.Style = .legacy, signedIn: Bool = true,
-                     animates: Bool = false, tabsEverywhere: Bool = false, player: PlayerStyle = .toolbar,
+                     animates: Bool = false, reduceMotion: Bool = false, tabsEverywhere: Bool = false,
+                     player: PlayerStyle = .toolbar,
                      _ body: (TestWindow) async throws -> Void) async throws {
         ScrollBars.use(scrollBars)
         KeyboardNavigation.use(tabsEverywhere)
-        let window = try await TestWindow(library, size: size, signedIn: signedIn, animates: animates, style: player)
+        let window = try await TestWindow(library, size: size, signedIn: signedIn, animates: animates,
+                                          reduceMotion: reduceMotion, style: player)
         do { try await body(window) } catch {
             window.close()
             throw error
@@ -42,7 +44,7 @@ import Testing
     }
 
     private init(_ library: FakeYouTube.Library, size: NSSize, signedIn: Bool, animates: Bool,
-                 style: PlayerStyle) async throws {
+                 reduceMotion: Bool, style: PlayerStyle) async throws {
         URLProtocol.registerClass(FakeYouTube.self)
         FakeYouTube.library = library
         let defaults = UserDefaults.standard
@@ -64,6 +66,7 @@ import Testing
         let downloads = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
         let host = NSHostingView(rootView: RootView().environment(player).environment(account)
             .environment(Downloads(indexURL: downloads, folder: URL(filePath: "/Volumes/ytms-not-connected")))
+            .environment(\._accessibilityReduceMotion, reduceMotion)
             .transaction {
                 if !animates { ($0.animation, $0.disablesAnimations) = (nil, true) }
             })
@@ -134,15 +137,26 @@ import Testing
         if quiet < 8 { throw NeverSettles(window: window.frame.size, page: page?.documentView?.frame.size ?? .zero) }
     }
 
+    /// Settles again and again until it's so. By turns too, and out of them it's a failure where it waited.
+    func settle(until done: () async throws -> Bool, at place: SourceLocation = #_sourceLocation) async throws {
+        for _ in 0..<300 {
+            if try await done() { return }
+            try await settle()
+        }
+        Issue.record("what this waits for never came. \(pointerNews)", sourceLocation: place)
+    }
+
     /// Rests the pointer on the middle of one of the page's elements or, with nil, off the window. It gets there in a few
     /// small steps, as a hand's does.
-    func point(at element: Element?) async throws {
+    func point(at element: Element?) async throws { try await point(on: element?.frame) }
+
+    func point(on frame: NSRect?) async throws {
         let view = try #require(window.contentView)
-        guard let element else {
+        guard let frame else {
             PretendPointer.move(to: nil, in: view)
             return try await settle()
         }
-        let place = Self.middle(of: element, in: window)
+        let place = Self.middle(of: frame, in: window)
         for step in (0..<4).reversed() {
             PretendPointer.move(to: NSPoint(x: place.x - Double(step), y: place.y), in: view)
             try await settle()
@@ -150,8 +164,17 @@ import Testing
     }
 
     /// The middle of an element, in the window.
-    private static func middle(of element: Element, in window: NSWindow) -> NSPoint {
-        window.convertPoint(fromScreen: NSPoint(x: element.frame.midX, y: element.frame.midY))
+    private static func middle(of element: Element, in window: NSWindow) -> NSPoint { middle(of: element.frame, in: window) }
+    private static func middle(of frame: NSRect, in window: NSWindow) -> NSPoint {
+        window.convertPoint(fromScreen: NSPoint(x: frame.midX, y: frame.midY))
+    }
+
+    /// What's drawn at a place on the screen, where the window would be.
+    func picture(of frame: NSRect) throws -> Data {
+        let view = try #require(window.contentView), place = view.convert(window.convertFromScreen(frame), from: nil)
+        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: place))
+        view.cacheDisplay(in: place, to: bitmap)
+        return try #require(bitmap.tiffRepresentation)
     }
 
     /// For a test the pointer's news didn't reach: where it is, what's there, and who follows it.
