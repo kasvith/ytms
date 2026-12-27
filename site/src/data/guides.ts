@@ -395,7 +395,7 @@ export const guides: Guide[] = [
     h1: 'A YouTube Music widget for your Mac desktop',
     nav: 'YouTube Music widget',
     answer:
-      'YouTube Music on a Mac is a website, so it has no widget. ytms, a free YouTube Music app for Mac, adds a Now Playing widget for the desktop and Notification Center, in three sizes: the cover and play/pause, then a progress bar with previous and next, then Like and the next four songs in Up Next.',
+      'YouTube Music on a Mac is a website, so it has no widget. ytms, a free YouTube Music app for Mac, adds a Now Playing widget for the desktop and Notification Center, in three sizes: the cover and play/pause, then a progress bar with previous and next, then Like and the next songs in Up Next.',
     published: '2026-12-11',
     modified: '2026-12-11',
     sections: [
@@ -413,7 +413,7 @@ export const guides: Guide[] = [
       {
         heading: 'What each size shows',
         body: [
-          'Small shows the album cover, the song and play/pause. Medium adds a moving progress bar, with previous and next. Large adds Like and the next four songs in Up Next: click one to play it.',
+          'Small shows the album cover, the song and play/pause. Medium adds a moving progress bar, with previous and next. Large adds Like and the next songs in Up Next: click one to play it.',
           'The widget keeps up with every song change, and its buttons control ytms directly. It shows nothing about your account. To change its size later, Control-click it and choose another.',
         ],
       },
@@ -427,7 +427,7 @@ export const guides: Guide[] = [
     },
     faqs: [
       { q: 'Is there an official YouTube Music widget for Mac?', a: 'No. Google offers YouTube Music on computers as a website, which has no widget. ytms is an unofficial app with a Now Playing widget.' },
-      { q: 'Can I control playback from the widget?', a: 'Yes. Every size has play/pause; Medium and Large add previous and next, and Large adds Like and the next four songs in Up Next.' },
+      { q: 'Can I control playback from the widget?', a: 'Yes. Every size has play/pause; Medium and Large add previous and next, and Large adds Like and the next songs in Up Next.' },
       { q: 'Can I put it in Notification Center?', a: 'Yes. Click the date and time in the menu bar, then Edit Widgets at the bottom of Notification Center, and add ytms.' },
     ],
     compare: ['youtube-music-web'],

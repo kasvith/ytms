@@ -83,7 +83,7 @@ const link = 'rounded-md hover:text-fg';
       </div>
       <div class="flex flex-wrap justify-between gap-x-6 gap-y-1 border-t border-line pt-5 pb-7 text-[13px]">
         <p>{site.legal}</p>
-        <p>Album artwork shown in the mock-ups belongs to its artists and labels.</p>
+        <p>Album artwork shown in the pictures belongs to its artists and labels.</p>
       </div>
     </div>
   </footer>
@@ -92,7 +92,7 @@ const link = 'rounded-md hover:text-fg';
 <script>
   // Shared by every page: segmented controls (`data-set="key=value"` sets `data-key` on `data-target`),
   // switches (`data-switch="key"` flips `data-key` between on and off on `data-target`), Copy buttons
-  // (`data-copy`) and the replicas' motion.
+  // (`data-copy`) and the drawings' motion.
   // A segmented control's pill sits under its pressed button (global.css): placed at once, then it slides.
   const pill = (seg: HTMLElement) => {
     const on = seg.querySelector<HTMLElement>('[aria-pressed="true"]');
@@ -104,7 +104,7 @@ const link = 'rounded-md hover:text-fg';
   const sized = new ResizeObserver((entries) => entries.forEach((e) => pill(e.target as HTMLElement)));
   document.querySelectorAll<HTMLElement>('.seg:has([data-set])').forEach((seg) => sized.observe(seg));
 
-  // The app replicas' loops stop while they're off screen (global.css).
+  // The drawings' loops stop while they're off screen (global.css).
   const away = new IntersectionObserver((entries) => entries.forEach((e) => e.target.toggleAttribute('data-away', !e.isIntersecting)));
   document.querySelectorAll('.mac').forEach((replica) => away.observe(replica));
 

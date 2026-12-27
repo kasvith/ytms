@@ -4,6 +4,7 @@
 // the board, so it scales as one piece. The loops run only while the grid is on screen, and Reduce Motion
 // (global.css) stops them on a still that still says it: glass on, the download done, the notification in.
 import { Image } from 'astro:assets';
+import AppShot from './AppShot.astro';
 import Icon from './Icon.astro';
 import { site, highlights, releases, albums, anonymousStreams, opusStreams } from '../data/site';
 
@@ -22,8 +23,8 @@ const accents = ['#ff3b30', '#ff9500', '#ffcc00', '#30d158', '#0a84ff', '#bf5af2
       <div class="viz mac" aria-hidden="true">
         {!drawn.has(h.icon) && <span class="grid h-full place-items-center text-tint"><Icon name={h.icon as 'glass'} class="ic size-10" /></span>}
         {h.icon === 'glass' && <>
-          <div class="lgart">{art.map((src) => <Image src={src} alt="" />)}</div>
-          <div class="lgside"><i class="lgsolid"></i>{['Home', 'Explore', 'Liked songs', 'Albums', 'History', 'Downloads', 'Late night coding'].map((x, i) => <span class:list={[i === 0 && 'on']}>{x}</span>)}</div>
+          <div class="lg"><AppShot name="home-toolbar-glass" sizes="(width < 40rem) 180vw, 1100px" alt="" class="w-full" /></div>
+          <div class="lg lgsolid"><AppShot name="home-toolbar-solid" sizes="(width < 40rem) 180vw, 1100px" alt="" class="w-full" /></div>
           <div class="lgsw">Liquid Glass<span class="sw"><i></i></span></div>
         </>}
         {h.icon === 'layout' && <>
@@ -89,12 +90,9 @@ const accents = ['#ff3b30', '#ff9500', '#ffcc00', '#30d158', '#0a84ff', '#bf5af2
 .mac { font-size: calc(var(--k) * 12.5); }
 
 /* 1 · Liquid Glass, or not */
-.lgart{position:absolute;inset:calc(var(--k)*22) calc(var(--k)*22) calc(var(--k)*8);display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--k)*10);border-radius:calc(var(--k)*16);overflow:hidden}
-.lgart img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:calc(var(--k)*8)}
-.lgside{position:absolute;left:calc(var(--k)*34);top:calc(var(--k)*34);bottom:calc(var(--k)*20);width:calc(var(--k)*170);border-radius:calc(var(--k)*16);overflow:hidden;padding:calc(var(--k)*14) calc(var(--k)*10);box-sizing:border-box;background:linear-gradient(180deg,light-dark(rgb(255 255 255/.6),rgb(255 255 255/.14)),transparent 42%),light-dark(rgb(255 255 255/.42),rgb(34 34 40/.36));-webkit-backdrop-filter:blur(calc(var(--k)*18)) saturate(1.9);backdrop-filter:blur(calc(var(--k)*18)) saturate(1.9);box-shadow:inset 0 calc(var(--k)*1) 0 light-dark(rgb(255 255 255/.95),rgb(255 255 255/.42)),inset 0 0 0 calc(var(--k)*1) var(--rim),0 calc(var(--k)*10) calc(var(--k)*30) var(--sh);font-size:calc(var(--k)*12.5);display:flex;flex-direction:column;gap:calc(var(--k)*3)}
-.lgsolid{position:absolute;inset:0;opacity:0;background:var(--sol);animation:nb-solid 8s ease-in-out infinite}
-.lgside span{position:relative;height:calc(var(--k)*24);line-height:calc(var(--k)*24);padding:0 calc(var(--k)*9);border-radius:calc(var(--k)*7);color:var(--w-fg2)}
-.lgside span.on{background:var(--chip);color:var(--w-fg);font-weight:600}
+/* The top left corner of the window: its sidebar, over the page. */
+.lg{position:absolute;left:calc(var(--k)*22);top:calc(var(--k)*22);width:calc(var(--k)*1000)}
+.lgsolid{opacity:0;animation:nb-solid 8s ease-in-out infinite}
 .lgsw{position:absolute;right:calc(var(--k)*34);top:calc(var(--k)*34);display:flex;align-items:center;gap:calc(var(--k)*10);padding:calc(var(--k)*8) calc(var(--k)*10) calc(var(--k)*8) calc(var(--k)*14);border-radius:calc(var(--k)*14);font-size:calc(var(--k)*12.5);font-weight:600;background:light-dark(rgb(255 255 255/.85),rgb(20 22 30/.82));-webkit-backdrop-filter:blur(calc(var(--k)*14));backdrop-filter:blur(calc(var(--k)*14));box-shadow:0 0 0 calc(var(--k)*1) var(--rim)}
 .sw{position:relative;width:calc(var(--k)*34);height:calc(var(--k)*20);border-radius:calc(var(--k)*10);background:var(--ac);animation:nb-swbg 8s ease-in-out infinite}
 .sw i{position:absolute;top:calc(var(--k)*2);left:calc(var(--k)*16);width:calc(var(--k)*16);height:calc(var(--k)*16);border-radius:calc(var(--k)*8);background:#fff;animation:nb-knob 8s ease-in-out infinite}

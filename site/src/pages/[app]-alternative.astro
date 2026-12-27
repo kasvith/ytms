@@ -3,7 +3,7 @@
 import Site from '../layouts/Site.astro';
 import Icon from '../components/Icon.astro';
 import InstallCard from '../components/InstallCard.astro';
-import AppWindow from '../components/AppWindow.astro';
+import AppShot from '../components/AppShot.astro';
 import { site } from '../data/site';
 import { competitors, features, comparePath, type Competitor } from '../data/compare';
 import { guides, guidePath } from '../data/guides';
@@ -61,7 +61,7 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
       <InstallCard class="mt-7 sm:mt-9" />
       <a href="/" class="mt-4 flex w-fit items-center gap-2 font-semibold text-muted transition hover:text-fg">See everything ytms does<Icon name="arrow" class="ic size-4" /></a>
     </div>
-    <AppWindow id="compare-window" class="w-full" />
+    <AppShot name="home-toolbar-glass" eager sizes="(width < 64rem) 94vw, 580px" class="w-full" alt="ytms on its Home page, with Home by Marsh playing in the toolbar." />
   </section>
 
   <section class="mx-auto max-w-4xl px-5 py-12 sm:py-20">

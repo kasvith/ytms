@@ -4,15 +4,15 @@ The website for ytms (see `README.md`). Keep the copy honest: claim only what th
 `../Sources/` and `CHANGELOG.md`), and don't mention milestones, a roadmap or what's planned. Claims about other
 apps (guides, comparisons) must match their own docs, with the source linked. Never use YouTube or YouTube
 Music logos, wordmarks or brand colours, and keep the footer's trademark line. No personal data: the author
-credit (name and GitHub link) is the only one. The app mockups are HTML replicas of the design prototype.
+credit (name and GitHub link) is the only one. The app is shown in pictures of the app, never drawn.
 
 ## Rules
 
-- **Mock-ups** look like the app itself: a feature's goes inside `AppWindow.astro`'s window (its real chrome: glass
-  sidebar, toolbar player), whole width in frame, drawn as the app's own views draw it (`../Sources/ytms/Views/`).
-  A simplified window reads as a different app. Use real artists, covers and names (YouTube Music's public pages,
-  Apple's iTunes artwork), placeholder lyrics only, invented neutral playlist names, and nothing from an account
-  (no "From your library", no subscribed state). Red is the app's accent: only inside app mock-ups.
+- **Pictures of the app** are the app itself, taken by `scripts/app-pictures/take.mjs` on its made-up account
+  (`README.md` says how), light and dark, the whole window in frame. Don't draw the app in HTML: a drawing drifts from
+  it and reads as a different app. A new feature gets a line in `take.mjs`, and whatever it shows in `demo.mjs`: real
+  artists, covers and names, placeholder lyrics only, invented neutral playlist names, nothing from anyone's account.
+  A drawing is only for what no picture can show (`Crossfade.astro`, the small ones in `Native.astro`).
 - **New feature blocks** are approved on the website design canvas before they're built. Small app changes stay
   off the site.
 - **Unreleased features** get `since: 'x.y.z'` in `src/data/site.ts`: `shipped()` hides them until
@@ -20,8 +20,8 @@ credit (name and GitHub link) is the only one. The app mockups are HTML replicas
   release show "New in x.y.z". The site never tags a release. A push to main that changes `site/` deploys it
   (`site.yml` POSTs `CF_DEPLOY_HOOK`), and so does a release (`release.yml`), so a push is a deploy: build and
   check before pushing. Deploying by hand (`pnpm deploy`, Cloudflare) is the owner's step.
-- **Pictures** live in `src/assets/` and show through `<Image>` from `astro:assets`, or `getImage()` for a CSS
-  background (`albums.*.art`), so the build serves WebP with width and height. `pic('name')` in `site.ts` finds
+- **Pictures** live in `src/assets/` and show through `<Image>` from `astro:assets`, or `AppShot.astro` for the app's
+  own, so the build serves WebP with width and height. `pic('name')` in `site.ts` finds
   one in `src/assets/art/`. Give `width` only when the source is far bigger than twice its largest display size.
   `public/` is only for files that need a fixed URL (favicons, `og.png`, `icon.png`, `install.sh`).
 - **Commits** are conventional with the `site` scope (`feat(site):`, `fix(site):`, `perf(site):`, `docs(site):`),

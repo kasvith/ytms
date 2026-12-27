@@ -1,22 +1,13 @@
 ---
 import { Image } from 'astro:assets';
 import Site from '../layouts/Site.astro';
-import AppWindow from '../components/AppWindow.astro';
+import AppShot from '../components/AppShot.astro';
+import AppShots from '../components/AppShots.astro';
+import Desktop from '../components/Desktop.astro';
+import HeroWindow from '../components/HeroWindow.astro';
 import Crossfade from '../components/Crossfade.astro';
-import UpNext from '../components/UpNext.astro';
-import NowPlaying from '../components/NowPlaying.astro';
-import MenuBar from '../components/MenuBar.astro';
-import Resume from '../components/Resume.astro';
-import MiniShapes from '../components/MiniShapes.astro';
 import Native from '../components/Native.astro';
-import Widgets from '../components/Widgets.astro';
-import SavePlaylist from '../components/SavePlaylist.astro';
-import LinkPlay from '../components/LinkPlay.astro';
-import PlaylistBuilder from '../components/PlaylistBuilder.astro';
-import ArtistPages from '../components/ArtistPages.astro';
-import LiveStreams from '../components/LiveStreams.astro';
 import InstallCard from '../components/InstallCard.astro';
-import MiniPlayer from '../components/MiniPlayer.astro';
 import PhoneStage from '../components/PhoneStage.astro';
 import ReleaseNotes from '../components/ReleaseNotes.astro';
 import Icon from '../components/Icon.astro';
@@ -79,6 +70,33 @@ const jsonLd = {
   ],
 };
 
+// A row's pictures of the app; the crossfade, the mini player, the widgets and the menu bar are drawn in the page below.
+const sizes = '(width < 64rem) 94vw, 620px';
+const shots: Record<string, { name: string; label: string; alt: string }[]> = {
+  gapless: [{ name: 'up-next', label: 'Up Next', alt: 'ytms on a playlist, Night Drive, with Up Next open beside it: Home by Marsh playing, the songs after it, and the Autoplay switch.' }],
+  lyrics: [{ name: 'lyrics', label: 'Lyrics', alt: 'Now Playing: the cover of Home by Marsh and its controls over the album’s colours, beside lyrics with the current line lit (placeholder lines, not the song’s), and tabs for Up Next, Lyrics, Comments and Related.' }],
+  resume: [{ name: 'search', label: 'Search', alt: 'Home, with Recently played, and suggestions open under the search field as “mar” is typed: matches in your library, searches, then YouTube Music’s own.' }],
+  playlists: [
+    { name: 'save', label: 'One song', alt: 'Save to Playlist, open from the player on Liked Songs, for Home by Marsh: a field to find a playlist, six playlists with a checkmark on the three that have the song, and New Playlist….' },
+    { name: 'save-many', label: 'Several songs', alt: 'Liked Songs with three songs chosen, as in Finder, to save all at once.' },
+  ],
+  builder: [
+    { name: 'playlist', label: 'Your playlist', alt: 'Night Drive, a playlist of your own: a handle on every row to drag it by, two songs chosen, Add Songs, and the Sort menu on Manual ordering.' },
+    { name: 'playlist-details', label: 'Edit Details', alt: 'Edit Details open on the playlist: its name, its description, and who can see it: Private, Unlisted or Public.' },
+  ],
+  artists: [
+    { name: 'artist', label: 'Artist', alt: 'Linkin Park’s page: Play, Shuffle, Radio and Subscribe over their banner, then Top songs beside their latest video.' },
+    { name: 'channel', label: 'Channel', alt: 'Lofi Girl’s channel: its banner across the top, Subscribe, then Latest episodes and videos.' },
+    { name: 'podcast', label: 'Podcast', alt: 'The Anjunadeep Edition, a podcast by Anjunadeep: its episodes with their lengths.' },
+  ],
+  live: [
+    { name: 'live-toolbar', label: 'Toolbar', alt: 'Anjunabeats Radio, a live stream, in the toolbar’s player: a red dot before the artist.' },
+    { name: 'live-bar', label: 'Floating bar', alt: 'The live stream in the floating bar, with LIVE where a song shows its times.' },
+    { name: 'live-sidebar', label: 'Sidebar', alt: 'The live stream on the sidebar’s card, with LIVE where a song shows its times.' },
+  ],
+  links: [{ name: 'link', label: 'Link', alt: 'A YouTube link pasted into the search field. Under it, From the Link: Marsh’s Anjunadeep Open Air set, with Play from the Start, Play Next, Add to Queue, and a search for the link’s text.' }],
+};
+
 const h2 = 'text-[clamp(2rem,4.6vw,3.4rem)] font-bold leading-[1.05] tracking-[-0.03em] text-balance';
 const h3 = 'text-[clamp(1.5rem,2.6vw,2rem)] font-bold leading-tight tracking-[-0.02em] text-balance';
 const panel = 'relative overflow-hidden rounded-2xl bg-surface p-5 ring-1 ring-line sm:rounded-3xl sm:p-8';
@@ -107,14 +125,14 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
     <p class="rise mt-4 text-sm text-muted" style="animation-delay:320ms">Free and open source (MIT). Needs macOS {minMacOS} or later, on Apple silicon or Intel.</p>
   </section>
 
-  <!-- The window pins under the header while the scroll plays it through (MiniPlayer.astro's script): it lies
-       flat, its Home page slides under the glass, then the player moves from the toolbar to the floating bar
-       to the sidebar, each with its caption. On a phone it's a close-up you swipe instead (PhoneStage.astro). -->
+  <!-- The window pins under the header while the player moves from the toolbar to the floating bar to the sidebar
+       (HeroWindow.astro's script), each with its caption. On a phone it's a close-up you swipe instead
+       (PhoneStage.astro). -->
   <section id="stage" aria-labelledby="window-label" class="stage scroll-mt-14" data-show="toolbar">
     <h2 id="window-label" class="sr-only">The ytms window</h2>
     <PhoneStage class="flex sm:hidden" />
     <div class="pin mx-auto flex max-w-6xl flex-col items-center justify-center px-5 max-sm:hidden">
-    <AppWindow id="hero-window" motion class="w-[min(100%,calc((100svh-15.5rem)*1.6))]" />
+    <HeroWindow class="w-[min(100%,calc((100svh-15.5rem)*1.6))]" />
     <div class="mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-4 px-3 text-sm">
       <div class="flex flex-wrap items-center justify-center gap-3">
         <span id="style-label" class="font-medium">Player style</span>
@@ -130,15 +148,13 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
       </div>
     </div>
     <p class="captions mt-4 min-h-12 max-w-xl px-3 text-center text-pretty font-medium">
-      <span data-for="toolbar">The player sits in the toolbar, like Apple’s Music, and Home slides under the glass.</span>
+      <span data-for="toolbar">The player sits in the toolbar, like Apple’s Music.</span>
       <span data-for="bar">Or it floats over the page as a glass bar.</span>
       <span data-for="sidebar">Or it docks in the sidebar as a card. You pick one in Settings.</span>
     </p>
-    <p class="mt-2 px-3 text-center text-sm text-muted">An HTML mock-up of the app’s design, not a screenshot. Album art is shown for illustration.</p>
     </div>
   </section>
   </div>
-  <MiniPlayer />
 
   <section id="features" class="scroll-mt-20 border-t border-line">
     <div class="mx-auto max-w-6xl px-5 py-16 sm:py-24">
@@ -147,7 +163,7 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
 
       <div class="mt-12 flex flex-col gap-16 sm:mt-16 sm:gap-24">
         {features.map((f, i) => (
-          <article id={f.id} class="grid scroll-mt-20 items-center gap-8 lg:grid-cols-2 lg:gap-16">
+          <article id={f.id} class:list={['grid scroll-mt-20 items-center gap-8 lg:gap-14', i % 2 ? 'lg:grid-cols-[7fr_5fr]' : 'lg:grid-cols-[5fr_7fr]']}>
             <div class:list={['max-w-lg', { 'lg:order-2': i % 2 }]}>
               {(f.updated ?? f.since) === release?.version && <p class="mb-3 flex items-center gap-2 text-sm font-semibold text-tint"><span class="size-2 rounded-full bg-tint"></span>New in {release?.version}</p>}
               <h3 class={h3}>{f.title}</h3>
@@ -159,17 +175,30 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
               )}
             </div>
             {f.id === 'crossfade' && <div class={panel}><Crossfade /></div>}
-            {f.id === 'gapless' && <UpNext />}
-            {f.id === 'lyrics' && <NowPlaying />}
-            {f.id === 'macos' && <MenuBar />}
-            {f.id === 'resume' && <Resume />}
-            {f.id === 'mini' && <MiniShapes />}
-            {f.id === 'widgets' && <Widgets />}
-            {f.id === 'playlists' && <div><SavePlaylist /></div>}
-            {f.id === 'links' && <LinkPlay />}
-            {f.id === 'builder' && <div><PlaylistBuilder /></div>}
-            {f.id === 'artists' && <div><ArtistPages /></div>}
-            {f.id === 'live' && <div><LiveStreams /></div>}
+            {f.id === 'macos' && <Desktop><AppShot name="menu-bar" radius={18} sizes="340px" class="mx-auto w-full max-w-[340px]" alt="ytms’s panel in the menu bar: Home by Marsh with Like and Save to Playlist, Previous, Pause and Next, the next three songs, Crossfade, the sleep timer, Open ytms and Quit ytms." /></Desktop>}
+            {f.id === 'mini' && (
+              <Desktop>
+                <div class="grid grid-cols-[280fr_280fr] items-start gap-x-6 gap-y-6 sm:gap-x-10">
+                  <div class="grid gap-6">
+                    <AppShot name="mini-cover" radius={16} sizes="(width < 64rem) 44vw, 250px" class="w-full" alt="The mini player as the album cover alone, for Home by Marsh." />
+                    <AppShot name="mini-strip" radius={16} sizes="(width < 64rem) 44vw, 250px" class="w-full" alt="The mini player as a strip, with the cover, the song, Pause and Next." />
+                  </div>
+                  <AppShot name="mini-coverwithpanel" radius={16} sizes="(width < 64rem) 44vw, 250px" class="w-full" alt="The mini player as the cover with Up Next under it." />
+                </div>
+              </Desktop>
+            )}
+            {f.id === 'widgets' && (
+              <Desktop>
+                <div class="grid grid-cols-[164fr_344fr] gap-4 sm:gap-5">
+                  <AppShot name="widget-small" radius={22} sizes="(width < 64rem) 60vw, 380px" class="w-full" alt="The small Now Playing widget: the cover, Pause, and Home by Marsh." />
+                  <AppShot name="widget-medium" radius={22} sizes="(width < 64rem) 60vw, 380px" class="w-full" alt="The medium widget: the cover, the song’s progress, and Previous, Pause and Next." />
+                  <div class="col-span-2 mx-auto w-2/3"><AppShot name="widget-large" radius={22} sizes="(width < 64rem) 60vw, 380px" class="w-full" alt="The large widget: the medium one with Like, over the next songs in Up Next." /></div>
+                </div>
+              </Desktop>
+            )}
+            {shots[f.id] && (shots[f.id].length > 1
+              ? <AppShots id={`${f.id}-shots`} label={f.title} shots={shots[f.id]} {sizes} />
+              : <AppShot name={shots[f.id][0].name} alt={shots[f.id][0].alt} {sizes} class="w-full" />)}
           </article>
         ))}
       </div>
