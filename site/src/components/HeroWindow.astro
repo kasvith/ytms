@@ -1,0 +1,55 @@
+---
+// The home page's window: ytms on Home in its three player styles, with Liquid Glass on and off. While it's pinned
+// (#stage in index.astro) the scroll goes from style to style, until you pick one yourself. Those with the glass off are
+// fetched once you turn it off.
+import AppShot from './AppShot.astro';
+
+interface Props { class?: string }
+const styles = { toolbar: 'in the toolbar', bar: 'in a glass bar floating over the page', sidebar: 'on a card in the sidebar' };
+const looks = { glass: 'on', solid: 'off' };
+---
+
+<div id="hero-window" class:list={['hero', Astro.props.class]} data-style="toolbar" data-glass="on">
+  {Object.entries(looks).map(([look, glass]) => Object.entries(styles).map(([style, where]) => (
+    <div class="one" data-is={style} data-look={glass}>
+      <AppShot name={`home-${style}-${look}`} eager={style === 'toolbar' && look === 'glass'} sizes="(width < 40rem) 1px, (width < 75rem) 94vw, 1112px" class="w-full" alt={`ytms on its Home page, with Recently played, Quick picks and Mixed for you beside the sidebar. Home by Marsh is playing ${where}${look === 'solid' ? ', with Liquid Glass off' : ''}.`} />
+    </div>
+  )))}
+</div>
+
+<style>
+  /* The one that comes in fades over the one that goes, which leaves once it's covered. */
+  .hero { display: grid; }
+  .one { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity 0s 0.4s, visibility 0s 0.4s; }
+  .hero:not([data-seen-solid]) .one[data-look="off"] { display: none; }
+  .hero[data-style="toolbar"] .one[data-is="toolbar"], .hero[data-style="bar"] .one[data-is="bar"], .hero[data-style="sidebar"] .one[data-is="sidebar"] { z-index: 1; opacity: 1; visibility: visible; transition: opacity 0.4s; }
+  .hero[data-glass="on"] .one[data-look="off"], .hero[data-glass="off"] .one[data-look="on"] { opacity: 0; visibility: hidden; }
+</style>
+
+<script>
+  const win = document.getElementById('hero-window')!;
+  const stage = document.getElementById('stage')!;
+  const header = document.querySelector('header')!;
+  const styles = [...document.querySelectorAll<HTMLElement>('[data-set^="style="][data-target="hero-window"]')];
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let picked = false, queued = false;
+
+  function update() {
+    queued = false;
+    // The stage pins the window for its own height less the viewport's; the player changes at a third and two thirds.
+    if (!picked && !still.matches) {
+      const s = stage.getBoundingClientRect(), head = header.offsetHeight;
+      const p = (head - s.top) / (s.height - innerHeight + head);
+      const style = p < 0.33 ? 'toolbar' : p < 0.66 ? 'bar' : 'sidebar';
+      // As if clicked, so the segmented control follows too (Site.astro).
+      if (win.dataset.style !== style) styles.find((b) => b.dataset.set === `style=${style}`)?.click(), (picked = false);
+    }
+    stage.dataset.show = win.dataset.style;
+  }
+  addEventListener('scroll', () => { if (!queued) (queued = true), requestAnimationFrame(update); }, { passive: true });
+  addEventListener('resize', update);
+  // Picking a style yourself stops the scroll from changing it.
+  styles.forEach((b) => b.addEventListener('click', () => { picked = true; requestAnimationFrame(update); }));
+  document.querySelector('[data-switch="glass"][data-target="hero-window"]')?.addEventListener('click', () => win.setAttribute('data-seen-solid', ''));
+  update();
+</script>

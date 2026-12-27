@@ -28,6 +28,10 @@ final class E2E: URLProtocol, @unchecked Sendable {
             exit(1)
         }
         URLProtocol.registerClass(E2E.self)
+        if ProcessInfo.processInfo.environment["YTMS_PICTURES"] != nil {
+            looksActive()
+            staysBehind()
+        }
         // If it's brought to the front all the same it goes at once, and leaves word for the tests (RunningApp.with).
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil,
                                                queue: nil) { _ in
@@ -35,6 +39,39 @@ final class E2E: URLProtocol, @unchecked Sendable {
             exit(1)
         }
         stayAwake()
+    }
+
+    /// For the site's pictures (site/scripts/app-pictures/take.mjs): its windows are drawn as the front app's are,
+    /// their buttons coloured, while it stays behind the person's own. AppKit asks these, some by private names.
+    private static func looksActive() {
+        let yes: @convention(block) (AnyObject) -> Bool = { _ in true }
+        let asked = ["_hasActiveAppearance", "_hasActiveControls", "hasKeyAppearance", "hasMainAppearance",
+                     "isKeyWindow", "isMainWindow"]
+        let window = asked.map { class_getInstanceMethod(NSWindow.self, NSSelectorFromString($0)) }
+        let app = class_getInstanceMethod(NSApplication.self, #selector(getter: NSApplication.isActive))
+        for method in (window + [app]).compactMap(\.self) {
+            method_setImplementation(method, imp_implementationWithBlock(yes))
+        }
+        // Nothing is under the pointer, wherever the person has it.
+        let nothing: @convention(block) (AnyObject, AnyObject) -> Void = { _, _ in }
+        class_getInstanceMethod(NSView.self, #selector(NSView.addTrackingArea(_:)))
+            .map { _ = method_setImplementation($0, imp_implementationWithBlock(nothing)) }
+        let away: @convention(block) (AnyObject) -> NSPoint = { _ in NSPoint(x: -1000, y: -1000) }
+        class_getInstanceMethod(NSWindow.self, #selector(getter: NSWindow.mouseLocationOutsideOfEventStream))
+            .map { _ = method_setImplementation($0, imp_implementationWithBlock(away)) }
+    }
+
+    /// Every window of its own, the mini player and menus too, right above the desktop, where `E2EWindow` keeps the
+    /// main one.
+    private static func staysBehind() {
+        let set = #selector(setter: NSWindow.level)
+        guard let method = class_getInstanceMethod(NSWindow.self, set) else { return }
+        let real = unsafeBitCast(method_getImplementation(method),
+                                 to: (@convention(c) (AnyObject, Selector, Int) -> Void).self)
+        let behind: @convention(block) (AnyObject, Int) -> Void = { window, _ in
+            real(window, set, Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        }
+        method_setImplementation(method, imp_implementationWithBlock(behind))
     }
 
     /// macOS holds back the timers of an app that nobody sees or hears (App Nap).

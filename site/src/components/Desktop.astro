@@ -1,0 +1,11 @@
+---
+// Pieces of ytms that aren't its window (the mini player, the widgets, the menu bar's panel) on a Mac's desktop: the
+// playing album, blurred, for its wallpaper.
+import { Image } from 'astro:assets';
+import { nowPlaying } from '../data/site';
+---
+
+<div class="relative isolate overflow-hidden rounded-2xl p-6 sm:rounded-3xl sm:p-10">
+  <Image src={nowPlaying.album.src} alt="" class="absolute inset-0 -z-10 size-full scale-150 object-cover blur-3xl saturate-150" />
+  <slot />
+</div>

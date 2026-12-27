@@ -1,0 +1,23 @@
+---
+// Pictures of ytms that take turns in one place, with the segmented control under them that picks one.
+import AppShot from './AppShot.astro';
+
+interface Props { id: string; label: string; shots: { name: string; label: string; alt: string }[]; sizes: string }
+const { id, label, shots, sizes } = Astro.props;
+---
+
+<div>
+  <div {id} class="shots" data-n="0">
+    {shots.map((s) => <div class="one"><AppShot name={s.name} alt={s.alt} {sizes} class="w-full" /></div>)}
+  </div>
+  <div role="group" aria-label={label} class="seg mt-5 w-max">
+    {shots.map((s, i) => <button type="button" data-set={`n=${i}`} data-target={id} aria-pressed={String(i === 0)}>{s.label}</button>)}
+  </div>
+</div>
+
+<style>
+  /* The one that comes in fades over the one that goes, which leaves once it's covered. */
+  .shots { display: grid; }
+  .one { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity 0s 0.4s, visibility 0s 0.4s; }
+  .shots[data-n="0"] .one:nth-child(1), .shots[data-n="1"] .one:nth-child(2), .shots[data-n="2"] .one:nth-child(3) { z-index: 1; opacity: 1; visibility: visible; transition: opacity 0.4s; }
+</style>

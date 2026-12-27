@@ -11,7 +11,7 @@
 <a href="https://buymeacoffee.com/kasvith"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="40" alt="Buy me a coffee"></a>
 <a href="https://discord.gg/rNvCnh2FQq"><img src="Assets/discord-button.png" height="40" alt="Join the ytms Discord"></a>
 
-<a href="https://ytms.kasvith.me"><img src="site/public/og.png" alt="A real Mac app for YouTube Music: the ytms window with a glass sidebar and a Home page of albums, its mini player, and Crossfade, Gapless, Synced lyrics and Offline"></a>
+<a href="https://ytms.kasvith.me"><img src="site/public/og.png" alt="A real Mac app for YouTube Music: ytms on its Home page, with a glass sidebar, the player in the toolbar, Recently played and Quick picks, and its mini player"></a>
 
 </div>
 

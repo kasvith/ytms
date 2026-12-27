@@ -3,7 +3,7 @@
 // Direction A ("The window") from the website canvas.
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import AppWindow from '../components/AppWindow.astro';
+import AppShot from '../components/AppShot.astro';
 import Icon from '../components/Icon.astro';
 import { nowPlaying as now, minMacOS } from '../data/site';
 
@@ -33,7 +33,7 @@ const tiles = [
         Free · open source · macOS {minMacOS}
       </p>
     </div>
-    <AppWindow class="absolute left-[610px] top-[84px] w-[1000px]" />
+    <AppShot name="home-toolbar-glass" scheme="dark" eager sizes="1000px" alt="" class="absolute left-[610px] top-[84px] w-[1000px] max-w-none" />
     <p class="absolute right-10 top-[30px] text-[19px] font-semibold text-muted">ytms.kasvith.me</p>
     <div class="absolute bottom-10 left-[52px] flex gap-3.5">
       {tiles.map((t) => (
@@ -43,17 +43,7 @@ const tiles = [
         </div>
       ))}
     </div>
-    <div class="mini" aria-label="The ytms mini player">
-      <Image loading="eager" src={now.album.src} alt="" class="size-12 rounded-[9px] object-cover" />
-      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span class="text-sm font-semibold">{now.t}</span>
-        <span class="text-xs text-muted">{now.a}</span>
-        <span class="mt-1 flex h-[3px] rounded-full bg-white/20"><i class="rounded-full bg-white" style={`width:${now.pct}`}></i></span>
-      </span>
-      <Icon name="prev" class="ic fill size-[18px] text-muted" />
-      <span class="grid size-9 place-items-center rounded-full tint"><Icon name="pause" class="ic fill size-4" /></span>
-      <Icon name="next" class="ic fill size-[18px] text-muted" />
-    </div>
+    <AppShot name="mini-strip" scheme="dark" eager radius={16} sizes="360px" alt="" class="absolute left-[540px] top-[526px] w-[360px] max-w-none" />
   </div>
 </Base>
 
@@ -68,11 +58,5 @@ const tiles = [
   .tile {
     display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px;
     background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px var(--line);
-  }
-  .mini {
-    --ac: #ff453a; position: absolute; left: 556px; top: 532px; width: 340px; display: flex; align-items: center; gap: 12px;
-    padding: 9px 14px 9px 9px; border-radius: 18px; background: rgb(30 34 52 / 0.82);
-    backdrop-filter: blur(24px) saturate(1.6);
-    box-shadow: 0 24px 60px rgb(0 0 0 / 0.6), inset 0 0 0 1px var(--line);
   }
 </style>

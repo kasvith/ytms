@@ -20,21 +20,21 @@ pnpm deploy       # build + wrangler deploy (needs `pnpm exec wrangler login` on
   the release's rebuild puts it live, and it says "New in x.y.z" while that release is the latest.
 - The copy lives in `src/data/site.ts`. It claims only what the latest release does (check `../Sources/` and
   `CHANGELOG.md`), and says nothing about milestones or plans.
-- The window, Up Next, Now Playing and menu bar mockups are HTML replicas of the design prototype
-  (`Main.dc.html` and `glass.css` in the design canvas linked from `PLAN.md`), with its accent red and
-  real album covers (`src/assets/art/`, for illustration). 1em is 10 design px at each replica's root, so each scales as one picture.
+- **The pictures of the app are the app** (`src/assets/app/`, light and dark), never a drawing of it. Take them again when
+  the app's look changes, from the repo's root:
+  `YTMS_SIGN_IDENTITY=- ./scripts/package.sh --e2e && node site/scripts/app-pictures/take.mjs` (about 5 minutes; names after
+  it take only those, as in `take.mjs save search`). It runs `ytms-e2e`, the end-to-end tests' app, behind every other window,
+  on a made-up account that `demo.mjs` answers for: real artists and covers, placeholder lyrics, nothing asked of YouTube and
+  nobody's own library. It needs macOS 26 and a Retina display, `ffmpeg`, and Accessibility and Screen Recording for the
+  terminal. `AppShot.astro` shows one, `AppShots.astro` several in turn. Two are staged, as macOS has no way to photograph
+  them: the menu bar's panel is in a window of its own, and the widgets are their own views (`widgets.swift`).
 - Pictures go in `src/assets/` and show through `<Image>` from `astro:assets` (`pic('name')` in `site.ts` finds one in
-  `src/assets/art/`), or `getImage()` for a CSS background (`albums.*.art`), so the build serves them as WebP. Only
+  `src/assets/art/`), so the build serves them as WebP. Only
   files that need a fixed URL stay in `public/` (favicons, `og.png`, `icon.png`).
-- Under 640 px the home page's window is `PhoneStage.astro`: a close-up you swipe from player to player, made of pictures
-  of `AppWindow.astro` (`src/assets/phone/`, one for each appearance with Liquid Glass on and off), since the live window
-  is too heavy to move on a phone. **Retake them whenever `AppWindow.astro` or what it shows changes:** on a Mac with
-  Chrome, run `pnpm build && pnpm preview`, then in another shell `node scripts/phone-pictures.mjs` (give it the address
-  if it isn't `http://localhost:4321/`), and build again. It writes the pictures and `layout.json`, where the players sit
-  in them. Where each view looks is in `src/data/phone.ts`; a change there needs new pictures too, as they leave out what
-  no view shows. Use `pnpm preview`, not `python3 -m http.server`, which drops some of the covers.
+- Under 640 px the home page's window is `PhoneStage.astro`: a close-up of the same pictures that you swipe from player to
+  player. Where each view looks is in `src/data/phone.ts`.
 - Light and dark follow the system through `light-dark()`, so a subtree can be pinned with `color-scheme`
-  (Now Playing and the social card are always dark). Don't use Tailwind's `dark:` variant.
+  (the social card is always dark). Don't use Tailwind's `dark:` variant.
 - SEO: canonical/OG/Twitter tags and JSON-LD (`SoftwareApplication`, `FAQPage`) are in
   `src/layouts/Base.astro` and `src/pages/index.astro`; a single `/sitemap.xml` via `@astrojs/sitemap` (a
   build hook in `astro.config.mjs` folds its index + chunk into one file; the old `/sitemap-index.xml`

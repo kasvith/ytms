@@ -4,7 +4,6 @@
 
 import { readFile } from 'node:fs/promises';
 import type { ImageMetadata } from 'astro';
-import { getImage } from 'astro:assets';
 
 // Every release, parsed from the git-cliff CHANGELOG.md at build time (newest first), so a rebuild after a
 // release picks it up. Read twice, the newer kept: the checkout's own copy (the build runs in site/), which a
@@ -98,7 +97,7 @@ export const site = {
   disclaimer: 'ytms is not affiliated with, endorsed by, or connected to YouTube or Google in any way. Use it at your own discretion.',
 };
 
-// The big feature rows on the landing page, each with its own replica. `since`: the release that brought it
+// The big feature rows on the landing page, each with its own picture (index.astro). `since`: the release that brought it
 // (see shipped); while that release is the latest, the row says “New in …”.
 export const features = ([
   {
@@ -146,7 +145,7 @@ export const features = ([
     id: 'widgets',
     since: '0.0.5',
     title: 'Now Playing on your desktop',
-    body: 'Add the Now Playing widget from Edit Widgets on the desktop, or from Notification Center. Small shows the cover, the song and play/pause. Medium adds a moving progress bar with previous and next. Large adds Like and the next four songs in Up Next: click one to play it.',
+    body: 'Add the Now Playing widget from Edit Widgets on the desktop, or from Notification Center. Small shows the cover, the song and play/pause. Medium adds a moving progress bar with previous and next. Large adds Like and the next songs in Up Next: click one to play it.',
     points: ['Small, Medium and Large', 'Keeps up with every song change, with no lag', 'Shows nothing about your account'],
   },
   {
@@ -268,7 +267,7 @@ export const faqs: { q: string; a: string }[] = [
   },
 ];
 
-// The pictures in the app replicas (src/assets/art/: album covers from Apple's iTunes artwork, the rest from YouTube
+// Covers and pictures of artists (src/assets/art/: album covers from Apple's iTunes artwork, the rest from YouTube
 // Music's public pages), which Astro turns into WebP at build: `pic('home')` or `pic('ep/<video id>')`, for <Image>.
 const art = import.meta.glob<ImageMetadata>('../assets/art/**/*.jpg', { eager: true, import: 'default' });
 export function pic(name: string): ImageMetadata {
@@ -276,26 +275,21 @@ export function pic(name: string): ImageMetadata {
   if (!file) throw new Error(`No picture src/assets/art/${name}.jpg`);
   return file;
 }
-// Real album covers, shown for illustration in the app replicas. `src` is the picture, for <Image>; `art` is the
-// same WebP as a CSS background, so it drops in wherever a replica paints art.
-const album = async (t: string, a: string, file: string) => {
-  const src = pic(file);
-  return { t, a, src, art: `url(${(await getImage({ src })).src}) center/cover` };
-};
+// Real album covers, as in the pictures of the app (scripts/app-pictures/demo.mjs).
+const album = (t: string, a: string, file: string) => ({ t, a, src: pic(file) });
 export const albums = {
-  home: await album('Home', 'Marsh', 'home'),
-  lailonie: await album('Lailonie', 'Marsh', 'lailonie'),
-  surrender: await album('Surrender', 'RÜFÜS DU SOL', 'surrender'),
-  solace: await album('SOLACE', 'RÜFÜS DU SOL', 'solace'),
-  bloom: await album('Bloom', 'RÜFÜS DU SOL', 'bloom'),
-  house: await album('Harry’s House', 'Harry Styles', 'harrys-house'),
-  fineLine: await album('Fine Line', 'Harry Styles', 'fine-line'),
-  harry: await album('Harry Styles', 'Harry Styles', 'harry-styles'),
-  breathing: await album('Breathing', 'Ben Böhmer', 'breathing'),
-  goodbye: await album('The Last Goodbye', 'ODESZA', 'last-goodbye'),
-  slowRush: await album('The Slow Rush', 'Tame Impala', 'slow-rush'),
-  actualLife: await album('Actual Life', 'Fred again..', 'actual-life'),
+  home: album('Home', 'Marsh', 'home'),
+  lailonie: album('Lailonie', 'Marsh', 'lailonie'),
+  surrender: album('Surrender', 'RÜFÜS DU SOL', 'surrender'),
+  solace: album('SOLACE', 'RÜFÜS DU SOL', 'solace'),
+  bloom: album('Bloom', 'RÜFÜS DU SOL', 'bloom'),
+  house: album('Harry’s House', 'Harry Styles', 'harrys-house'),
+  fineLine: album('Fine Line', 'Harry Styles', 'fine-line'),
+  harry: album('Harry Styles', 'Harry Styles', 'harry-styles'),
+  breathing: album('Breathing', 'Ben Böhmer', 'breathing'),
+  goodbye: album('The Last Goodbye', 'ODESZA', 'last-goodbye'),
+  slowRush: album('The Slow Rush', 'Tame Impala', 'slow-rush'),
+  actualLife: album('Actual Life', 'Fred again..', 'actual-life'),
 };
-// What every replica is playing: the title track of Marsh's Home.
-export const nowPlaying = { t: 'Home', a: 'Marsh', album: albums.home, pos: '1:43', rem: '-2:48', pct: '38%' };
-export const likedArt = 'linear-gradient(135deg,#ff6a5c,#bf5af2)';
+// What the pictures of the app are playing: the title track of Marsh's Home.
+export const nowPlaying = { t: 'Home', a: 'Marsh', album: albums.home };

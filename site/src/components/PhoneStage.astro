@@ -1,51 +1,27 @@
 ---
 // The player section on a phone (under 640 px), in place of index.astro's pinned window: a close-up of the ytms window
 // that you swipe from player to player. A see-through strip over it does the scrolling, and the view (data/phone.ts)
-// follows the strip, so it moves with the finger. The window is pictures of AppWindow.astro, which is too heavy to move
-// on a phone; scripts/phone-pictures.mjs takes them (README.md). 1em = 10 design px, as in the other replicas.
+// follows the strip, so it moves with the finger, over the hero's pictures. 1em = 10 of the app's points.
+import AppShot from './AppShot.astro';
 import { players, win } from '../data/phone';
-import layout from '../assets/phone/layout.json';
-import darkOn from '../assets/phone/dark-on.webp';
-import darkOff from '../assets/phone/dark-off.webp';
-import lightOn from '../assets/phone/light-on.webp';
-import lightOff from '../assets/phone/light-off.webp';
-import { nowPlaying as now } from '../data/site';
 
 interface Props { class?: string }
-interface Piece { box: number[]; radius: number; at: number[]; track?: number[]; pos?: number[]; rem?: number[] }
-const pieces: Record<string, Piece[]> = layout.players;
 const captions = {
   toolbar: ['Toolbar', 'The player sits in the toolbar, like Apple’s Music.'],
   bar: ['Floating bar', 'Or it floats over the page as a glass bar.'],
   sidebar: ['Sidebar', 'Or it docks in the sidebar as a card. You pick one in Settings.'],
 };
-const em = (px: number, size = 10) => `${+(px / size).toFixed(3)}em`;
-/** A box in the window, inside another, in ems of its own text size. */
-const place = ([x, y, w, h]: number[], [ox, oy] = [0, 0], size = 10) =>
-  `left:${em(x - ox, size)};top:${em(y - oy, size)};width:${em(w, size)};height:${em(h, size)}`;
-const time = (box: number[], piece: number[]) => `font-size:${em(layout.text)};${place(box, piece, layout.text)}`;
-// Already the WebP a page wants, so they go out as taken (.src), not encoded a second time. Each visitor gets one.
-const shots = `--dark-on:url(${darkOn.src});--dark-off:url(${darkOff.src});--light-on:url(${lightOn.src});--light-off:url(${lightOff.src});--sheet:${layout.size.map((n) => em(n)).join(' ')}`;
 ---
 
-<div id="phone" class:list={['phone', Astro.props.class]} style={shots} data-n="0" data-glass="on">
+<div id="phone" class:list={['phone', Astro.props.class]} data-n="0" data-glass="on">
   <div class="fit">
-    <div class="mac frame">
-      <div class="win" role="img" aria-label="The ytms window playing Home by Marsh, close up on the player" style={`width:${em(win.w)};height:${em(win.h)};border-radius:${em(layout.radius)}`}>
-        <i class="shot"></i><i class="shot off"></i>
-        <span class="bars" style={place(layout.eq)}><i></i><i></i><i></i></span>
-        {players.map((name) => (
-          <div class="player">
-            {pieces[name].map((p) => (
-              <div class="piece" style={`${place(p.box)};border-radius:${em(p.radius)};--at:${p.at.map((n) => em(-n)).join(' ')}`}>
-                <i class="shot"></i><i class="shot off"></i>
-                {p.track && <i class="fill" style={place(p.track, p.box)}></i>}
-                {p.pos && <span class="time pos" style={time(p.pos, p.box)}>{now.pos}</span>}
-                {p.rem && <span class="time rem" style={time(p.rem, p.box)}>{now.rem}</span>}
-              </div>
-            ))}
+    <div class="frame">
+      <div class="win" style={`width:${win.w / 10}em;height:${win.h / 10}em`}>
+        {['glass', 'solid'].map((look) => players.map((name, i) => (
+          <div class="player" data-look={look} data-i={i}>
+            <AppShot name={`home-${name}-${look}`} eager={i === 0 && look === 'glass'} sizes="(width < 40rem) 1040px, 1px" class="size-full" alt={`The ytms window playing Home by Marsh, close up on the player: ${captions[name][0]}${look === 'solid' ? ', with Liquid Glass off' : ''}.`} />
           </div>
-        ))}
+        )))}
       </div>
       <div class="strip" tabindex="0" role="region" aria-label="Player styles: swipe sideways"><i></i><i></i><i></i></div>
     </div>
@@ -62,7 +38,6 @@ const shots = `--dark-on:url(${darkOn.src});--dark-off:url(${darkOff.src});--lig
   </div>
   <div class="foot">
     <button type="button" role="switch" aria-checked="true" data-switch="glass" data-target="phone" class="glass"><span>Liquid Glass</span><i></i></button>
-    <p class="note">An HTML mock-up of the app’s design, not a screenshot. Album art is shown for illustration.</p>
   </div>
 </div>
 
@@ -75,33 +50,17 @@ const shots = `--dark-on:url(${darkOn.src});--dark-off:url(${darkOff.src});--lig
     background: linear-gradient(160deg, light-dark(#c9d5f5, #18224a), light-dark(#c8e3e8, #123039) 70%, light-dark(#dbe0ef, #151a2c));
     box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1));
   }
-  .frame i { display: block; }
-  .win { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; will-change: transform; }
+  .win { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 
-  /* The window and the players' pieces are parts of one picture. An url() in a variable isn't fetched until a rule that
-     applies uses it, so each visitor gets the picture for their appearance, and the one with the glass off only once
-     they turn it off (data-off). light-dark() takes colours only, hence the media query. */
-  .phone { --on: var(--light-on); --off: var(--light-off); }
-  @media (prefers-color-scheme: dark) { .phone { --on: var(--dark-on); --off: var(--dark-off); } }
-  .shot { position: absolute; inset: 0; background: var(--on) var(--at, 0 0) / var(--sheet) no-repeat; }
-  .shot.off { background-image: none; opacity: 0; transition: opacity 0.35s; }
-  .phone[data-off] .shot.off { background-image: var(--off); }
-  .phone[data-glass="off"] .shot.off { opacity: 1; }
-
-  .player { position: absolute; inset: 0; opacity: 0; will-change: transform, opacity; }
-  .player:nth-of-type(1) { opacity: 1; }
-  .piece { position: absolute; overflow: hidden; box-shadow: 0 1em 3em var(--sh); }
-  .fill { position: absolute; border-radius: 0.3em; background: var(--w-fg); transform-origin: 0 50%; transform: scaleX(0.38); transition: transform 1s linear; }
-  .time { position: absolute; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--w-fg2); }
-  .bars { position: absolute; display: flex; justify-content: space-between; box-sizing: border-box; padding: 0.44em; }
-  .bars i { width: 0.33em; border-radius: 0.1em; background: var(--ac); transform-origin: 50% 100%; animation: bar 0.8s ease-in-out infinite alternate; }
-  .bars i:nth-child(2) { animation-delay: -0.35s; }
-  .bars i:nth-child(3) { animation-delay: -0.6s; }
-  @keyframes bar { from { transform: scaleY(0.33); } }
+  /* One over the other: the pictures differ only in where the player is. Those with the glass off are fetched once it is. */
+  .player { position: absolute; inset: 0; opacity: 0; will-change: opacity; }
+  .player:first-child { opacity: 1; }
+  .phone:not([data-off]) [data-look="solid"] { display: none; }
+  .phone[data-glass="on"] [data-look="solid"], .phone[data-glass="off"] [data-look="glass"] { visibility: hidden; }
 
   .strip { position: absolute; inset: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; border-radius: 20px; cursor: grab; }
   .strip::-webkit-scrollbar { display: none; }
-  .strip i { flex: none; width: 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+  .strip i { display: block; flex: none; width: 100%; scroll-snap-align: center; scroll-snap-stop: always; }
   .strip:focus-visible { outline-offset: -3px; border-radius: 20px; }
 
   .dots { display: flex; justify-content: center; margin: -10px 0 -12px; }
@@ -128,7 +87,6 @@ const shots = `--dark-on:url(${darkOn.src});--dark-off:url(${darkOff.src});--lig
   .glass i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); transition: transform 0.25s; }
   .glass[aria-checked="true"] i { background: var(--accent-fill); }
   .glass[aria-checked="true"] i::after { transform: translateX(20px); }
-  .note { font-size: 14px; line-height: 1.45; color: var(--muted); }
 </style>
 
 <script>
@@ -137,10 +95,9 @@ const shots = `--dark-on:url(${darkOn.src});--dark-off:url(${darkOff.src});--lig
   const root = document.getElementById('phone')!;
   const all = (q: string) => [...root.querySelectorAll<HTMLElement>(q)];
   const [strip] = all('.strip'), [win] = all('.win'), [toggle] = all('.auto'), figures = all('.player'), dots = all('.dots button');
-  const fills = all('.fill'), pos = all('.pos'), rem = all('.rem');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   // n: the player in view. It moves on by itself (auto) until you touch it, and only while it's on screen (seen).
-  let n = 0, auto = !still.matches, seen = false, way = 1, dragging = false, turn = 0, clock = 0;
+  let n = 0, auto = !still.matches, seen = false, way = 1, dragging = false, turn = 0;
 
   const go = (to: number) => strip.scrollTo({ left: to * strip.clientWidth, behavior: still.matches ? 'instant' : 'smooth' });
 
@@ -160,12 +117,8 @@ const shots = `--dark-on:url(${darkOn.src});--dark-off:url(${darkOff.src});--lig
     const p = Math.min(2, Math.max(0, strip.scrollLeft / strip.clientWidth || 0));
     const [x, y, s] = camera(p);
     win.style.transform = `translate(${x / 10}em, ${y / 10}em) scale(${s})`;
-    // Each player comes in from its own edge: the toolbar's from above, the others from below.
-    figures.forEach((e, i) => {
-      const on = Math.max(0, 1 - Math.abs(p - i) * 1.8);
-      e.style.opacity = String(Math.min(1, on * 1.6));
-      e.style.transform = `translateY(${[-7, 12, 10][i] * (1 - on) ** 2}em)`;
-    });
+    // The one before stays whole under the next, so the window never thins out between them.
+    figures.forEach((e) => (e.style.opacity = String(Math.min(1, Math.max(0, p - +e.dataset.i! + 1)))));
     if (Math.round(p) !== n) (n = Math.round(p)), render();
     // A mouse drag turns the snapping off; it's back on once the strip has come to rest.
     if (!dragging && Math.abs(p - n) < 0.01) strip.style.scrollSnapType = '';
@@ -195,24 +148,13 @@ const shots = `--dark-on:url(${darkOn.src});--dark-off:url(${darkOff.src});--lig
   });
   dots.forEach((d, i) => d.addEventListener('click', () => { setAuto(false); go(i); }));
   toggle.addEventListener('click', () => setAuto(!auto));
-  all('.glass')[0].addEventListener('click', () => root.toggleAttribute('data-off', true));
-
-  // The song plays on from 1:43 to 4:22 of 4:31, as the page's other replicas do, then over again.
-  let t = 103;
-  const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  function tick() {
-    t = t < 262 ? t + 1 : 103;
-    fills.forEach((e) => (e.style.transform = `scaleX(${t / 271})`));
-    pos.forEach((e) => (e.textContent = fmt(t)));
-    rem.forEach((e) => (e.textContent = `-${fmt(271 - t)}`));
-  }
+  all('button.glass')[0].addEventListener('click', () => root.toggleAttribute('data-off', true));
 
   // Off screen, or not shown at all (a wider window), nothing runs.
   new IntersectionObserver(([e]) => {
     seen = e.isIntersecting;
     root.toggleAttribute('data-seen', seen);
-    clearInterval(clock);
-    if (seen) (clock = window.setInterval(tick, 1000)), follow();
+    if (seen) follow();
     render();
   }).observe(strip);
 </script>
