@@ -295,6 +295,22 @@ extension WindowTests {
         }
     }
 
+    /// There, the floating bar's controls left a song's title a letter or two.
+    @Test(arguments: [980.0, 1060, 1600]) func theFloatingBarKeepsTheTitle(width: Double) async throws {
+        try await TestWindow.with(Self.small, size: NSSize(width: width, height: 700), player: .bar) { ytms in
+            let title = "Letters from the Long Way Home, Live at the Harbour"
+            ytms.player.play([QueueItem(Self.song(by: ["ABBA"], title: title))])
+            try await ytms.settle()
+            let elements = try await ytms.elements
+            let shown = try #require(elements.all.last { $0.label == title || $0.value == title }).frame.width
+            #expect(shown > 80, "\(shown) pt for the title")
+            for name in ["Up Next", "Pause", "Play", "Previous", "Next", "Like"] {
+                guard let control = elements.all.last(where: { $0.label == name && $0.frame.width > 0 }) else { continue }
+                #expect(control.frame.maxX < ytms.window.frame.maxX - 12, "\(name) is off the bar")
+            }
+        }
+    }
+
     /// There, an artist's Top songs were squeezed to a letter a line beside the latest video, and the head's buttons
     /// made the page wider than its room: its top and its end were out of reach.
     @Test func anArtistFitsTheNarrowestWindow() async throws {

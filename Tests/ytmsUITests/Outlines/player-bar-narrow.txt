@@ -34,17 +34,14 @@ StaticText = Song 1
 StaticText = Artist 1
 Button "Save to Playlist"
 Button "Like"
-CheckBox "Shuffle" = 0
 Button "Previous"
 Button "Play"
 Button "Next"
-Button "Repeat" = Off
-Button "Lyrics"
 CheckBox "Up Next" = 0
-Button "Switch to Mini Player"
 Button "AirPlay"
   Button (no name)
 Button "Volume"
+MenuButton
 StaticText = 0:00
 Unknown "Playback position"
 StaticText = −3:01
