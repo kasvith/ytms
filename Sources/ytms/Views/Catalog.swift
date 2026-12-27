@@ -323,7 +323,7 @@ extension Shelf {
     var playsAlone: Bool { fullList == nil }
 }
 
-/// A Home shelf in one of three looks: songs as rows three across (Quick picks) with Play All,
+/// A Home shelf in one of three looks: songs as rows, up to three across (Quick picks) with Play All,
 /// mixes as wide cards, anything else as one row of square cards that See All opens out, or opens
 /// as the playlist of all of them (an artist's Videos).
 struct ShelfView: View {
@@ -452,13 +452,19 @@ struct ShelfView: View {
                     }
                     .buttonStyle(.plain)
                     .modifier(TrackActions(tracks: tracks, start: track))
-                    .containerRelativeFrame(.horizontal, count: 3, spacing: 16)
+                    .containerRelativeFrame(.horizontal) { width, _ in Self.songWidth(in: width) }
                 }
             }
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.viewAligned)
         .scrollIndicators(.never)
+    }
+
+    /// Three songs across, or as many as have 200 pt each: less is "…" for every name.
+    nonisolated private static func songWidth(in width: CGFloat) -> CGFloat {
+        let count = min(3, max(1, ((width + 16) / 216).rounded(.down)))
+        return (width - 16 * (count - 1)) / count
     }
 
     private var mixes: some View {

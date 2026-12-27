@@ -161,6 +161,7 @@ extension FakeYouTube {
                 ["contents": ["twoColumnBrowseResultsRenderer": ["secondaryContents": [
                     "sectionListRenderer": ["contents": [["musicPlaylistShelfRenderer": $0]]]]]]]
             }, "musicPlaylistShelfContinuation")
+        case "VLPLmine": return recorded("own_playlist")
         case _ where id.hasPrefix("VL"): return recorded("playlist_page")
         case _ where id.hasPrefix("MPREb_"): return recorded("album")
         case _ where id.hasPrefix("UC"): return recorded("artist")
