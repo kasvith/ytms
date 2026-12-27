@@ -258,8 +258,8 @@ private struct PlayerColumn: View {
                              systemColorScheme: systemColorScheme)
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    let title = player.current?.title ?? "Nothing playing"
-                    Text(title).font(.system(size: (22 * scale).rounded(), weight: .bold)).helpWhereCut(title)
+                    PlayerTitle(title: player.current?.title ?? "Nothing playing")
+                        .font(.system(size: (22 * scale).rounded(), weight: .bold))
                     // Their pages, as in the design: Now Playing steps aside for them.
                     NowPlayingByline(showsError: false)
                         .font(.system(size: (15 * scale).rounded()))

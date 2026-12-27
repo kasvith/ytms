@@ -77,7 +77,7 @@ struct MiniPlayerStrip: View {
                 .onTapGesture(count: 2) { MainWindow.show(openWindow) }
                 .help("Double-click to open ytms")
             VStack(alignment: .leading, spacing: 1) {
-                Text(player.current?.title ?? "Nothing playing")
+                PlayerTitle(title: player.current?.title ?? "Nothing playing")
                     .font(.system(size: 13, weight: .semibold))
                 if let artist = player.current?.artist {
                     Text(artist)

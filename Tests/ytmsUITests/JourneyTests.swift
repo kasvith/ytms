@@ -261,7 +261,7 @@ extension WindowTests {
     /// All of what's cut short is in macOS's tooltip over it, also over a name that's a link; what fits has none.
     @Test(.enabled("this macOS keeps its tooltips to itself") { await TestWindow.tellsTooltips() })
     func theTooltipHasAllOfALineCutShort() async throws {
-        try await TestWindow.with(Self.small, player: .bar) { ytms in
+        try await TestWindow.with(Self.small, reduceMotion: true, player: .bar) { ytms in   // else the title moves instead
             let artists = ["Above & Beyond", "Richard Bedford", "Zoë Johnston"]
             var song = Self.song(by: artists, title: "Letters from the Long Way Home, Live at the Harbour")
             ytms.player.play([QueueItem(song)])
@@ -275,6 +275,52 @@ extension WindowTests {
             try await ytms.settle()
             #expect(try await ytms.tooltip(over: "SOS") == nil)
             #expect(try await ytms.tooltip(over: "ABBA") == nil)
+        }
+    }
+
+    /// Cut short, the song's title moves along to its end once the pointer has rested on it, and comes back. A Hebrew one
+    /// ends at its left. With Reduce Motion it stays where it is.
+    @Test(.enabled("this macOS doesn't hear the pretend pointer") { await PretendPointer.isHeard() },
+          arguments: ["bar", "sidebar", "now playing", "hebrew", "reduce motion"])
+    func aTitleCutShortMovesToItsEnd(how: String) async throws {
+        let staysStill = how == "reduce motion", title = how == "hebrew" ? "מכתבים מהדרך הארוכה הביתה, בהופעה חיה בנמל"
+            : "Letters from the Long Way Home, Live at the Harbour" + (how == "now playing" ? " and in the Old Town Hall" : "")
+        try await TestWindow.with(Self.small, reduceMotion: staysStill, player: how == "sidebar" ? .sidebar : .bar) { ytms in
+            ytms.player.play([QueueItem(Self.song(by: ["ABBA"], title: title))])
+            try await ytms.ask(["nowPlaying": how == "now playing"])
+            @MainActor func shown() async throws -> Element {
+                let titles = try await ytms.elements.all.filter { $0.value == title }
+                return try #require(titles.last)
+            }
+            let rest = try await shown().frame
+            try await ytms.point(at: shown())
+            if staysStill {
+                try await Task.sleep(for: .seconds(1))
+                return #expect(try await shown().frame == rest)
+            }
+            try await ytms.settle { try await shown().frame != rest }
+            let end = try await shown().frame
+            #expect(end.width > rest.width + 10, "\(ytms.pointerNews)")
+            #expect(abs(how == "hebrew" ? end.minX - rest.minX : end.maxX - rest.maxX) < 1, "\(rest) to \(end)")
+            if how != "bar" { try await ytms.point(at: nil) }   // there, it comes back by itself
+            try await ytms.settle { try await shown().frame == rest }
+        }
+    }
+
+    /// The toolbar's is part of a button that says it, so it's looked at.
+    @Test(.enabled("this macOS doesn't hear the pretend pointer") { await PretendPointer.isHeard() })
+    func theToolbarsTitleMovesToo() async throws {
+        try await TestWindow.with(Self.small) { ytms in
+            let title = "Letters from the Long Way Home, Live at the Harbour and in the Old Town Hall"
+            ytms.player.play([QueueItem(Self.song(by: ["ABBA"], title: title))])
+            try await ytms.settle()
+            let song = try await ytms.elements.control(title)
+            let line = NSRect(x: song.frame.minX, y: song.frame.maxY - 15, width: song.frame.width, height: 15)
+            let rest = try ytms.picture(of: line)
+            try await ytms.point(on: line)
+            try await ytms.settle { try ytms.picture(of: line) != rest }
+            try await ytms.point(at: nil)
+            try await ytms.settle { try ytms.picture(of: line) == rest }
         }
     }
 

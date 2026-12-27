@@ -25,8 +25,7 @@ struct PlayerBar: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Open Now Playing")
                 VStack(alignment: .leading, spacing: 2) {
-                    let title = player.current?.title ?? "Nothing playing"
-                    Text(title).fontWeight(.semibold).helpWhereCut(title)
+                    PlayerTitle(title: player.current?.title ?? "Nothing playing").fontWeight(.semibold)
                     NowPlayingByline()
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)

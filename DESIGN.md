@@ -107,6 +107,7 @@ Look here before writing a new one. They're in `Sources/ytms/Views` unless a pat
 | A floating surface | `PlayerSurface` (Settings/Preferences.swift) |
 | A card to click, its artists' names links | `CardLinks`, around the button that has the `CardView` |
 | A title or a line that may be cut short | `helpWhereCut` (NameLine.swift): macOS's own tooltip, with all of it |
+| The song's title in the player | `PlayerTitle`: cut short, it moves along to its end under a resting pointer; with Reduce Motion, the tooltip |
 
 Covers have 8 pt corners on a card and 5 pt in a row; artists are round; a video keeps its 16:9 picture. A vertical list
 doesn't snap (`.viewAligned` pulls a slow mouse wheel back), and a `LazyVStack` holds rows of one height only.
