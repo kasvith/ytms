@@ -2,20 +2,24 @@ import SwiftUI
 
 /// Style B, as in the design: a floating bar along the bottom of the content. The song (with its
 /// like) on the left, the transport over the progress line in the middle, Lyrics, Up Next, AirPlay
-/// and the volume on the right.
+/// and the volume on the right. In a narrow window it has the toolbar's fewer controls, for the song to keep its name.
 struct PlayerBar: View {
     @Binding var showsUpNext: Bool
     let cover: Namespace.ID
     @Environment(Player.self) private var player
     @Environment(\.showsNowPlaying) private var showsNowPlaying
-    @State private var barWidth: CGFloat = 0
+    @State private var barWidth: CGFloat = 1000   // until it is measured
 
     /// Scales the center progress strip proportionally with the bar's width, from 280 pt up to 800 pt.
     nonisolated static func timelineMaxWidth(for barWidth: CGFloat) -> CGFloat {
         min(800, max(280, (barWidth * 0.42).rounded()))
     }
 
+    /// Narrower than this, all the controls leave the song's title a word at most.
+    private static let compactThreshold: CGFloat = 830
+
     var body: some View {
+        let compact = barWidth < Self.compactThreshold
         HStack(spacing: 16) {
             HStack(spacing: 12) {
                 Button(action: openNowPlaying) {
@@ -38,29 +42,16 @@ struct PlayerBar: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             VStack(spacing: 2) {
-                HStack(spacing: 8) { TransportButtons(prominentPlay: true) }
+                HStack(spacing: 8) { TransportButtons(prominentPlay: true, compact: compact) }
                 PlaybackTimeline(thickness: 4)
             }
-            .frame(minWidth: 280, maxWidth: Self.timelineMaxWidth(for: barWidth))
+            .frame(minWidth: compact ? 200 : 280, maxWidth: compact ? 200 : Self.timelineMaxWidth(for: barWidth))
 
-            // The slider while there's room for it; in a narrow window, the speaker and its popover.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 2) {
-                    LyricsButton()
-                    UpNextToggle(showsUpNext: $showsUpNext)
-                    MiniPlayerButton()
-                    AirPlayButton()
-                    InlineVolume().padding(.horizontal, 4)
-                }
-                HStack(spacing: 2) {
-                    LyricsButton()
-                    UpNextToggle(showsUpNext: $showsUpNext)
-                    MiniPlayerButton()
-                    AirPlayButton()
-                    VolumeButton()
-                }
+            if compact {
+                HStack(spacing: 2) { PlayerExtras(showsUpNext: $showsUpNext, compact: true) }
+            } else {
+                extras.frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .buttonStyle(GlyphButtonStyle())
         .toggleStyle(GlyphToggleStyle())
@@ -70,6 +61,20 @@ struct PlayerBar: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .modifier(PlayerSurface(cornerRadius: 28))
         .padding(12)
+    }
+
+    /// The slider while there's room for it; else the speaker and its popover.
+    private var extras: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 2) {
+                LyricsButton()
+                UpNextToggle(showsUpNext: $showsUpNext)
+                MiniPlayerButton()
+                AirPlayButton()
+                InlineVolume().padding(.horizontal, 4)
+            }
+            HStack(spacing: 2) { PlayerExtras(showsUpNext: $showsUpNext) }
+        }
     }
 
     private func openNowPlaying() { showsNowPlaying?.wrappedValue = true }
