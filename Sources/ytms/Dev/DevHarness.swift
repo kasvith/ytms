@@ -224,6 +224,11 @@ extension DevHarness {
                          "enum": ["general", "appearance", "playback", "sound", "lyrics", "downloads", "account",
                                   "advanced"],
                          "description": "Open Settings on this pane"],
+            "click": ["type": "array", "items": ["type": "number"],
+                      "description": "Click in the main window, x and y from its top left"],
+            "with": ["type": "array", "items": ["type": "string", "enum": ["command", "shift"]],
+                     "description": "Keys held for the click"],
+            "type": ["type": "string", "description": "Type this in the search field, without Return"],
             "account": ["type": "integer",
                         "description": "Switch to the account menu's row: 0 the first account, then its brand "
                             + "channels, then the next account's"],
@@ -292,7 +297,9 @@ extension DevHarness {
     }
 
     private func ui(_ arguments: [String: Any]) -> Any {
-        if arguments["menuBar"] != nil { Self.clickStatusItem() }
+        if arguments["menuBar"] != nil {
+            if E2E.isOn { DevHands.showMenuBarPanel(player, account) } else { Self.clickStatusItem() }
+        }
         if arguments["zoom"] as? Bool == true,   // as the green button or a double-click on the title bar
            let main = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
             main.zoom(nil)
@@ -304,12 +311,18 @@ extension DevHarness {
         }
         if let pane = arguments["settings"] as? String {
             UserDefaults.standard.set(pane, forKey: "settingsTab")
-            NSApp.activate()
+            if !E2E.isOn { NSApp.activate() }
             // Settings… in the app menu, as ⌘, would.
             if let menu = NSApp.mainMenu?.items.first?.submenu,
                let i = menu.items.firstIndex(where: { $0.keyEquivalent == "," }) {
                 menu.performActionForItem(at: i)
             }
+        }
+        if let main = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
+            if let point = arguments["click"] as? [Double], point.count == 2 {
+                DevHands.click(point, with: arguments["with"] as? [String] ?? [], in: main)
+            }
+            if let typed = arguments["type"] as? String { DevHands.type(typed, in: main) }
         }
         // The account menu's rows, in order: each account, then its brand channels.
         let identities = account.accounts.flatMap { saved in
