@@ -33,21 +33,27 @@ struct SongTable: View {
     /// Where they'd go: the gap above that row.
     @State private var gap: Int?
 
-    /// Without `albums` (no row has one: a podcast's episodes, a playlist of videos) there's no Album column; `likes`
-    /// has one for them.
-    static func columns(numbered: Bool, handles: Bool = false, albums: Bool = true,
-                        likes: Bool = false) -> [Columns.Width] {
+    /// Too narrow for an Album column: it left the titles a letter or two, in a narrow window with Up Next open.
+    @State private var isNarrow = false
+
+    /// The heading's and every row's.
+    private var columns: [Columns.Width] {
         let cells: [Columns.Width] = numbered ? [.fixed(28), .share(1)]
-            : albums ? [.share(1.5), .share(1), .share(1)] : [.share(1.5), .share(1)]
-        return (handles ? [.fixed(14)] : []) + cells + (likes ? [.fixed(44)] : []) + [.fixed(76)]
+            : albums ? [.share(1.5), .share(1), .share(1)] : [.share(isNarrow ? 2 : 1.5), .share(1)]
+        return (shaping != nil ? [.fixed(14)] : []) + cells + (likes ? [.fixed(44)] : []) + [.fixed(76)]
     }
 
     private var rowHeight: CGFloat { numbered ? 38 : 46 }
 
-    private var albums: Bool { tracks.contains { $0.album != nil } }
+    /// Not where no row has one: a podcast's episodes, a playlist of videos.
+    private var albums: Bool { !isNarrow && tracks.contains { $0.album != nil } }
+
+    private var likes: Bool { shaping?.sortsByLikes == true }
 
     var body: some View {
-        header
+        let columns = columns, albums = albums
+        header(columns, albums: albums)
+            .onGeometryChange(for: Bool.self) { $0.size.width < 500 } action: { isNarrow = $0 }
         let rows = tracks.enumerated().map { SongRow(index: $0.offset, track: $0.element) }
         let chosen = rows.filter { selection.contains($0.id) }
         let chosenTracks = chosen.map(\.track)
@@ -58,7 +64,8 @@ struct SongTable: View {
                 if let title = dateHeadings[row.track.videoID] { heading(title) }
                 let isSelected = selection.contains(row.id)
                 let group = isSelected && chosen.count > 1 ? chosenTracks : [row.track]
-                SongTableRow(track: row.track, number: numbered ? row.index + 1 : nil, tracks: tracks, source: source,
+                SongTableRow(columns: columns, track: row.track, number: numbered ? row.index + 1 : nil,
+                             tracks: tracks, source: source,
                              isSelected: isSelected, isEmphasized: hasFocus && appearsActive,
                              menuTracks: isSelected && chosen.count > 1 ? chosenTracks : nil,
                              click: { click(row, in: rows) },
@@ -121,10 +128,9 @@ struct SongTable: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private var header: some View {
-        let likes = shaping?.sortsByLikes == true
-        return HStack(spacing: 12) {
-            Columns(widths: Self.columns(numbered: numbered, handles: shaping != nil, albums: albums, likes: likes)) {
+    private func header(_ columns: [Columns.Width], albums: Bool) -> some View {
+        HStack(spacing: 12) {
+            Columns(widths: columns) {
                 if shaping != nil { Color.clear }
                 if numbered {
                     Text("#").frame(maxWidth: .infinity, alignment: .trailing)

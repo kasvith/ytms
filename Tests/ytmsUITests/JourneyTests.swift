@@ -410,6 +410,26 @@ extension WindowTests {
         }
     }
 
+    /// There, Artist and Album took the room in a list of songs, and a title was down to "…". Album goes until there's
+    /// room for it again. On the account's own playlist, with its handles, a short title is whole.
+    @Test(arguments: [("liked", "Letters", 60.0), ("VLPLmine", "Song 1", 41)])
+    func aSongsTitleKeepsItsRoom(page: String, title: String, least: Double) async throws {
+        var library = Self.duets
+        for n in library.liked.indices { library.liked[n].title = "Letters from the Long Way Home \(n)" }
+        try await TestWindow.with(library, size: NSSize(width: 980, height: 700)) { ytms in
+            @MainActor func hasAlbums() async throws -> Bool {
+                try await ytms.pageElements.all.contains { $0.value == "Album" }
+            }
+            try await ytms.ask(["upNext": true])
+            try await ytms.open(page)
+            let room = try await ytms.pageElements.control(title).frame.width - 42   // without its cover
+            #expect(room > least, "\(room) pt for the title")
+            #expect(try await !hasAlbums())
+            try await ytms.resize(NSSize(width: 1280, height: 700))
+            #expect(try await hasAlbums() == (page == "liked"), "the playlist's songs have none")
+        }
+    }
+
     /// Each click goes on to the next: off, all, one, off. In the bar and in Now Playing, which say so.
     @Test func repeatGoesRoundItsThreeStates() async throws {
         try await TestWindow.with(Self.small) { ytms in

@@ -5,6 +5,7 @@ import YTMKit
 /// One of `SongTable`'s rows. Chosen, it takes the Mac's selection colour as AppKit draws it: the accent
 /// with white text while the table has the keyboard, grey otherwise.
 struct SongTableRow: View {
+    let columns: [Columns.Width]
     let track: Track
     /// The album's track number; nil in a playlist's table.
     let number: Int?
@@ -41,8 +42,7 @@ struct SongTableRow: View {
         let isCurrent = player.current?.videoID == track.videoID
         let likes = shaping?.songs.sortsByLikes == true
         HStack(spacing: 12) {
-            Columns(widths: SongTable.columns(numbered: number != nil, handles: shaping != nil, albums: albums,
-                                              likes: likes)) {
+            Columns(widths: columns) {
                 if let shaping {
                     Image(systemName: "line.3.horizontal")
                         .foregroundStyle(.tertiary)
