@@ -42,7 +42,8 @@ struct PlaylistAddSongs: View {
                 .onExitCommand { query = "" }
         }
         .padding(.horizontal, 10)
-        .frame(width: 440, height: 28)
+        .frame(maxWidth: 440)
+        .frame(height: 28)
         .background(.fill.tertiary, in: .capsule)
     }
 

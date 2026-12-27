@@ -311,6 +311,43 @@ extension WindowTests {
         }
     }
 
+    /// There, a playlist's buttons were cut to "Sh…" and "Ad…", and with Up Next open Play was too, and Sort went under it.
+    /// A button has all of its name, or only its icon.
+    @Test(arguments: [980.0, 1180], [false, true]) func aPlaylistsButtonsFit(width: Double, upNext: Bool) async throws {
+        try await TestWindow.with(Self.small, size: NSSize(width: 1600, height: 700)) { ytms in
+            for (page, names) in [("VLPLmine", ["Play", "Shuffle", "Add Songs"]), ("MPREb_1", ["Play", "Shuffle"])] {
+                try await ytms.resize(NSSize(width: 1600, height: 700))
+                try await ytms.ask(["upNext": false])
+                try await ytms.open(page)
+                let wide = try await ytms.pageElements
+                let whole = try names.map { try wide.control($0).frame.width }
+                try await ytms.resize(NSSize(width: width, height: 700))
+                try await ytms.ask(["upNext": upNext])
+                let elements = try await ytms.pageElements
+                for (name, whole) in zip(names, whole) {
+                    let shown = try elements.control(name).frame.width
+                    #expect(abs(shown - whole) < 1 || shown < 50 && name != "Play", "\(name) on \(page): \(shown) of \(whole)")
+                }
+                for control in elements.all where ["Button", "PopUpButton", "MenuButton", "TextField"].contains(control.role) {
+                    #expect(control.frame.maxX <= elements.frame.maxX, "\(control.label) on \(page) is off the page")
+                }
+            }
+        }
+    }
+
+    /// With Up Next open, Quick picks kept three songs across, however narrow: every name was "…".
+    @Test(arguments: [980.0, 1180, 1600]) func quickPicksHaveRoomForNames(width: Double) async throws {
+        try await TestWindow.with(Self.small, size: NSSize(width: width, height: 700)) { ytms in
+            try await ytms.open("home")
+            for upNext in [false, true] {
+                try await ytms.ask(["upNext": upNext])
+                let songs = try await ytms.pageElements.all.filter { $0.role == "Button" && $0.frame.height == 52 }
+                #expect(!songs.isEmpty)
+                #expect(songs.allSatisfy { $0.frame.width >= 200 }, "\(songs.first?.frame.width ?? 0) wide")
+            }
+        }
+    }
+
     /// Each click goes on to the next: off, all, one, off. In the bar and in Now Playing, which say so.
     @Test func repeatGoesRoundItsThreeStates() async throws {
         try await TestWindow.with(Self.small) { ytms in
