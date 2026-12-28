@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import ytms
 
@@ -54,6 +55,30 @@ struct AutoplayTests {
         player.play(["p", "q", "r", "s"].map(Self.item))   // not near its end: nothing to fetch
         try await Task.sleep(for: .milliseconds(600))
         #expect(player.queue.map(\.videoID) == ["p", "q", "r", "s"])
+    }
+
+    /// Songs on their way as Repeat All was turned on were added all the same. A Next that waited for them goes back to
+    /// the first song, also if they never come.
+    @Test(arguments: [false, true]) func repeatAllTurnsAwaySongsOnTheirWay(fails: Bool) async throws {
+        let (loading, answer) = AsyncStream<Void>.makeStream()
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        let player = Player(resolve: { _ in throw CancellationError() }, radio: { _ in
+            for await _ in loading {}
+            if asked.withLock({ $0 += 1; return $0 }) == 1, fails { throw URLError(.timedOut) }
+            return Self.songs("a")
+        })
+        keepingDefaults { player.autoplay = true }
+        player.play(["x", "y"].map(Self.item), startingAt: 1)
+        player.next()   // waits for Autoplay's songs
+        player.repeats = .all
+        answer.finish()
+        try await wait { player.index != 1 }
+        #expect(player.queue.map(\.videoID) == ["x", "y"], "the queue that repeats is the listener's")
+        #expect(player.index == 0)
+
+        player.repeats = .off   // two songs from the end
+        try await wait { player.queue.count == 3 }
+        #expect(player.queue.last?.videoID == "a", "Autoplay asks again")
     }
 
     @Test func aRadioForThePlayingSongFollowsItWithoutStartingOver() async throws {

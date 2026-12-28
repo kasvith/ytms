@@ -58,6 +58,8 @@ final class Player {
                 leaveFade()   // it was ending: it's the one to repeat
             } else if index == queue.count - 1 {
                 prepareNext()   // on the last song it changes what's next
+            } else {
+                topUp()   // off again, Autoplay may have songs to add
             }
         }
     }
@@ -734,11 +736,8 @@ extension Player {
             let first = try? await radio(from)
             guard let self, !Task.isCancelled else { return }
             guard var page = first else {   // to be asked again, from the last song's radio
-                self.toppingUp = nil
-                self.toppedUpFrom = nil
                 self.station = nil
-                self.resumeAfterTopUp = false
-                return
+                return self.addNothing()
             }
             var queued = Set(self.queue.map(\.videoID))
             var more: [QueueItem] = []
@@ -752,6 +751,7 @@ extension Player {
                 page = nextPage
             }
             guard !Task.isCancelled else { return }
+            guard self.repeats != .all else { return self.addNothing() }   // turned on meanwhile
             self.toppingUp = nil
             self.station = page.more
             devLog("autoplay: \(more.count) songs from " + {
@@ -770,6 +770,15 @@ extension Player {
                 self.prepareNext()
             }
         }
+    }
+
+    /// Autoplay has nothing to add this time, and can ask for the same again. Music that waited for its songs goes on
+    /// without them, if there's a next song: with Repeat All, the first.
+    private func addNothing() {
+        toppingUp = nil
+        toppedUpFrom = nil
+        if resumeAfterTopUp, let next = nextIndex() { start(next, staysPaused: true, passesOver: true) }
+        resumeAfterTopUp = false
     }
 
     /// Autoplay off: the songs it added and that haven't played go.
