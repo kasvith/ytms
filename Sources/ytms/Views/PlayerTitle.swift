@@ -25,12 +25,20 @@ struct PlayerTitle: View {
         let title: String, way: CGFloat
     }
 
+    /// To the end at a reading pace. It's up to speed in a fifth of a second however far it goes: eased over the whole
+    /// trip, a long title had hardly moved a second after the pointer came.
+    static func trip(_ way: CGFloat) -> (curve: UnitCurve, seconds: Double) {
+        let seconds = max(0.4, way / 40), ease = (0.03 / seconds).squareRoot()
+        let start = UnitPoint(x: ease, y: 0), end = UnitPoint(x: 1 - ease, y: 1)
+        return (.bezier(startControlPoint: start, endControlPoint: end), seconds)
+    }
+
     private func move(by way: CGFloat) async {
         guard way > 0 else { return withAnimation(.easeOut(duration: 0.25)) { moved = 0 } }
         do {
-            try await Task.sleep(for: .seconds(0.5))
-            let seconds = max(0.4, way / 40)   // a reading pace
-            withAnimation(.timingCurve(0.3, 0, 0.7, 1, duration: seconds)) { moved = way }
+            try await Task.sleep(for: .seconds(0.25))   // a pointer on its way elsewhere has gone by then
+            let (curve, seconds) = Self.trip(way)
+            withAnimation(.timingCurve(curve, duration: seconds)) { moved = way }
             try await Task.sleep(for: .seconds(seconds + 1.5))
             withAnimation(.easeInOut(duration: 0.4)) { moved = 0 }
         } catch {}   // the pointer left, or the next song came: that move is under way
@@ -38,7 +46,7 @@ struct PlayerTitle: View {
 }
 
 /// The title `moved` along: cut short with "…" where it starts, all of it behind faded ends on its way.
-private struct MovingTitle: View, Animatable {
+struct MovingTitle: View, Animatable {
     let title: String
     let isPointed: Bool
     @Binding var hidden: CGFloat
@@ -61,9 +69,10 @@ private struct MovingTitle: View, Animatable {
                         Text(title)
                             .fixedSize()
                             .onGeometryChange(for: CGFloat.self) { max(0, $0.size.width - room.width) } action: {
-                                hidden = $0
+                                hidden = $0.rounded(.up)   // it stops on a whole pixel, where text is sharp
                             }
-                            .offset(x: startsRight ? moved : -moved)
+                            // Not `offset`, which goes from pixel to pixel: this slowly, that's seen as a stutter.
+                            .visualEffect { [moved] text, _ in text.offset(x: startsRight ? moved : -moved) }
                             .frame(width: room.width, height: room.height,
                                    alignment: startsRight ? .trailing : .leading)
                             .mask { ends.scaleEffect(x: startsRight ? -1 : 1) }
