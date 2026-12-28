@@ -25,7 +25,8 @@ import Testing
             view.cacheDisplay(in: view.bounds, to: bitmap)
             return try #require(bitmap.tiffRepresentation)
         }
-        let pictures = try [20, 20.125, 20.25, 20.375].map(picture)
+        // Quarters: macOS 26 doesn't tell all eighths apart. From pixel to pixel, they're three pictures at most.
+        let pictures = try [20, 20.25, 20.5, 20.75].map(picture)
         #expect(Set(pictures).count == 4)
         #expect(try picture(moved: 20) == pictures[0], "the same place, the same picture")
     }
