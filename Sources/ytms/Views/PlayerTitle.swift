@@ -46,7 +46,7 @@ struct PlayerTitle: View {
 }
 
 /// The title `moved` along: cut short with "…" where it starts, all of it behind faded ends on its way.
-private struct MovingTitle: View, Animatable {
+struct MovingTitle: View, Animatable {
     let title: String
     let isPointed: Bool
     @Binding var hidden: CGFloat
@@ -69,9 +69,10 @@ private struct MovingTitle: View, Animatable {
                         Text(title)
                             .fixedSize()
                             .onGeometryChange(for: CGFloat.self) { max(0, $0.size.width - room.width) } action: {
-                                hidden = $0
+                                hidden = $0.rounded(.up)   // it stops on a whole pixel, where text is sharp
                             }
-                            .offset(x: startsRight ? moved : -moved)
+                            // Not `offset`, which goes from pixel to pixel: this slowly, that's seen as a stutter.
+                            .visualEffect { [moved] text, _ in text.offset(x: startsRight ? moved : -moved) }
                             .frame(width: room.width, height: room.height,
                                    alignment: startsRight ? .trailing : .leading)
                             .mask { ends.scaleEffect(x: startsRight ? -1 : 1) }
