@@ -22,8 +22,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build (release)
+  # All of it on one Mac: they're scarce, a job can wait 15 minutes for one that never comes, and a run needs every job's.
+  # What can go side by side does. The steps run whatever the ones before said, so that a run tells it all.
+  checks:
+    name: Build, test and lint
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
@@ -31,29 +33,46 @@ jobs:
         with:
           xcode-version: latest-stable
       - name: Toolchain
-        run: swift --version
-      - name: Build and package
-        run: ./scripts/package.sh
+        # The flags are package.sh's: with the same ones, e2e.sh finds the app built already.
+        run: |
+          swift --version
+          sdk="$(xcrun --sdk macosx --show-sdk-path)"
+          echo "FLAGS=-Xswiftc -Xclang-linker -Xswiftc -isysroot -Xswiftc -Xclang-linker -Xswiftc $sdk" >> "$GITHUB_ENV"
 
-  test:
-    name: Test
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v7
-      - uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: latest-stable
-      # Apart: in one process, as Xcode 26 has them, the window tests keep the main thread from the player's, which go by
-      # the clock.
-      - name: Test
-        run: swift test --skip ytmsUITests
-        timeout-minutes: 15
-      # The steps from here run whatever the ones before said: the wait for a Mac is the long part, so a run tells it all.
-      - name: Window tests
-        if: ${{ !cancelled() }}
-        run: swift test --filter ytmsUITests
-        timeout-minutes: 20
-      # Here, not in a job of its own: Mac runners are scarce, and this one has what they're built from.
+      - parallel:
+          - name: Build the app and its tests
+            run: swift build --build-tests $FLAGS
+            timeout-minutes: 15
+          - name: Lint
+            # The version .swiftlint.yml pins, from SwiftLint's own release (Homebrew only has the latest).
+            run: |
+              version="$(awk '/^swiftlint_version:/ {print $2}' .swiftlint.yml)"
+              curl -fsSL -o "$RUNNER_TEMP/swiftlint.zip" \
+                "https://github.com/realm/SwiftLint/releases/download/$version/portable_swiftlint.zip"
+              unzip -q -o "$RUNNER_TEMP/swiftlint.zip" swiftlint -d "$RUNNER_TEMP/swiftlint"
+              PATH="$RUNNER_TEMP/swiftlint:$PATH" ./scripts/lint.sh --reporter github-actions-logging
+
+      - parallel:
+          - name: Window tests
+            if: ${{ !cancelled() }}
+            run: ./scripts/window-tests.sh
+            timeout-minutes: 15
+          # Apart: in one process, as Xcode 26 has them, the window tests keep the main thread from the player's, which go
+          # by the clock.
+          - name: The other tests
+            if: ${{ !cancelled() }}
+            run: swift test --skip-build $FLAGS --skip ytmsUITests
+            timeout-minutes: 15
+          # In a folder of its own, as SwiftPM lets one command at a time into .build, and behind the tests in the queue
+          # for the processor.
+          - name: Build the release app
+            if: ${{ !cancelled() }}
+            run: |
+              git worktree add --detach "$RUNNER_TEMP/release"
+              nice -n 10 "$RUNNER_TEMP/release/scripts/package.sh"
+            timeout-minutes: 20
+
+      # By themselves: they look for stalls, and for an app that doesn't rest.
       - name: Give the runner an audio output
         if: ${{ !cancelled() }}
         # It has none, and a song's clock only runs on one.
@@ -69,22 +88,3 @@ jobs:
           name: e2e-logs
           path: dist/e2e-logs
           if-no-files-found: ignore
-
-  lint:
-    name: Lint
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v7
-      - uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: latest-stable
-      - name: Install SwiftLint
-        # The version .swiftlint.yml pins, from SwiftLint's own release (Homebrew only has the latest).
-        run: |
-          version="$(awk '/^swiftlint_version:/ {print $2}' .swiftlint.yml)"
-          curl -fsSL -o "$RUNNER_TEMP/swiftlint.zip" \
-            "https://github.com/realm/SwiftLint/releases/download/$version/portable_swiftlint.zip"
-          unzip -q -o "$RUNNER_TEMP/swiftlint.zip" swiftlint -d "$RUNNER_TEMP/swiftlint"
-          echo "$RUNNER_TEMP/swiftlint" >> "$GITHUB_PATH"
-      - name: SwiftLint
-        run: ./scripts/lint.sh --reporter github-actions-logging

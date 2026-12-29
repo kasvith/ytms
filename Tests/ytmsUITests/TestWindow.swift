@@ -6,11 +6,35 @@ import Testing
 @testable import ytms
 
 /// Every test with a window, one after another: they share the process's settings and `FakeYouTube`.
-@MainActor @Suite(.serialized) struct WindowTests {
+@MainActor @Suite(.serialized, Shares()) struct WindowTests {
     /// And one run after another on one Mac, whichever folder it's from: they'd share the settings and the account's files.
-    private static let turn = flock(open(NSTemporaryDirectory() + "ytms-ui-tests.lock", O_CREAT | O_RDWR, 0o600), LOCK_EX)
+    /// Settings go by the process's name, which each of `scripts/window-tests.sh`'s has of its own.
+    private static let turn = flock(open(NSTemporaryDirectory() + "\(ProcessInfo.processInfo.processName)-ui.lock",
+                                         O_CREAT | O_RDWR, 0o600), LOCK_EX)
 
     init() { _ = Self.turn }
+}
+
+/// `scripts/window-tests.sh` runs these in several processes at once, which share them out as they go: the first to get to
+/// a test (or to one of its arguments) puts a file for it in `YTMS_SHARES`, and the others pass it by.
+private struct Shares: SuiteTrait, TestTrait, TestScoping {
+    let isRecursive = true
+    private static let folder = ProcessInfo.processInfo.environment["YTMS_SHARES"]
+    /// How often each test has come up: its arguments do so in the same order in every process.
+    @MainActor private static var turns: [String: Int] = [:]
+
+    func provideScope(for test: Test, testCase: Test.Case?, performing body: @Sendable () async throws -> Void) async throws {
+        if let folder = Self.folder, try await !Self.isFirst(to: test.name, in: folder) { return }
+        try await body()
+    }
+
+    @MainActor private static func isFirst(to test: String, in folder: String) throws -> Bool {
+        turns[test, default: 0] += 1
+        let file = open("\(folder)/\(test) \(turns[test, default: 0])", O_CREAT | O_EXCL, 0o600)
+        guard file < 0 else { return close(file) == 0 }
+        guard errno == EEXIST else { throw CocoaError(.fileWriteUnknown) }   // else nobody would run it
+        return false
+    }
 }
 
 /// ytms's real main window, signed in to `FakeYouTube`'s account: the app's own views, player and requests. It's
