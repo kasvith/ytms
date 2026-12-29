@@ -21,6 +21,7 @@ ids, itags), never translate its code.
 ```bash
 swift build                 # compile; the source of truth
 swift test                  # Swift Testing; YTMKit tests run offline against recorded fixtures
+./scripts/window-tests.sh   # the window tests (ytmsUITests) alone, three at once; `swift build --build-tests` first
 ./scripts/e2e.sh            # end-to-end tests: launches ytms-e2e.app, an app of its own, on a pretend YouTube Music
 swift run ytms              # launch the app unbundled (no Dock identity; its title bar is an old app's: see package.sh)
 ./scripts/package.sh        # build release + assemble and ad-hoc sign dist/ytms.app (--open to launch)
@@ -34,7 +35,8 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
   `site/README.md`); never add JS tooling to the repo root. `site/public/install.sh` is the
   `curl | sh` installer/updater; it verifies `ytms.zip.sha256`.
 - **CI/Release:** `ci.yml` (build + test + lint) runs only when the app's files change (its `paths`; add any new
-  folder the app is built from), so a docs or site commit has no CI run of its own. `release.yml` on a `v*` tag
+  folder the app is built from), so a docs or site commit has no CI run of its own. It's one job on one Mac, its steps
+  side by side: Mac runners are scarce, and every job needs one. A new check is a step there, not a job. `release.yml` on a `v*` tag
   builds `ytms.app` for Apple silicon and for Intel (one `swift build` makes both, in parallel), git-cliff notes, a
   GitHub Release (a DMG for each, plus the stable `ytms.zip` and `ytms-intel.zip` with their `.sha256`), commits
   `CHANGELOG.md` (`[skip ci]`) and POSTs the `CF_DEPLOY_HOOK` secret so the site rebuilds.
