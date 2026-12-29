@@ -32,7 +32,7 @@ final class Account {
     /// Songs explicitly disliked in this session, so menus offer Remove Dislike instead of Dislike.
     private(set) var dislikedIDs: Set<String> = []
     /// The last rating of each song still on its way to YouTube.
-    @ObservationIgnored private var ratings: [String: UUID] = [:]
+    @ObservationIgnored private var ratings: [String: (id: UUID, edit: Task<Rating, Never>)] = [:]
     /// The sidebar's playlists, as YouTube Music lists them; Liked Music aside (that's Liked Songs).
     private(set) var playlists: [PlaylistCard] = [] {
         didSet { library.replace(.playlists, with: playlists.map(ShelfItem.playlist), asOf: nil) }
@@ -324,37 +324,61 @@ extension Account {
     }
 
     /// Likes, unlikes or dislikes a song. Rating controls change at once, and revert if YouTube says no.
-    /// Only this song's: others may be rated meanwhile, and another account come into use.
-    func rate(_ videoID: String, _ rating: Rating, send: @Sendable (String, Rating) async throws -> Void = {
+    /// Only this song's: others may be rated meanwhile, and another account come into use. One song's ratings go out in
+    /// the order they were made. Answers whether it's the rating the song has now.
+    @discardableResult
+    func rate(_ videoID: String, _ rating: Rating, send: @escaping @Sendable (String, Rating) async throws -> Void = {
         try await ytm.rate($0, $1)
-    }) async {
-        let owner = session, change = UUID()
-        let wasLiked = likedIDs.contains(videoID), wasDisliked = dislikedIDs.contains(videoID)
-        ratings[videoID] = change
-        defer { if ratings[videoID] == change { ratings[videoID] = nil } }
-        switch rating {
-        case .like:
-            likedIDs.insert(videoID)
-            dislikedIDs.remove(videoID)
-        case .dislike:
-            dislikedIDs.insert(videoID)
-            likedIDs.remove(videoID)
-        case .indifferent:
-            likedIDs.remove(videoID)
-            dislikedIDs.remove(videoID)
-        }
-        do {
-            try await send(videoID, rating)
-            guard session === owner else { return }
-            if rating != .like { liked?.removeAll { $0.videoID == videoID } }
-        } catch {
-            guard session === owner else { return }
-            if ratings[videoID] == change {   // not rated again since
-                if wasLiked { likedIDs.insert(videoID) } else { likedIDs.remove(videoID) }
-                if wasDisliked { dislikedIDs.insert(videoID) } else { dislikedIDs.remove(videoID) }
+    }) async -> Bool {
+        let owner = session, id = UUID(), previous = ratings[videoID]?.edit, shown = currentRating(of: videoID)
+        show(rating, for: videoID)
+        let edit = Task {
+            // Undo pressed before the rating itself got there. That may be refused, so it says what this goes back to.
+            let before = await previous?.value ?? shown
+            guard session === owner else { return before }
+            do {
+                try await send(videoID, rating)
+                if session === owner, rating != .like { liked?.removeAll { $0.videoID == videoID } }
+                return rating
+            } catch {
+                guard session === owner else { return before }
+                if ratings[videoID]?.id == id { show(before, for: videoID) }   // not rated again since
+                fail("\(rating.rawValue) \(videoID)", error)
+                return before
             }
-            fail("\(rating.rawValue) \(videoID)", error)
         }
+        ratings[videoID] = (id, edit)
+        defer { if ratings[videoID]?.id == id { ratings[videoID] = nil } }
+        return await edit.value == rating
+    }
+
+    /// Dislikes a song; one that's playing is skipped at once, as YouTube Music does. The banner's Undo gives it back
+    /// the rating it had.
+    func dislike(_ song: QueueItem, in player: Player) {
+        if player.current?.videoID == song.videoID { player.next() }
+        let change = PlaylistChange(kind: .disliked, songs: [song], playlist: song.title)
+        saver.show(change)
+        offerUndo(of: .dislike, song, was: currentRating(of: song.videoID))
+        Task { if await !rate(song.videoID, .dislike) { saver.hide(change.id) } }
+    }
+
+    private func offerUndo(of rating: Rating, _ song: QueueItem, was: Rating) {
+        let owner = identity
+        saver.undoManager?.registerUndo(withTarget: self) { account in
+            guard account.identity == owner else { return }
+            account.offerUndo(of: was, song, was: rating)   // Redo
+            Task { await account.rate(song.videoID, was) }
+        }
+        saver.undoManager?.setActionName(String(localized: "Dislike"))
+    }
+
+    private func currentRating(of videoID: String) -> Rating {
+        likedIDs.contains(videoID) ? .like : dislikedIDs.contains(videoID) ? .dislike : .indifferent
+    }
+
+    private func show(_ rating: Rating, for videoID: String) {
+        if rating == .like { likedIDs.insert(videoID) } else { likedIDs.remove(videoID) }
+        if rating == .dislike { dislikedIDs.insert(videoID) } else { dislikedIDs.remove(videoID) }
     }
 }
 

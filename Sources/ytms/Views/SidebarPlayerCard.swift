@@ -7,6 +7,7 @@ struct SidebarPlayerCard: View {
     @Binding var showsUpNext: Bool
     @Environment(Player.self) private var player
     @Environment(\.showsNowPlaying) private var showsNowPlaying
+    @AppStorage(DislikeButton.key) private var showsDislike = false
 
     var body: some View {
         VStack(spacing: 6) {
@@ -26,18 +27,25 @@ struct SidebarPlayerCard: View {
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                SaveToPlaylistButton(song: player.current, arrowEdge: .top,
-                                     answersShortcut: showsNowPlaying?.wrappedValue != true)
-                    .buttonStyle(GlyphButtonStyle(size: 28))
-                LikeButton(videoID: player.current?.videoID)
-                    .buttonStyle(GlyphButtonStyle(size: 28))
+                Group {
+                    if !showsDislike { save }
+                    DislikeButton(song: player.current)
+                    LikeButton(videoID: player.current?.videoID)
+                }
+                .buttonStyle(GlyphButtonStyle(size: 28))
             }
+            .modifier(PlayingSongMenu())
             PlaybackTimeline(thickness: 3)
             HStack(spacing: 0) {
                 TransportButtons(prominentPlay: true).frame(maxWidth: .infinity)
             }
             HStack(spacing: 0) {
-                PlayerExtras(showsUpNext: $showsUpNext).frame(maxWidth: .infinity)
+                Group {
+                    if showsDislike { save }   // the title has no room for a third button
+                    PlayerExtras(showsUpNext: $showsUpNext)
+                }
+                .buttonStyle(GlyphButtonStyle(width: showsDislike ? 28 : nil))   // six at 32 would widen the card
+                .frame(maxWidth: .infinity)
             }
             .foregroundStyle(.secondary)
         }
@@ -47,6 +55,11 @@ struct SidebarPlayerCard: View {
         .padding(10)
         .modifier(PlayerSurface(cornerRadius: 16))
         .padding(8)
+    }
+
+    private var save: some View {
+        SaveToPlaylistButton(song: player.current, arrowEdge: .top,
+                             answersShortcut: showsNowPlaying?.wrappedValue != true)
     }
 
     private func openNowPlaying() { showsNowPlaying?.wrappedValue = true }

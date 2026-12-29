@@ -1,12 +1,12 @@
 import Foundation
 import YTMKit
 
-/// Songs saved to a playlist, taken out of one, or found there already, or a queue saved as a new one: what the
-/// main window's banner shows.
+/// Songs saved to a playlist, taken out of one, or found there already, a queue saved as a new one, or a song disliked:
+/// what the main window's banner shows.
 struct PlaylistChange: Identifiable, Equatable {
     /// `gone`: a page YouTube Music no longer has, named by `playlist`, its cover `art`. `subscribed` and
-    /// `unsubscribed` name the artist there.
-    enum Kind { case added, removed, alreadyIn, saved, gone, subscribed, unsubscribed }
+    /// `unsubscribed` name the artist there, `disliked` the song.
+    enum Kind { case added, removed, alreadyIn, saved, gone, subscribed, unsubscribed, disliked }
 
     let id = UUID()
     let kind: Kind
@@ -18,7 +18,7 @@ struct PlaylistChange: Identifiable, Equatable {
     /// Songs that were there already weren't a change, and a saved queue is its own playlist.
     var canUndo: Bool {
         switch kind {
-        case .added, .removed, .subscribed, .unsubscribed: true
+        case .added, .removed, .subscribed, .unsubscribed, .disliked: true
         case .alreadyIn, .saved, .gone: false
         }
     }
@@ -40,6 +40,7 @@ struct PlaylistChange: Identifiable, Equatable {
         case .gone: String(localized: "\(playlist) is no longer on YouTube Music")
         case .subscribed: String(localized: "Subscribed to \(playlist)")
         case .unsubscribed: String(localized: "Unsubscribed from \(playlist)")
+        case .disliked: String(localized: "Disliked \(playlist)")
         }
     }
 }

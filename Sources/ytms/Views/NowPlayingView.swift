@@ -269,6 +269,8 @@ private struct PlayerColumn: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 SaveToPlaylistButton(song: player.current, answersShortcut: true)
                     .buttonStyle(GlyphButtonStyle(size: actionSize, onGlass: true))
+                DislikeButton(song: player.current)
+                    .buttonStyle(GlyphButtonStyle(size: actionSize, onGlass: true))
                 LikeButton(videoID: player.current?.videoID)
                     .buttonStyle(GlyphButtonStyle(size: actionSize, onGlass: true))
                 NowPlayingMoreMenu(item: player.current, size: actionSize)

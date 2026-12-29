@@ -11,8 +11,8 @@ enum DiagnosticReport {
 
     /// ytms's own settings the report shows: none holds a path, an ID or a name.
     @MainActor private static let settingKeys = [
-        "liquidGlass", "livingArtwork", "playerStyle", "appearance", "accent", LaunchPage.key, "menuBarExtra",
-        "menuBarTitle", SongNotifications.key, UpdateFrequency.key, "discordPresence", "reportHistory",
+        "liquidGlass", "livingArtwork", "playerStyle", DislikeButton.key, "appearance", "accent", LaunchPage.key,
+        "menuBarExtra", "menuBarTitle", SongNotifications.key, UpdateFrequency.key, "discordPresence", "reportHistory",
         "restrictedMode", "autoplay", "lyricsSource", "lyricsTextSize", "downloadLyrics", "keepPlaylistsDownloaded",
         "miniPlayerForm", "miniPlayerKeepsOnTop", "miniPlayerOnAllSpaces", "miniPlayerPanel", "nowPlayingShowsPanel",
         "nowPlayingTab", "nowPlayingPanelWidth", PlayingIcon.key, titlesKey

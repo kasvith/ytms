@@ -8,6 +8,7 @@ struct PlayerBar: View {
     let cover: Namespace.ID
     @Environment(Player.self) private var player
     @Environment(\.showsNowPlaying) private var showsNowPlaying
+    @AppStorage(DislikeButton.key) private var showsDislike = false
     @State private var barWidth: CGFloat = 1000   // until it is measured
 
     /// Scales the center progress strip proportionally with the bar's width, from 280 pt up to 800 pt.
@@ -35,10 +36,15 @@ struct PlayerBar: View {
                         .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
-                SaveToPlaylistButton(song: player.current, arrowEdge: .top,
-                                     answersShortcut: showsNowPlaying?.wrappedValue != true)
-                LikeButton(videoID: player.current?.videoID)
+                HStack(spacing: showsDislike ? 4 : 12) {   // three stand closer, for the title
+                    SaveToPlaylistButton(song: player.current, arrowEdge: .top,
+                                         answersShortcut: showsNowPlaying?.wrappedValue != true)
+                    DislikeButton(song: player.current)
+                    LikeButton(videoID: player.current?.videoID)
+                }
+                .buttonStyle(GlyphButtonStyle(size: showsDislike ? 28 : 32))
             }
+            .modifier(PlayingSongMenu())
             .frame(maxWidth: .infinity, alignment: .leading)
 
             VStack(spacing: 2) {

@@ -26,6 +26,7 @@ extension WindowTests {
         let size = NSSize(width: fuzz.int(980...1900), height: fuzz.int(600...1200))
         try await TestWindow.with(library, size: size, scrollBars: bars, animates: fuzz.chance(50),
                                   player: fuzz.pick(PlayerStyle.allCases)) { ytms in
+            UserDefaults.standard.set(seed.isMultiple(of: 2), forKey: DislikeButton.key)
             if fuzz.chance(30) { try await ytms.ask(["upNext": true]) }
             for name in [fuzz.pick(Self.libraryPages), fuzz.pick(Self.libraryPages + Self.otherPages)] {
                 try await unlessStuck("seed \(seed), \(name), \(library.summary), \(size)") {

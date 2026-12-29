@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The menu bar panel's song: its cover, title and artist, and Save to Playlist and Like when signed in.
+/// The menu bar panel's song: its cover, title and artist, and Save to Playlist, Dislike and Like when signed in.
 struct MenuBarSong: View {
     @Environment(Player.self) private var player
     @Environment(Account.self) private var account
+    @AppStorage(DislikeButton.key) private var showsDislike = false
 
     var body: some View {
         let song = player.current
@@ -25,10 +26,12 @@ struct MenuBarSong: View {
             .lineLimit(1)
             Spacer(minLength: 0)
             if account.isSignedIn, let song {
-                SaveToPlaylistButton(song: song)
-                    .buttonStyle(GlyphButtonStyle(size: 30))
-                LikeButton(videoID: song.videoID)
-                    .buttonStyle(GlyphButtonStyle(size: 30))
+                HStack(spacing: showsDislike ? 4 : 12) {   // three stand closer, for the title
+                    SaveToPlaylistButton(song: song)
+                    DislikeButton(song: song)
+                    LikeButton(videoID: song.videoID)
+                }
+                .buttonStyle(GlyphButtonStyle(size: 30))
             }
         }
     }
