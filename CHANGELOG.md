@@ -2,6 +2,21 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.29] - 2026-12-29
+
+### Features
+
+- A long song title moves along to its end in the player when you point at it (#62)
+- A Dislike button next to Like in every player, if you turn it on in Settings › Appearance (#69)
+
+### Bug Fixes
+
+- A playlist's buttons and Quick picks stay readable in a narrow window, and with Up Next open (#60)
+- The floating bar shows the song's title in a narrow window (#61)
+- Song titles in a list stay readable in a narrow window with Up Next open (#64)
+- A long title sets off sooner and glides when you point at it (#66)
+- Autoplay's songs stay out of a queue once you turn on Repeat All (#68)
+
 ## [0.0.28] - 2026-12-26
 
 ### Bug Fixes
