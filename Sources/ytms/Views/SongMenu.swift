@@ -77,11 +77,7 @@ struct SongMenu: View {
         Task { await account.setLiked(!liked, videoID: track.videoID) }
     }
 
-    /// As YouTube Music does: a disliked song that's playing is skipped at once.
-    private func dislike() {
-        if player.current?.videoID == track.videoID { player.next() }
-        Task { await account.rate(track.videoID, .dislike) }
-    }
+    private func dislike() { account.dislike(QueueItem(track), in: player) }
 
     private func removeDislike() {
         Task { await account.rate(track.videoID, .indifferent) }

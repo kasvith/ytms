@@ -93,10 +93,7 @@ struct NowPlayingMoreMenu: View {
                                 Task { await account.rate(item.videoID, .indifferent) }
                             }
                         } else {
-                            Button("Dislike", systemImage: "hand.thumbsdown") {
-                                player.next()
-                                Task { await account.rate(item.videoID, .dislike) }
-                            }
+                            Button("Dislike", systemImage: "hand.thumbsdown") { account.dislike(item, in: player) }
                         }
                     }
                     LibraryMenu(item: .track(track))

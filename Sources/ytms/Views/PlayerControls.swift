@@ -33,8 +33,8 @@ struct TransportButtons: View {
     }
 }
 
-/// The song now playing, as in Music: cover, title and artist, Save to Playlist and Like, and a thin progress line
-/// along the bottom. Under the pointer the artist line turns into the scrubber, with the times either
+/// The song now playing, as in Music: cover, title and artist, Save to Playlist, Dislike and Like, and a thin progress
+/// line along the bottom. Under the pointer the artist line turns into the scrubber, with the times either
 /// side (SongScrubber); with VoiceOver or Switch Control on, it stays. A live stream has no scrubber: a red
 /// dot before the artist, and the line sits full. Clicking the song opens Now Playing.
 struct NowPlayingLCD: View {
@@ -45,6 +45,7 @@ struct NowPlayingLCD: View {
     @Environment(\.showsNowPlaying) private var showsNowPlaying
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+    @AppStorage(DislikeButton.key) private var showsDislike = false
     @State private var hovering = false
     @State private var scrubbing = false
 
@@ -86,14 +87,18 @@ struct NowPlayingLCD: View {
                         .transition(.opacity)
                 }
             }
-            if account.isSignedIn {
-                SaveToPlaylistButton(song: player.current, answersShortcut: showsNowPlaying?.wrappedValue != true)
-                    .buttonStyle(.borderless)
-                    .frame(width: 28, height: 28)
-            }
-            LikeButton(videoID: player.current?.videoID)
+            HStack(spacing: showsDislike ? 0 : 8) {   // three stand closer, for the title
+                Group {
+                    if account.isSignedIn {
+                        SaveToPlaylistButton(song: player.current,
+                                             answersShortcut: showsNowPlaying?.wrappedValue != true)
+                    }
+                    DislikeButton(song: player.current)
+                    LikeButton(videoID: player.current?.videoID)
+                }
                 .buttonStyle(.borderless)
                 .frame(width: 28, height: 28)
+            }
         }
         .padding(.horizontal, 5)
         .frame(minWidth: 220, maxWidth: 400)
@@ -101,17 +106,13 @@ struct NowPlayingLCD: View {
         .overlay(alignment: .bottom) {
             SeekBar(thickness: 2, height: 9)
                 .padding(.leading, 47)
-                .padding(.trailing, account.isSignedIn ? 77 : 41)   // up to the + (signed in) or Like
+                .padding(.trailing, lineEnd)
                 .allowsHitTesting(false)   // the scrubber is the handle; this only shows the way
                 .accessibilityHidden(true)
                 .opacity(showsScrubber ? 0 : 1)
         }
         .modifier(PlayerSurface(cornerRadius: 14))
-        .contextMenu {
-            if let song = player.current {
-                SongMenu(track: Track(song), showsPlayNext: false, showsAddToQueue: false)
-            }
-        }
+        .modifier(PlayingSongMenu())
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: showsScrubber)
         .help(player.lastError ?? "")
@@ -119,6 +120,11 @@ struct NowPlayingLCD: View {
 
     private func open() {
         showsNowPlaying?.wrappedValue = true
+    }
+
+    /// The progress line goes up to the buttons: Save (signed in), Dislike (turned on) and Like.
+    private var lineEnd: CGFloat {
+        if showsDislike { account.isSignedIn ? 97 : 69 } else { account.isSignedIn ? 77 : 41 }
     }
 
     private var title: String {
@@ -255,6 +261,48 @@ struct LikeButton: View {
         .foregroundStyle(liked ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
         .contentTransition(.symbolEffect(.replace))
         .disabled(videoID == nil || !account.isSignedIn)
+    }
+}
+
+/// Thumbs down, before Like, once Settings › Appearance has it on: dislikes the song and goes on to the next, or takes
+/// the dislike back. Off while signed out.
+struct DislikeButton: View {
+    nonisolated static let key = "showsDislike"
+    let song: QueueItem?
+    @Environment(Player.self) private var player
+    @Environment(Account.self) private var account
+    @AppStorage(Self.key) private var isShown = false
+
+    var body: some View {
+        if isShown {
+            let disliked = song.map { account.dislikedIDs.contains($0.videoID) } ?? false
+            Button(disliked ? "Remove Dislike" : "Dislike",
+                   systemImage: disliked ? "hand.thumbsdown.fill" : "hand.thumbsdown") {
+                guard let song else { return }
+                if disliked {
+                    Task { await account.rate(song.videoID, .indifferent) }
+                } else {
+                    account.dislike(song, in: player)
+                }
+            }
+            .labelStyle(.iconOnly)
+            .foregroundStyle(disliked ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            .contentTransition(.symbolEffect(.replace))
+            .disabled(song == nil || !account.isSignedIn)
+        }
+    }
+}
+
+/// The playing song's menu, on a right-click where a player shows the song.
+struct PlayingSongMenu: ViewModifier {
+    @Environment(Player.self) private var player
+
+    func body(content: Content) -> some View {
+        content.contentShape(.rect).contextMenu {
+            if let song = player.current {
+                SongMenu(track: Track(song), showsPlayNext: false, showsAddToQueue: false)
+            }
+        }
     }
 }
 

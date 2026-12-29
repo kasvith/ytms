@@ -6,6 +6,7 @@ struct AppearancePane: View {
     @AppStorage("accent") private var accent = AccentChoice.red
     @AppStorage("liquidGlass") private var liquidGlass = true
     @AppStorage("livingArtwork") private var livingArtwork = true
+    @AppStorage(DislikeButton.key) private var showsDislike = false
     @AppStorage("sidebarHoverReveal") private var sidebarHoverReveal = false
     @AppStorage(PlayingIcon.key) private var playingIcon = PlayingIcon.playBadge
 
@@ -39,6 +40,14 @@ struct AppearancePane: View {
                 } label: {
                     Text("Accent color")
                     Text("System follows your Mac. With Multicolor, ytms uses its own red.")
+                }
+            }
+            Section("Player") {
+                Toggle(isOn: $showsDislike) {
+                    Text("Show Dislike next to Like")
+                    Text("""
+                        In every player. Dislike goes on to the next song, and tells YouTube Music to play less like it.
+                        """)
                 }
             }
             Section {

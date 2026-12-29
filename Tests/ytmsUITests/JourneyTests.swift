@@ -446,6 +446,52 @@ extension WindowTests {
         }
     }
 
+    /// The setting puts Dislike before Like, which stays where it is; so does the title's end in the sidebar, where Save
+    /// to Playlist makes room. A click goes on to the next song, and Undo gives the song its Like back.
+    @Test(arguments: PlayerStyle.allCases) func dislikeGoesOnToTheNextSong(style: PlayerStyle) async throws {
+        try await TestWindow.with(Self.small, player: style) { ytms in
+            try await ytms.press("Song 1", on: "songs")
+            try await ytms.press("Like")
+            let before = try await ytms.elements
+            #expect(!before.all.contains { $0.label == "Dislike" }, "it starts off")
+            let like = try before.control("Remove from Liked Songs").frame, save = try before.control("Save to Playlist").frame
+
+            UserDefaults.standard.set(true, forKey: DislikeButton.key)
+            let after = try await ytms.elements
+            #expect(after.all.filter { $0.label == "Save to Playlist" }.count == 1)
+            let dislike = try after.control("Dislike").frame
+            if style != .bar { #expect(try after.control("Remove from Liked Songs").frame == like) }
+            if style == .sidebar { #expect(dislike == save) }
+            if style == .toolbar { #expect(abs(like.midX - dislike.midX - 28) < 1, "side by side: the title needs the room") }
+
+            try await ytms.press("Dislike")
+            #expect(ytms.player.current?.videoID == "song2")
+            #expect(ytms.account.dislikedIDs == ["song1"] && !ytms.account.likedIDs.contains("song1"))
+            #expect(FakeYouTube.asked.contains("like/dislike song1"))
+            #expect(ytms.account.saver.change?.announcement == "Disliked Song 1")
+            try await ytms.press("Undo")
+            #expect(ytms.account.dislikedIDs.isEmpty && ytms.account.likedIDs.contains("song1"))
+            #expect(FakeYouTube.asked.last { $0.hasPrefix("like/") } == "like/like song1")
+            #expect(ytms.player.current?.videoID == "song2", "the music goes on")
+        }
+    }
+
+    /// Back on a song that's disliked, the same button takes that back.
+    @Test func dislikeIsTakenBackInNowPlaying() async throws {
+        try await TestWindow.with(Self.small) { ytms in
+            UserDefaults.standard.set(true, forKey: DislikeButton.key)
+            try await ytms.press("Song 1", on: "songs")
+            try await ytms.press("Open Now Playing")
+            try await ytms.press("Dislike")
+            _ = try await ytms.elements.control("Undo")
+            try await ytms.press("Previous")
+            #expect(ytms.player.current?.videoID == "song1")
+            try await ytms.press("Remove Dislike")
+            #expect(ytms.account.dislikedIDs.isEmpty && ytms.player.current?.videoID == "song1")
+            #expect(FakeYouTube.asked.contains("like/removelike song1"))
+        }
+    }
+
     @Test func likeFillsAtOnceAndReachesYouTube() async throws {
         try await TestWindow.with(Self.small) { ytms in
             try await ytms.press("Song 1", on: "songs")   // not among the liked ones

@@ -264,12 +264,13 @@ struct MiniPlayerCover: View {
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                SaveToPlaylistButton(song: player.current, arrowEdge: .top, isOpen: $saving)
-                    .font(.system(size: 15))
-                    .buttonStyle(GlyphButtonStyle(size: 28))
-                LikeButton(videoID: player.current?.videoID)
-                    .font(.system(size: 15))
-                    .buttonStyle(GlyphButtonStyle(size: 28))
+                Group {
+                    SaveToPlaylistButton(song: player.current, arrowEdge: .top, isOpen: $saving)
+                    DislikeButton(song: player.current)
+                    LikeButton(videoID: player.current?.videoID)
+                }
+                .font(.system(size: 15))
+                .buttonStyle(GlyphButtonStyle(size: 28))
             }
             SeekBar(thickness: 3, height: 13, previewPosition: scrubPreview)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: { scrubberFrame = $0 }

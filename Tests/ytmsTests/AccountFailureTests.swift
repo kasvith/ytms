@@ -1,3 +1,4 @@
+import os
 import Security
 import Testing
 @testable import YTMKit
@@ -24,5 +25,27 @@ struct AccountFailureTests {
         }
         #expect(account.likedIDs == ["b"])
         #expect(account.problem != nil)
+    }
+
+    /// Undo pressed before YouTube has answered the dislike: it could get there first, and the song stayed disliked.
+    /// Refused, both of them, the song is as it was before either.
+    @Test(arguments: [false, true]) func undoWaitsItsTurn(refused: Bool) async {
+        let account = Account(), sent = OSAllocatedUnfairLock(initialState: [Rating]())
+        let (loading, answer) = AsyncStream<Void>.makeStream()
+        let send: @Sendable (String, Rating) async throws -> Void = { _, rating in
+            if rating == .dislike { for await _ in loading {} }
+            sent.withLock { $0.append(rating) }
+            if refused { throw YTMError.http(status: 500, message: "") }
+        }
+        await account.rate("a", .like) { _, _ in }
+        async let disliked = account.rate("a", .dislike, send: send)
+        while !account.dislikedIDs.contains("a") { await Task.yield() }
+        async let undone = account.rate("a", .like, send: send)
+        while !account.likedIDs.contains("a") { await Task.yield() }
+        #expect(account.dislikedIDs.isEmpty, "it shows at once")
+        answer.finish()
+        #expect(await [disliked, undone] == [!refused, true])
+        #expect(sent.withLock(\.self) == [.dislike, .like])
+        #expect(account.likedIDs == ["a"] && account.dislikedIDs.isEmpty)
     }
 }
