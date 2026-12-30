@@ -19,6 +19,8 @@ struct NowPlayingLayout: Equatable, Sendable {
     let titleTopPadding: CGFloat
     let transportSpacing: CGFloat
     let volumeWidth: CGFloat
+    /// Audio | Video's place above the picture, for what may be a video; 0 for a song.
+    let switchHeight: CGFloat
 
     /// Non-cover fixed heights inside `PlayerColumn` at `controlScale == 1`: title + artist (~47),
     /// seek bar + times (31), transport play button (62), volume slider + clearance (24), plus margin.
@@ -27,6 +29,7 @@ struct NowPlayingLayout: Equatable, Sendable {
     /// Total estimated height of `PlayerColumn` for this layout.
     var estimatedColumnHeight: CGFloat {
         coverSize.height + (Self.fixedChromeHeight * controlScale).rounded() + titleTopPadding + stackSpacing * 4
+            + (switchHeight > 0 ? switchHeight + stackSpacing : 0)
     }
 
     /// Proportional panel width for a window of `width` when the user hasn't pinned a custom width.
@@ -38,7 +41,8 @@ struct NowPlayingLayout: Equatable, Sendable {
 
     /// Computes layout metrics for the region below Now Playing's header (`availableSize`).
     /// Pass `panelWidth: nil` (or `<= 0`) to scale the right panel proportionally with window width.
-    static func fit(in availableSize: CGSize, isVideo: Bool, panelWidth requested: CGFloat? = nil) -> Self {
+    static func fit(in availableSize: CGSize, isVideo: Bool, showsPanel: Bool = true, showsSwitch: Bool = false,
+                    panelWidth requested: CGFloat? = nil) -> Self {
         let width = max(availableSize.width, 0)
         let height = max(availableSize.height, 0)
 
@@ -71,16 +75,19 @@ struct NowPlayingLayout: Equatable, Sendable {
 
         let availableColumnWidth = max(240, width - leadingPadding - trailingPadding - columnSpacing - panelWidth)
         let availableBodyHeight = max(0, height - topPadding - bottomPadding)
+        let switchHeight: CGFloat = showsSwitch ? VideoSwitch.height : 0
         let chromeHeight = (fixedChromeHeight * controlScale).rounded() + titleTopPadding + stackSpacing * 4
+            + (showsSwitch ? switchHeight + stackSpacing : 0)
         let maxCoverHeight = max(140, availableBodyHeight - chromeHeight)
 
         let coverSize: CGSize
         if isVideo {
-            let targetWidth = (600 * growScale).rounded()
-            let maxWidth = min(targetWidth, availableColumnWidth)
+            // With the panel away, a picture has its place too.
+            let targetWidth = ((showsPanel ? 600 : 780) * growScale).rounded()
+            let maxWidth = min(targetWidth, availableColumnWidth + (showsPanel ? 0 : panelWidth + columnSpacing))
             let widthFromHeight = maxCoverHeight * 16 / 9
             let fittedWidth = min(maxWidth, widthFromHeight).rounded(.down)
-            let fittedHeight = min((338 * growScale).rounded(), (fittedWidth * 9 / 16).rounded())
+            let fittedHeight = (fittedWidth * 9 / 16).rounded()
             coverSize = CGSize(width: max(200, fittedWidth), height: max(112, fittedHeight))
         } else {
             let targetSide = (380 * growScale).rounded()
@@ -90,7 +97,7 @@ struct NowPlayingLayout: Equatable, Sendable {
         }
 
         let minControls = (306 * controlScale).rounded()
-        let controlsWidth = min(availableColumnWidth, max(coverSize.width, minControls)).rounded(.down)
+        let controlsWidth = max(coverSize.width, min(availableColumnWidth, minControls)).rounded(.down)
         let transportSpacing: CGFloat = controlsWidth < (322 * controlScale) ? 18 : (22 * controlScale).rounded()
         let volumeWidth = min(controlsWidth, ((isVideo ? 300 : 240) * controlScale).rounded())
 
@@ -108,7 +115,8 @@ struct NowPlayingLayout: Equatable, Sendable {
             stackSpacing: stackSpacing,
             titleTopPadding: titleTopPadding,
             transportSpacing: transportSpacing,
-            volumeWidth: volumeWidth
+            volumeWidth: volumeWidth,
+            switchHeight: switchHeight
         )
     }
 

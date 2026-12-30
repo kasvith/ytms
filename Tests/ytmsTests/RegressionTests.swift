@@ -60,16 +60,14 @@ struct RegressionTests {
 
     // MARK: - Now Playing Layout & Artwork Info
 
-    @Test(arguments: [
-        (CGSize(width: 980, height: 544), false),
-        (CGSize(width: 980, height: 544), true),
-        (CGSize(width: 1440, height: 900), false),
-        (CGSize(width: 1440, height: 900), true)
-    ])
-    func nowPlayingLayoutStaysWithinBounds(size: CGSize, isVideo: Bool) {
-        let layout = NowPlayingLayout.fit(in: size, isVideo: isVideo)
-        let totalWidth = layout.leadingPadding + layout.controlsWidth + layout.columnSpacing
-            + layout.panelWidth + layout.trailingPadding
+    @Test(arguments: [CGSize(width: 980, height: 544), CGSize(width: 1280, height: 748), CGSize(width: 1440, height: 900),
+                      CGSize(width: 2560, height: 1300)],
+          [(false, true, false), (true, true, false), (false, true, true), (true, true, true), (true, false, true)])
+    func nowPlayingLayoutStaysWithinBounds(size: CGSize, shows: (video: Bool, panel: Bool, switch: Bool)) {
+        let layout = NowPlayingLayout.fit(in: size, isVideo: shows.video, showsPanel: shows.panel,
+                                          showsSwitch: shows.switch)
+        let totalWidth = layout.leadingPadding + max(layout.controlsWidth, layout.coverSize.width)
+            + (shows.panel ? layout.columnSpacing + layout.panelWidth : 0) + layout.trailingPadding
         let totalHeight = layout.topPadding + layout.estimatedColumnHeight + layout.bottomPadding
 
         #expect(totalWidth <= size.width)

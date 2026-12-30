@@ -8,13 +8,15 @@ struct MiniPlayerWindowStyle: NSViewRepresentable {
     let keepsOnTop: Bool
     let onAllSpaces: Bool
     let form: MiniPlayerForm
+    /// The cover alone, showing a video: 16:9, and it may be made bigger than a cover.
+    let isWide: Bool
     let reduceMotion: Bool
     let onFormChange: (MiniPlayerForm) -> Void
 
     func makeNSView(context: Context) -> Hook { Hook() }
 
     func updateNSView(_ hook: Hook, context: Context) {
-        let formChanged = hook.lastForm != form
+        let formChanged = hook.lastForm != form || hook.style?.isWide != isWide
         hook.style = self
         hook.apply(formChanged: formChanged)
     }
@@ -24,6 +26,7 @@ struct MiniPlayerWindowStyle: NSViewRepresentable {
         var lastForm: MiniPlayerForm?
         private var delegateProxy: ResizeDelegateProxy?
         private var rememberedCoverWidth: CGFloat = 280
+        private var rememberedVideoWidth = MiniPlayerForm.video.width
         private var rememberedPanelHeight: CGFloat = 260
         private var resizeStartFrame: NSRect?
         private var isBottomAnchored = false
@@ -70,13 +73,14 @@ struct MiniPlayerWindowStyle: NSViewRepresentable {
                 }
             } else {
                 window.styleMask.insert(.resizable)
-                window.minSize = NSSize(width: bounds.minW, height: bounds.minW)
+                window.minSize = NSSize(width: bounds.minW, height: coverHeight(for: bounds.minW))
                 window.maxSize = NSSize(width: bounds.maxW, height: bounds.visible.height)
                 if formChanged {
-                    let w = min(bounds.maxW, max(bounds.minW, rememberedCoverWidth))
+                    let remembered = style.isWide ? rememberedVideoWidth : rememberedCoverWidth
+                    let w = min(bounds.maxW, max(bounds.minW, remembered))
                     let targetSize: NSSize
                     if style.form == .cover {
-                        targetSize = NSSize(width: w, height: w)
+                        targetSize = NSSize(width: w, height: coverHeight(for: w))
                     } else {
                         let panelH = max(w, rememberedPanelHeight)
                         targetSize = NSSize(width: w, height: min(bounds.visible.height, w + panelH))
@@ -90,10 +94,15 @@ struct MiniPlayerWindowStyle: NSViewRepresentable {
             lastForm = style.form
         }
 
+        private func coverHeight(for width: CGFloat) -> CGFloat {
+            style?.isWide == true ? VideoPicture.height(for: width) : width
+        }
+
         func screenBounds(for window: NSWindow) -> MiniPlayerScreenBounds {
             let screen = window.screen ?? NSScreen.main
             return MiniPlayerScreenBounds(screenWidth: screen?.frame.width ?? 1440,
-                                          visible: screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900))
+                                          visible: screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900),
+                                          isWide: style?.isWide == true)
         }
 
         func willStartLiveResize(window: NSWindow) {
@@ -136,6 +145,11 @@ struct MiniPlayerWindowStyle: NSViewRepresentable {
             }
 
             let widthChanged = abs(w - lastLiveWidth) > 0.5
+            if style.isWide {   // by any edge: the other side follows
+                let byHeight = min(bounds.maxW, max(bounds.minW, (proposed.height * 16 / 9).rounded()))
+                lastLiveWidth = widthChanged ? w : byHeight
+                return NSSize(width: lastLiveWidth, height: coverHeight(for: lastLiveWidth))
+            }
             lastLiveWidth = w
 
             if style.form == .cover {
@@ -164,6 +178,10 @@ struct MiniPlayerWindowStyle: NSViewRepresentable {
             guard let style, style.form != .strip else { return }
             let bounds = screenBounds(for: window)
             let w = min(bounds.maxW, max(bounds.minW, window.frame.width.rounded()))
+            if style.isWide {
+                rememberedVideoWidth = w
+                return
+            }
             rememberedCoverWidth = w
 
             let panelH = window.frame.height - w
@@ -220,10 +238,10 @@ struct MiniPlayerScreenBounds {
     let maxW: CGFloat
     let visible: NSRect
 
-    init(screenWidth: CGFloat, visible: NSRect) {
+    init(screenWidth: CGFloat, visible: NSRect, isWide: Bool = false) {
         self.visible = visible
         minW = max(Self.minimumWidth, (screenWidth * 0.10).rounded())
-        maxW = max(minW, (screenWidth * 0.20).rounded())
+        maxW = max(minW, (screenWidth * (isWide ? 0.40 : 0.20)).rounded())
     }
 }
 

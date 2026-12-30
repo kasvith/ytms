@@ -68,45 +68,38 @@ struct NowPlayingView: View {
     @State private var extras = SongExtras()
     /// Kept while the song plays, so switching tabs doesn't load its comments again.
     @State private var comments = SongComments()
+    @AppStorage(VideoPicture.key) private var wantsVideo = false
+    @State private var picture = VideoPicture()
     /// Taken on opening: left on the page under it, keyboard focus fell to the toolbar's Shuffle,
     /// whose ring then showed through Now Playing.
     @FocusState private var hasFocus: Bool
 
     var body: some View {
-        let isVideo = player.current?.isVideo ?? false
+        let isVideo = picture.isWide || player.current?.isVideo == true
+        let mayShow = picture.mayShow(player.current)
+        // Full screen, watching: the picture is behind everything, as big as the display.
+        let isOnStage = isFullScreen && wantsVideo && mayShow
         let art = player.current.flatMap { $0.isVideo ? $0.videoArtwork : $0.artworkURL?.artwork(size: 1200) }
         VStack(spacing: 0) {
-            header
+            header(isOnStage: isOnStage)
                 .zIndex(1)   // full screen: moved down by the menu bar, over the panel's top
             GeometryReader { geo in
                 let requested = savedPanelWidth > 0 ? CGFloat(savedPanelWidth) : nil
-                let layout = NowPlayingLayout.fit(in: geo.size, isVideo: isVideo, panelWidth: requested)
+                let layout = NowPlayingLayout.fit(in: geo.size, isVideo: isVideo, showsPanel: showsPanel,
+                                                  showsSwitch: mayShow, panelWidth: requested)
                 HStack(spacing: showsPanel ? layout.columnSpacing : 0) {
-                    PlayerColumn(art: art, cover: cover, layout: layout, extras: extras,
-                                 systemColorScheme: systemColorScheme)
-                        .frame(maxWidth: .infinity)
+                    if isOnStage {
+                        Color.clear
+                    } else {
+                        PlayerColumn(art: art, cover: cover, layout: layout, extras: extras, picture: picture,
+                                     systemColorScheme: systemColorScheme)
+                            .frame(maxWidth: .infinity)
+                            .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.15),
+                                       value: picture.isWide)
+                    }
                     if showsPanel {
-                        panel
-                            .frame(width: layout.panelWidth)
-                            .frame(maxHeight: .infinity)
-                            .background(panelFill, in: .rect(cornerRadius: WindowChrome.panelCornerRadius))
-                            .overlay {
-                                if contrast == .increased {
-                                    RoundedRectangle(cornerRadius: WindowChrome.panelCornerRadius)
-                                        .strokeBorder(.white.opacity(0.3))
-                                }
-                            }
-                            .clipShape(.rect(cornerRadius: WindowChrome.panelCornerRadius))
-                            .overlay(alignment: .leading) {
-                                PanelResizeEdge(
-                                    width: Binding(get: { Double(layout.panelWidth) },
-                                                   set: { savedPanelWidth = $0 }),
-                                    range: Double(WindowChrome.panelWidth)...Double(layout.maxPanelWidth),
-                                    edge: .leading
-                                ) {
-                                    savedPanelWidth = Double(WindowChrome.panelWidth)
-                                }
-                            }
+                        card(layout, isOnStage: isOnStage)
+                            .padding(.bottom, isOnStage ? VideoControls.height : 0)
                             .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
                     }
                 }
@@ -117,6 +110,7 @@ struct NowPlayingView: View {
                 .padding(.trailing, layout.trailingPadding)
                 .padding(.bottom, layout.bottomPadding)
                 .frame(width: geo.size.width, height: geo.size.height)
+                .overlay(alignment: .bottom) { if isOnStage { VideoControls(picture: picture) } }
             }
         }
         .foregroundStyle(.white)
@@ -124,7 +118,10 @@ struct NowPlayingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // A background, not a ZStack sibling: the filled artwork is taller than the window, and as a
         // sibling it made the whole view taller, pushing the header off the top.
-        .background { LivingArtwork(url: art) }
+        .background {
+            if isOnStage { VideoStage(art: art, picture: picture) } else { LivingArtwork(url: art) }
+        }
+        .shows(picture)
         .holdsFocus($hasFocus)
         .onAppear { hasFocus = true }
         .task(id: player.current?.id) { await precacheNextArtwork() }
@@ -142,8 +139,34 @@ struct NowPlayingView: View {
         }
     }
 
-    private var panelFill: Color {
+    /// The panel, on glass of its own. Its left edge drags.
+    private func card(_ layout: NowPlayingLayout, isOnStage: Bool) -> some View {
+        panel
+            .frame(width: layout.panelWidth)
+            .frame(maxHeight: .infinity)
+            .background(panelFill(isOnStage: isOnStage), in: .rect(cornerRadius: WindowChrome.panelCornerRadius))
+            .overlay {
+                if contrast == .increased {
+                    RoundedRectangle(cornerRadius: WindowChrome.panelCornerRadius)
+                        .strokeBorder(.white.opacity(0.3))
+                }
+            }
+            .clipShape(.rect(cornerRadius: WindowChrome.panelCornerRadius))
+            .overlay(alignment: .leading) {
+                PanelResizeEdge(
+                    width: Binding(get: { Double(layout.panelWidth) },
+                                   set: { savedPanelWidth = $0 }),
+                    range: Double(WindowChrome.panelWidth)...Double(layout.maxPanelWidth),
+                    edge: .leading
+                ) {
+                    savedPanelWidth = Double(WindowChrome.panelWidth)
+                }
+            }
+    }
+
+    private func panelFill(isOnStage: Bool) -> Color {
         if reduceTransparency { return Color(white: 0.12) }
+        if isOnStage { return Color(white: 0.09).opacity(0.82) }   // over a picture, not a blur
         return contrast == .increased ? .black.opacity(0.55) : .black.opacity(0.24)
     }
 
@@ -151,11 +174,11 @@ struct NowPlayingView: View {
     /// button, just after the window's own (RootView): the toolbar takes clicks there. In full screen,
     /// where the toolbar only comes down with the menu bar, Close is here too, stepping back while the
     /// menu bar brings the toolbar's down beside the window's buttons.
-    private var header: some View {
+    private func header(isOnStage: Bool) -> some View {
         HStack(spacing: 10) {
             if isFullScreen {
                 Button("Close Now Playing", systemImage: "chevron.down") { showsNowPlaying?.wrappedValue = false }
-                    .keyboardShortcut(.cancelAction)
+                    .keyboardShortcut(isOnStage ? nil : .cancelAction)   // there, Escape leaves full screen
                     .opacity(reveal?.isShown == true ? 0 : 1)
                     .allowsHitTesting(reveal?.isShown != true)
                     .accessibilityHidden(reveal?.isShown == true)
@@ -236,71 +259,6 @@ struct NowPlayingView: View {
             CommentsPanel(extras: extras, comments: comments)
         case .related:
             RelatedPanel(extras: extras)
-        }
-    }
-}
-
-/// The cover (16:9 for a video), then title and artist with Like and More, the seek bar, the
-/// transport and the volume.
-private struct PlayerColumn: View {
-    let art: URL?
-    let cover: Namespace.ID
-    let layout: NowPlayingLayout
-    let extras: SongExtras
-    let systemColorScheme: ColorScheme
-    @Environment(Player.self) private var player
-
-    var body: some View {
-        let scale = layout.controlScale
-        let actionSize = (36 * scale).rounded()
-        VStack(spacing: layout.stackSpacing) {
-            FlippableArtwork(art: art, cover: cover, size: layout.coverSize, extras: extras,
-                             systemColorScheme: systemColorScheme)
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    PlayerTitle(title: player.current?.title ?? "Nothing playing")
-                        .font(.system(size: (22 * scale).rounded(), weight: .bold))
-                    // Their pages, as in the design: Now Playing steps aside for them.
-                    NowPlayingByline(showsError: false)
-                        .font(.system(size: (15 * scale).rounded()))
-                        .foregroundStyle(.secondary)
-                }
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                SaveToPlaylistButton(song: player.current, answersShortcut: true)
-                    .buttonStyle(GlyphButtonStyle(size: actionSize, onGlass: true))
-                DislikeButton(song: player.current)
-                    .buttonStyle(GlyphButtonStyle(size: actionSize, onGlass: true))
-                LikeButton(videoID: player.current?.videoID)
-                    .buttonStyle(GlyphButtonStyle(size: actionSize, onGlass: true))
-                NowPlayingMoreMenu(item: player.current, size: actionSize)
-            }
-            .padding(.top, layout.titleTopPadding)
-            .frame(width: layout.controlsWidth)
-            VStack(spacing: 3) {
-                SeekBar(thickness: (6 * scale).rounded(), height: (14 * scale).rounded())
-                HStack {
-                    if player.isLive {
-                        LiveTag(large: true)
-                    } else {
-                        Text(timeText(player.position))
-                    }
-                    Spacer()
-                    if !player.isLive {
-                        Text("−\(timeText(max(0, player.duration - player.position)))")
-                    }
-                }
-                .font(.system(size: (12 * scale).rounded()).monospacedDigit())
-                .foregroundStyle(.secondary)
-            }
-            .frame(width: layout.controlsWidth)
-            .fadesWhenIdle()
-            NowPlayingTransport(spacing: layout.transportSpacing, scale: scale)
-                .fadesWhenIdle()
-            VolumeSlider()
-                .tint(.white)
-                .frame(width: layout.volumeWidth)
-                .fadesWhenIdle()
         }
     }
 }

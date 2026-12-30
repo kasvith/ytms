@@ -33,6 +33,9 @@ struct QueueItem: Identifiable, Hashable, Sendable, Codable {
              isLive, isEpisode
     }
 
+    /// It may have a picture to watch, not only a cover (`VideoPicture`): a song never does.
+    var mayHaveVideo: Bool { isVideo || isEpisode == true || isLive == true }
+
     /// A video's own 16:9 picture at 1280×720, whatever crop the list it came from showed.
     var videoArtwork: URL? { URL(string: "https://i.ytimg.com/vi/\(videoID)/maxresdefault.jpg") }
 }

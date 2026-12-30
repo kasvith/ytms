@@ -5,6 +5,21 @@ import Testing
 @MainActor struct MiniPlayerWindowTests {
     private final class Owner: NSObject, NSWindowDelegate {}
 
+    /// A video's window: 16:9 whichever edge is dragged, and bigger than a cover may be.
+    @Test func aVideoKeepsItsShape() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 203), styleMask: [.titled],
+                              backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let hook = MiniPlayerWindowStyle.Hook()
+        hook.style = MiniPlayerWindowStyle(keepsOnTop: false, onAllSpaces: false, form: .cover, isWide: true,
+                                           reduceMotion: true, onFormChange: { _ in Issue.record("another form") })
+        window.contentView?.addSubview(hook)
+        hook.willStartLiveResize(window: window)
+        #expect(hook.willResize(window: window, to: NSSize(width: 400, height: 203)) == NSSize(width: 400, height: 225))
+        #expect(hook.willResize(window: window, to: NSSize(width: 400, height: 270)) == NSSize(width: 480, height: 270))
+        hook.removeFromSuperview()
+    }
+
     @Test func closingGivesTheWindowItsDelegateBack() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 280, height: 280), styleMask: [.titled],
                               backing: .buffered, defer: true)

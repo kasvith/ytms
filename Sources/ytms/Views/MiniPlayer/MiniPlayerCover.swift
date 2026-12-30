@@ -6,6 +6,7 @@ import SwiftUI
 /// sheets of paper (capped at 50% while held, then slides completely off/on upon commit).
 struct MiniPlayerCover: View {
     var size: CGFloat = 280
+    let picture: VideoPicture
     let extras: SongExtras
     var coverNamespace: Namespace.ID?
     var onVerticalSwipe: ((MiniPlayerSwipe.VerticalDirection) -> Void)?
@@ -17,6 +18,7 @@ struct MiniPlayerCover: View {
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @AppStorage(VideoPicture.key) private var wantsVideo = false
     @State private var hovering = false
     /// Save to Playlist is open: the controls stay, or the + it hangs from would go with them.
     @State private var saving = false
@@ -32,6 +34,8 @@ struct MiniPlayerCover: View {
     private static let progressThickness: CGFloat = 3
     private static let restingScrubBand: CGFloat = 22
 
+    /// Square, or 16:9 while there's a video.
+    private var height: CGFloat { picture.isWide ? VideoPicture.height(for: size) : size }
     private var maxPeek: CGFloat { size * 0.5 }
     private var commitThreshold: CGFloat { size * 0.27 }
 
@@ -64,7 +68,7 @@ struct MiniPlayerCover: View {
         }
 
         Color.clear
-            .frame(width: size, height: size)
+            .frame(width: size, height: height)
             .background {
                 paperStack(song: pendingCover ?? song)
                     .blur(radius: showsInfo && !reduceTransparency ? 24 : 0)
@@ -87,6 +91,7 @@ struct MiniPlayerCover: View {
                         .transition(.opacity)
                 }
             }
+            .overlay(alignment: .top) { VideoFailure(picture: picture).padding(.top, 38) }
             .clipped()
             .contentShape(.rect)
             .background {
@@ -129,6 +134,7 @@ struct MiniPlayerCover: View {
             }
 
             coverArt(for: song)
+                .overlay { if !showsInfo, pendingCover == nil { VideoScreen(picture: picture) } }
                 .overlay(Color.black.opacity(isPrev ? 0.26 * progress : 0))
                 .scaleEffect(reduceMotion ? 1 : (isPrev ? 1 - 0.07 * progress : 1 + 0.015 * progress))
                 .offset(x: reduceMotion ? 0 : (isNext ? travel : 0))
@@ -144,8 +150,9 @@ struct MiniPlayerCover: View {
     }
 
     private func coverArt(for song: QueueItem?) -> some View {
-        ArtworkView(url: song?.artworkURL?.artwork(size: 560), fallback: song?.artworkURL)
-            .frame(width: size, height: size)
+        let still = picture.isWide && song?.isVideo == true ? song?.videoArtwork : nil
+        return ArtworkView(url: still ?? song?.artworkURL?.artwork(size: 560), fallback: song?.artworkURL)
+            .frame(width: size, height: height)
             .clipShape(.rect(cornerRadius: Self.cornerRadius))
     }
 
@@ -198,6 +205,12 @@ struct MiniPlayerCover: View {
                 HStack(spacing: 6) {
                     Button("Close Mini Player", systemImage: "xmark") { dismissWindow(id: MiniPlayer.id) }
                     Spacer()
+                    if picture.isAvailable == true {
+                        Button(wantsVideo ? "Hide Video" : "Show Video",
+                               systemImage: wantsVideo ? "video.fill" : "video") { wantsVideo.toggle() }
+                        .foregroundStyle(wantsVideo ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                        .help(wantsVideo ? "Hide Video" : "Show Video")
+                    }
                     if player.current != nil {
                         Button("Track Info", systemImage: "info") { showsInfo = true }
                             .help("Show track, album, and artist details")
@@ -216,10 +229,12 @@ struct MiniPlayerCover: View {
                             MiniPlayerCoverDrag(onDragChanged: updateSwipe, onDragEnded: finishSwipe)
                         }
                     }
+                    // A video is too low for the middle: the title's there.
+                    .overlay { if picture.isWide { MiniPlayerTransport() } }
                 songAndTime
             }
             // Centered horizontally and vertically over the artwork, independent of header/footer height.
-            transport
+            if !picture.isWide { MiniPlayerTransport() }
         }
         .labelStyle(.iconOnly)
         .padding(8)
@@ -230,23 +245,6 @@ struct MiniPlayerCover: View {
                                    .init(color: .black.opacity(0.78), location: 1)],
                            startPoint: .top, endPoint: .bottom)
         }
-    }
-
-    private var transport: some View {
-        HStack(spacing: 16) {
-            Button("Previous", systemImage: "backward.fill", action: player.previous)
-                .font(.system(size: 22))
-            Button(player.isPlaying ? "Pause" : "Play",
-                   systemImage: player.isPlaying ? "pause.fill" : "play.fill",
-                   action: player.togglePlay)
-                .font(.system(size: 32))
-                .contentTransition(.symbolEffect(.replace))
-                .buttonStyle(GlyphButtonStyle(size: 56))
-            Button("Next", systemImage: "forward.fill", action: player.next)
-                .font(.system(size: 22))
-        }
-        .buttonStyle(GlyphButtonStyle(size: 40))
-        .disabled(player.current == nil)
     }
 
     private var songAndTime: some View {
