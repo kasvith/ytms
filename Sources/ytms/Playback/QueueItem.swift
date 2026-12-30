@@ -33,8 +33,11 @@ struct QueueItem: Identifiable, Hashable, Sendable, Codable {
              isLive, isEpisode
     }
 
-    /// It may have a picture to watch, not only a cover (`VideoPicture`): a song never does.
-    var mayHaveVideo: Bool { isVideo || isEpisode == true || isLive == true }
+    /// It likely has a picture to watch, not only a cover: the guess until `VideoPicture` has looked. By its cover too,
+    /// a video's own: what YouTube calls a video has changed, and saved songs keep what it was called then.
+    var mayHaveVideo: Bool {
+        isVideo || isEpisode == true || isLive == true || artworkURL?.host() == "i.ytimg.com"
+    }
 
     /// A video's own 16:9 picture at 1280×720, whatever crop the list it came from showed.
     var videoArtwork: URL? { URL(string: "https://i.ytimg.com/vi/\(videoID)/maxresdefault.jpg") }

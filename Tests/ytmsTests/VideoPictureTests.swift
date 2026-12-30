@@ -67,16 +67,52 @@ final class VideoPictureTests {
         sound.togglePlay()
     }
 
-    /// A song has a playlist too, with its cover for a picture: it isn't even asked for.
-    @Test func neverForASong() async throws {
-        let sound = Player(resolve: { _ in throw CancellationError() })
-        let picture = VideoPicture(playlist: { _ in
-            Issue.record("asked for a song's video")
+    /// Whatever YouTube calls it: a DJ set in a queue saved as a song has its video too.
+    @Test func aVideoThatIsCalledASong() async throws {
+        let sound = try await playingSong(), film = try await film()
+        let picture = VideoPicture(playlist: { _ in film }, isMoving: { _ in true })
+        #expect(!picture.mayShow(sound.current), "room kept for what's likely only a song")
+        watch(picture, sound)
+        try await wait { picture.state == .showing && self.inStep(picture, sound) }
+        #expect(picture.isAvailable == true && picture.mayShow(sound.current))
+        sound.togglePlay()
+    }
+
+    /// A song has a playlist too, with its cover for a picture. Looking at that never shows, nor that it failed.
+    @Test func aSongStaysASong() async throws {
+        let sound = try await playingSong()
+        let still = VideoPicture(playlist: { _ in URL(filePath: "/still") }, isMoving: { _ in false })
+        await still.run(with: sound, isSeen: true, isWanted: true)
+        #expect(still.isAvailable == false && still.state == .off && !still.mayShow(sound.current))
+
+        let offline = VideoPicture(playlist: { _ in throw URLError(.notConnectedToInternet) })
+        await offline.run(with: sound, isSeen: true, isWanted: true)
+        #expect(offline.state == .off && !offline.mayShow(sound.current))
+        sound.togglePlay()
+
+        // Not asked for before it plays.
+        let paused = Player(resolve: { _ in throw CancellationError() })
+        paused.restore(SavedQueue(items: [song("a")], index: 0, position: 0, source: nil))
+        let waiting = VideoPicture(playlist: { _ in
+            Issue.record("asked for a song's video before it plays")
             return nil
-        }, isMoving: { _ in true })
-        sound.restore(SavedQueue(items: [QueueItem(videoID: "a", title: "a", artist: "")], index: 0, position: 0, source: nil))
-        await picture.run(with: sound, isSeen: true, isWanted: true)
-        #expect(picture.isAvailable == false && picture.state == .off)
+        })
+        await waiting.run(with: paused, isSeen: true, isWanted: true)
+        #expect(waiting.state == .off && !waiting.mayShow(paused.current))
+    }
+
+    @Test func guessesByTheCover() {
+        func saved(_ cover: String) -> QueueItem {
+            QueueItem(videoID: "a", title: "a", artist: "", artworkURL: URL(string: cover))
+        }
+        #expect(saved("https://i.ytimg.com/vi/a/hqdefault.jpg").mayHaveVideo)
+        #expect(!saved("https://yt3.googleusercontent.com/a=w544-h544").mayHaveVideo)
+    }
+
+    /// The picture's height on the display, in pixels, and the one fetched for it.
+    @Test(arguments: [(158, 360), (338, 720), (440, 1080), (676, 1080), (1080, 1080), (1440, 1440), (1701, 1440)])
+    func sharpEnough(_ shown: CGFloat, _ fetched: CGFloat) {
+        #expect(VideoPicture.sharpness(for: shown) == fetched)
     }
 
     /// The sound plays on, and trying again asks for the video anew.
@@ -107,6 +143,17 @@ final class VideoPictureTests {
 
     private func video(_ id: String) -> QueueItem {
         QueueItem(videoID: id, title: id, artist: "", duration: 60, isVideo: true)
+    }
+
+    private func song(_ id: String) -> QueueItem { QueueItem(videoID: id, title: id, artist: "", duration: 60) }
+
+    private func playingSong() async throws -> Player {
+        let silence = try silence()
+        let sound = Player(resolve: { _ in .local(silence, duration: 60, loudnessDb: nil) })
+        sound.volume = 0
+        sound.play([song("a")])
+        try await wait { sound.sounding.currentTime().seconds > 0 }
+        return sound
     }
 
     private func playing(_ songs: [QueueItem]) async throws -> (Player, VideoPicture) {

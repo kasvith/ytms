@@ -457,6 +457,7 @@ extension Player {
         } else {
             loaders[deck] = nil
             item = AVPlayerItem(url: stream.url)
+            item.preferredMaximumResolution = CGSize(width: 1920, height: 1080)   // a live one's has a picture too
             // YouTube's AAC files are fragmented MP4 whose header also states the full length, and
             // AVFoundation counts both: it reports twice the length and plays on past the end without
             // ever posting didPlayToEndTime. Stopping at the real length fixes both.

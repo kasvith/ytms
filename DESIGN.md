@@ -115,8 +115,9 @@ Look here before writing a new one. They're in `Sources/ytms/Views` unless a pat
 Covers have 8 pt corners on a card and 5 pt in a row; artists are round; a video keeps its 16:9 picture. A vertical list
 doesn't snap (`.viewAligned` pulls a slow mouse wheel back), and a `LazyVStack` holds rows of one height only.
 
-Listening or watching is one choice for everything that plays (`VideoPicture.key`, off until it's made). An upload whose
-video is one still picture isn't offered as one.
+Listening or watching is one choice for everything that plays (`VideoPicture.key`, off until it's made). Whatever plays
+is looked at, whatever YouTube calls it: an upload whose video is one still picture isn't offered as one. The picture is
+fetched at about twice the size it's shown at, to 1440p in full screen.
 
 The title bar has rules of its own: `AGENTS.md`, Title bar.
 

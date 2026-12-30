@@ -1,5 +1,6 @@
 import AVFoundation
 import Observation
+import VideoToolbox
 import YTMKit
 
 /// The picture of what's playing, where that's a video: a podcast, a DJ set, a music video, a live stream. Each place
@@ -40,7 +41,7 @@ final class VideoPicture {
     /// What to show: nothing of it shows before `state` says so.
     private(set) var player: AVPlayer?
     private var tries = 0
-    /// How many pixels it's shown in. It's never fetched sharper than that needs.
+    /// How many pixels it's shown in: how sharp a picture to fetch goes by that.
     @ObservationIgnored var pixels = CGSize.zero {
         didSet { if pixels != oldValue { own?.currentItem?.preferredMaximumResolution = resolution } }
     }
@@ -88,13 +89,17 @@ final class VideoPicture {
         }
         (own, player, state) = (nil, nil, .off)
         guard isSeen else { return }
-        guard let song = sound.current, song.mayHaveVideo else {
+        guard let song = sound.current else {
             (isAvailable, isWide) = (false, false)
             return
         }
         if found?.song != song.id { (found, isAvailable) = (nil, nil) }
-        if isWanted, isAvailable != false { state = .loading }
-        if sound.isPlaying, sound.stream == nil { return }   // it's on its way, and says where the video is
+        // Whatever plays is looked at, whatever it's called; one that's likely only a song, without a word.
+        let isLikely = mayShow(song)
+        if !isLikely { isWide = false }
+        if isWanted, isLikely { state = .loading }
+        // It's on its way, and says where the video is. A song's can wait until it plays.
+        if sound.stream == nil, sound.isPlaying || !isLikely { return }
         do {
             guard let url = try await video(of: song, sound), isWanted else {
                 if !Task.isCancelled { (state, isWide) = (.off, false) }
@@ -110,7 +115,7 @@ final class VideoPicture {
         } catch {
             guard !Task.isCancelled else { return }
             devLog("video: \(error.localizedDescription)")
-            (state, isWide) = (isWanted ? .failed : .off, false)
+            (state, isWide) = (isWanted && mayShow(song) ? .failed : .off, false)
         }
     }
 
@@ -127,6 +132,9 @@ final class VideoPicture {
     // MARK: - In time with the sound
 
     private func show(_ url: URL, with sound: Player) async throws {
+        #if arch(arm64)
+        _ = Self.playsVP9
+        #endif
         let asked = Date.now, item = AVPlayerItem(url: url), picture = AVPlayer(playerItem: item)
         item.preferredMaximumResolution = resolution
         picture.isMuted = true
@@ -189,9 +197,22 @@ final class VideoPicture {
         picture.setRate(Float(clock.rate), time: CMClock.hostTimeClock.convertTime(soon, to: clock), atHostTime: soon)
     }
 
-    /// The step of YouTube's that fills `pixels`, or nearly.
     private var resolution: CGSize {
-        let height = [360, 480, 720].first { $0 >= pixels.height * 0.9 } ?? 1080
+        let height = Self.sharpness(for: pixels.height)
         return CGSize(width: (height * 16 / 9).rounded(.up), height: height)
     }
+
+    /// YouTube's step for a picture so many pixels high. Up to 1080p, one of twice that: its small ones are squeezed so
+    /// hard (0.8 Mbps at 360p) that they look soft at their own size.
+    /// ponytail: 1440p at most. Its 4K takes twice the data (19 Mbps), which only a full-screen Retina display shows.
+    nonisolated static func sharpness(for pixels: CGFloat) -> CGFloat {
+        let least = max(min(pixels * 2, 1080), pixels) * 0.9
+        return [360, 480, 720, 1080].first { $0 >= least } ?? 1440
+    }
+
+    #if arch(arm64)
+    /// YouTube has more than 1080p as VP9 only, which macOS plays once it's asked to. Not on Intel, where that may be
+    /// the processor's work.
+    private static let playsVP9: Void = VTRegisterSupplementalVideoDecoderIfAvailable(kCMVideoCodecType_VP9)
+    #endif
 }
