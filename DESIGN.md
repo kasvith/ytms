@@ -119,6 +119,11 @@ Listening or watching is one choice for everything that plays (`VideoPicture.key
 is looked at, whatever YouTube calls it: an upload whose video is one still picture isn't offered as one. The picture is
 fetched at about twice the size it's shown at, to 1440p in full screen.
 
+A long upload's chapters come from its description (`Chapter.list`, by YouTube's own rule for what counts). Now Playing's
+seek bar has a gap at each, the name of the one playing is between the two times and opens the list, and Chapters is a tab
+beside Up Next, there only while what plays has some. The mini player has the list in its ⋯ menu; small players keep a
+plain bar. Under the pointer Now Playing's bar grows, a knob shows where the song is, and a label says where you'd land.
+
 The title bar has rules of its own: `AGENTS.md`, Title bar.
 
 ## Checklist

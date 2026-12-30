@@ -225,7 +225,8 @@ Each milestone ends with a usable app, not a partly built layer.
 - [x] Up next / Related / Comments tabs; credits on the cover's back (it flips). Comments: Top or Newest,
       replies in place, like/dislike, comment and reply; a page at a time, shimmering while it loads
 - [x] Video: Audio | Video in Now Playing and the mini player, for videos, episodes and live streams (`VideoPicture`)
-- [ ] Song ↔ video pairing; chapters (#72)
+- [x] Chapters (#72)
+- [ ] Song ↔ video pairing
 - [x] Mini player (`NSPanel`, floating) + `MenuBarExtra` controls
 
 **M4 — Sound & playback extras**

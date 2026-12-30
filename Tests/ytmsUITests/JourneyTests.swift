@@ -446,6 +446,46 @@ extension WindowTests {
         }
     }
 
+    /// A set's chapters: a tab in Now Playing, there only while what plays has some, and the one playing said with the
+    /// position. A click goes to its start.
+    @Test func chaptersOfWhatPlays() async throws {
+        var library = Self.small
+        library.descriptions["song1"] = "0:00 Opening\n0:20 Middle\n0:40 Closing"
+        try await TestWindow.with(library) { ytms in
+            try await ytms.press("Song 1", on: "songs")
+            ytms.player.togglePlay()
+            try await ytms.press("Open Now Playing")
+            try await ytms.press("Chapters")
+            #expect(try await ytms.elements.all.contains { $0.label == "Chapters · 3" })
+            try await ytms.press("0:20, Middle")
+            #expect(ytms.player.position == 20)
+            let there = try await ytms.elements
+            #expect(there.all.first { $0.label == "Playback position" }?.spoken == "0:20 of 3:01, Middle")
+
+            try await ytms.press("Next")
+            let after = try await ytms.elements
+            #expect(ytms.player.current?.videoID == "song2")
+            #expect(!after.all.contains { $0.label.hasPrefix("Chapter") })
+            #expect(after.all.contains { $0.role == "Heading" && $0.label == "Up Next" }, "the panel goes back to Up Next")
+        }
+    }
+
+    /// The pointer on Now Playing's seek bar shows where a click would land; off it, the bar is as it was.
+    @Test func theSeekBarSaysWhereAClickLands() async throws {
+        try await TestWindow.with(Self.small) { ytms in
+            try await ytms.press("Song 1", on: "songs")
+            ytms.player.togglePlay()
+            try await ytms.press("Open Now Playing")
+            let bar = try #require(await ytms.elements.all.first { $0.label == "Playback position" }).frame
+            let around = bar.insetBy(dx: 0, dy: -30)   // the label is above the bar
+            let rest = try ytms.picture(of: around)
+            try await ytms.point(on: bar)
+            try await ytms.settle { try ytms.picture(of: around) != rest }
+            try await ytms.point(on: nil)
+            try await ytms.settle { try ytms.picture(of: around) == rest }
+        }
+    }
+
     /// The setting puts Dislike before Like, which stays where it is; so does the title's end in the sidebar, where Save
     /// to Playlist makes room. A click goes on to the next song, and Undo gives the song its Like back.
     @Test(arguments: PlayerStyle.allCases) func dislikeGoesOnToTheNextSong(style: PlayerStyle) async throws {

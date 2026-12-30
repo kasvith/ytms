@@ -91,6 +91,8 @@ struct MiniPlayerView: View {
             )
         }
         .contextMenu { MiniPlayerMenu() }
+        .environment(\.chapters, extras.chapters(of: player))
+        .task(id: player.current?.videoID) { await extras.loadTrackDescription(for: player.current?.videoID) }
         // Behind it all and out of the mouse's way: the window is dragged by its background.
         .background { Color.clear.holdsFocus($hasFocus, in: MiniPlayer.id).allowsHitTesting(false) }
         .task {

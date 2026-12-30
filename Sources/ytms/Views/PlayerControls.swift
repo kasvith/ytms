@@ -343,12 +343,12 @@ struct SeekBar: View {
 }
 
 extension View {
-    /// One "Playback position" element for VoiceOver, adjustable 10 s at a time.
-    func playbackPositionAccessibility(_ player: Player) -> some View {
-        accessibilityElement()
+    /// One "Playback position" element for VoiceOver, adjustable 10 s at a time. It says the chapter too, if any.
+    func playbackPositionAccessibility(_ player: Player, chapter: String? = nil) -> some View {
+        let time = "\(timeText(player.position)) of \(timeText(player.duration))"
+        return accessibilityElement()
             .accessibilityLabel("Playback position")
-            .accessibilityValue(player.isLive ? String(localized: "Live")
-                                              : "\(timeText(player.position)) of \(timeText(player.duration))")
+            .accessibilityValue(player.isLive ? String(localized: "Live") : chapter.map { "\(time), \($0)" } ?? time)
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment: player.seek(to: min(player.duration, player.position + 10))

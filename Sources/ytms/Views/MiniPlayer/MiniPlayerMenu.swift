@@ -1,4 +1,5 @@
 import SwiftUI
+import YTMKit
 
 /// The mini player's options, behind its ⋯ button and on right-click: its form, whether it stays
 /// above other apps' windows and on every Space, and the way back to the main window.
@@ -8,8 +9,13 @@ struct MiniPlayerMenu: View {
     @AppStorage("miniPlayerOnAllSpaces") private var onAllSpaces = true
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.chapters) private var chapters
 
     var body: some View {
+        if !chapters.isEmpty {
+            ChaptersSubmenu()
+            Divider()
+        }
         Picker("Form", selection: $form) {
             ForEach(MiniPlayerForm.allCases) { Text($0.title).tag($0) }
         }

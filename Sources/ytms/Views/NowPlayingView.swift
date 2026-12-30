@@ -36,11 +36,12 @@ extension URL {
 
 /// Now Playing's right-hand panel.
 enum NowPlayingTab: String, CaseIterable, Identifiable {
-    case upNext, lyrics, comments, related
+    case upNext, chapters, lyrics, comments, related
     var id: Self { self }
     var title: LocalizedStringKey {
         switch self {
         case .upNext: "Up Next"
+        case .chapters: "Chapters"
         case .lyrics: "Lyrics"
         case .comments: "Comments"
         case .related: "Related"
@@ -49,7 +50,7 @@ enum NowPlayingTab: String, CaseIterable, Identifiable {
 }
 
 /// Full-window Now Playing: the artwork blurred and slowly drifting behind everything; the cover
-/// with the song's controls under it; Up Next, Lyrics, Comments or Related beside it.
+/// with the song's controls under it; Up Next, its chapters, Lyrics, Comments or Related beside it.
 struct NowPlayingView: View {
     /// Where the cover flies to and from the bar's.
     let cover: Namespace.ID
@@ -80,8 +81,11 @@ struct NowPlayingView: View {
         // Full screen, watching: the picture is behind everything, as big as the display.
         let isOnStage = isFullScreen && wantsVideo && mayShow
         let art = player.current.flatMap { $0.isVideo ? $0.videoArtwork : $0.artworkURL?.artwork(size: 1200) }
+        let chapters = extras.chapters(of: player)
+        // Chapters is Up Next while what plays has none.
+        let tab = tab == .chapters && chapters.isEmpty ? .upNext : tab
         VStack(spacing: 0) {
-            header(isOnStage: isOnStage)
+            header(tab, hasChapters: !chapters.isEmpty, isOnStage: isOnStage)
                 .zIndex(1)   // full screen: moved down by the menu bar, over the panel's top
             GeometryReader { geo in
                 let requested = savedPanelWidth > 0 ? CGFloat(savedPanelWidth) : nil
@@ -98,7 +102,7 @@ struct NowPlayingView: View {
                                        value: picture.isWide)
                     }
                     if showsPanel {
-                        card(layout, isOnStage: isOnStage)
+                        card(tab, layout, isOnStage: isOnStage)
                             .padding(.bottom, isOnStage ? VideoControls.height : 0)
                             .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
                     }
@@ -122,6 +126,8 @@ struct NowPlayingView: View {
             if isOnStage { VideoStage(art: art, picture: picture) } else { LivingArtwork(url: art) }
         }
         .shows(picture)
+        .environment(\.chapters, chapters)
+        .task(id: player.current?.videoID) { await extras.loadTrackDescription(for: player.current?.videoID) }
         .holdsFocus($hasFocus)
         .onAppear { hasFocus = true }
         .task(id: player.current?.id) { await precacheNextArtwork() }
@@ -140,8 +146,8 @@ struct NowPlayingView: View {
     }
 
     /// The panel, on glass of its own. Its left edge drags.
-    private func card(_ layout: NowPlayingLayout, isOnStage: Bool) -> some View {
-        panel
+    private func card(_ tab: NowPlayingTab, _ layout: NowPlayingLayout, isOnStage: Bool) -> some View {
+        panel(tab)
             .frame(width: layout.panelWidth)
             .frame(maxHeight: .infinity)
             .background(panelFill(isOnStage: isOnStage), in: .rect(cornerRadius: WindowChrome.panelCornerRadius))
@@ -174,7 +180,7 @@ struct NowPlayingView: View {
     /// button, just after the window's own (RootView): the toolbar takes clicks there. In full screen,
     /// where the toolbar only comes down with the menu bar, Close is here too, stepping back while the
     /// menu bar brings the toolbar's down beside the window's buttons.
-    private func header(isOnStage: Bool) -> some View {
+    private func header(_ shown: NowPlayingTab, hasChapters: Bool, isOnStage: Bool) -> some View {
         HStack(spacing: 10) {
             if isFullScreen {
                 Button("Close Now Playing", systemImage: "chevron.down") { showsNowPlaying?.wrappedValue = false }
@@ -192,8 +198,8 @@ struct NowPlayingView: View {
         .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))   // plain glass: .glass takes the accent
         .overlay {
             HStack(spacing: 2) {
-                ForEach(NowPlayingTab.allCases) { item in
-                    let selected = showsPanel && tab == item
+                ForEach(NowPlayingTab.allCases.filter { hasChapters || $0 != .chapters }) { item in
+                    let selected = showsPanel && shown == item
                     Button {
                         withAnimation(.spring(duration: 0.35, bounce: 0.15)) {
                             if selected {
@@ -233,7 +239,7 @@ struct NowPlayingView: View {
         .fadesWhenIdle()
     }
 
-    @ViewBuilder private var panel: some View {
+    @ViewBuilder private func panel(_ tab: NowPlayingTab) -> some View {
         switch tab {
         case .upNext:
             VStack(alignment: .leading, spacing: 0) {
@@ -253,6 +259,8 @@ struct NowPlayingView: View {
                 UpcomingList().padding(.horizontal, 14)   // the window's Up Next list: one list, one behaviour
                 AutoplayToggle().padding(.horizontal, 14).padding(.bottom, 14)
             }
+        case .chapters:
+            ChaptersPanel()
         case .lyrics:
             LyricsPanel(extras: extras)
         case .comments:

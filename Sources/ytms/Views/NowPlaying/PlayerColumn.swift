@@ -61,28 +61,3 @@ struct NowPlayingSong: View {
         }
     }
 }
-
-/// Where the song is: the seek bar, with the time gone and left under it, or LIVE.
-struct NowPlayingTime: View {
-    var scale: CGFloat = 1
-    @Environment(Player.self) private var player
-
-    var body: some View {
-        VStack(spacing: 3) {
-            SeekBar(thickness: (6 * scale).rounded(), height: (14 * scale).rounded())
-            HStack {
-                if player.isLive {
-                    LiveTag(large: true)
-                } else {
-                    Text(timeText(player.position))
-                }
-                Spacer()
-                if !player.isLive {
-                    Text("−\(timeText(max(0, player.duration - player.position)))")
-                }
-            }
-            .font(.system(size: (12 * scale).rounded()).monospacedDigit())
-            .foregroundStyle(.secondary)
-        }
-    }
-}

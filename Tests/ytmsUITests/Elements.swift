@@ -17,6 +17,8 @@ import Testing
     }
     var frame: NSRect { (object as? any NSAccessibilityElementProtocol)?.accessibilityFrame() ?? .zero }
     var value: String { ask(#selector(NSAccessibilityProtocol.accessibilityValue)).map { "\($0)" } ?? "" }
+    /// What VoiceOver says of one you can only turn up and down.
+    var spoken: String { string(#selector(NSAccessibilityProtocol.accessibilityValueDescription)) }
     /// Its tooltip, or what VoiceOver adds after its name (`.help`, `.accessibilityHint`).
     var help: String { string(#selector(NSAccessibilityProtocol.accessibilityHelp)) }
     var children: [Element] {

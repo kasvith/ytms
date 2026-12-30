@@ -5,20 +5,23 @@ import SwiftUI
 /// The window server drags a window by its title bar (where the toolbar's song display sits) or by its
 /// background (the mini player) on its own, from the moment the button goes down, whatever view is under
 /// the pointer. What it does heed is NSWindow.isMovable, so while the pointer is over the line the window
-/// is held still. It reports where along the line the pointer is, 0...1: while the button is down, and
-/// where it's let go.
+/// is held still. It reports where along the line the pointer is, 0...1: while the button is down, where
+/// it's let go, and (`onPoint`) while it's only over the line, nil once it isn't.
 struct ScrubberMouse: NSViewRepresentable {
+    var onPoint: (Double?) -> Void = { _ in }
     var onChange: (Double) -> Void = { _ in }
     let onEnd: (Double) -> Void
 
     func makeNSView(context: Context) -> Catcher { Catcher() }
 
     func updateNSView(_ catcher: Catcher, context: Context) {
+        catcher.onPoint = onPoint
         catcher.onChange = onChange
         catcher.onEnd = onEnd
     }
 
     final class Catcher: NSView {
+        var onPoint: (Double?) -> Void = { _ in }
         var onChange: (Double) -> Void = { _ in }
         var onEnd: (Double) -> Void = { _ in }
         /// Whether the window was movable before the pointer came onto the line; nil while it isn't on it.
@@ -38,9 +41,18 @@ struct ScrubberMouse: NSViewRepresentable {
             if let window { holdWindow(takesPress(at: window.mouseLocationOutsideOfEventStream)) }
         }
 
-        override func mouseEntered(with event: NSEvent) { holdWindow(takesPress(at: event.locationInWindow)) }
-        override func mouseMoved(with event: NSEvent) { holdWindow(takesPress(at: event.locationInWindow)) }
-        override func mouseExited(with event: NSEvent) { holdWindow(false) }
+        override func mouseEntered(with event: NSEvent) { follow(event) }
+        override func mouseMoved(with event: NSEvent) { follow(event) }
+        override func mouseExited(with event: NSEvent) {
+            holdWindow(false)
+            onPoint(nil)
+        }
+
+        private func follow(_ event: NSEvent) {
+            let isOn = takesPress(at: event.locationInWindow)
+            holdWindow(isOn)
+            onPoint(isOn ? fraction(of: event) : nil)
+        }
 
         override func viewWillMove(toWindow newWindow: NSWindow?) {
             holdWindow(false)
@@ -52,7 +64,10 @@ struct ScrubberMouse: NSViewRepresentable {
         override func mouseDown(with event: NSEvent) {
             onChange(fraction(of: event))
             while let next = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
-                guard next.type == .leftMouseDragged else { return onEnd(fraction(of: next)) }
+                guard next.type == .leftMouseDragged else {
+                    onEnd(fraction(of: next))
+                    return onPoint(takesPress(at: next.locationInWindow) ? fraction(of: next) : nil)
+                }
                 onChange(fraction(of: next))
             }
         }
