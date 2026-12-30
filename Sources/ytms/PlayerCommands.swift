@@ -13,6 +13,7 @@ struct PlayerCommands: Commands {
     @FocusedValue(\.nowPlaying) private var nowPlaying
     @FocusedValue(\.showsSidebar) private var showsSidebar
     @FocusedValue(\.newPlaylist) private var newPlaylist
+    @AppStorage(VideoPicture.key) private var showsVideo = false
     @AppStorage("sidebarHoverReveal") private var sidebarHoverReveal = false
     @Environment(\.openWindow) private var openWindow
 
@@ -31,6 +32,12 @@ struct PlayerCommands: Commands {
             }
             .keyboardShortcut("n", modifiers: [.command, .shift])
             .disabled(nowPlaying == nil)
+            Button(showsVideo ? "Hide Video" : "Show Video") {
+                showsVideo.toggle()
+                if showsVideo { nowPlaying?.wrappedValue = true }   // where it's shown, unless the mini player has it
+            }
+            .keyboardShortcut("v", modifiers: [.command, .shift])
+            .disabled(player.current?.mayHaveVideo != true)
             Divider()
             Button("Save Queue as Playlist…") {
                 newPlaylist?.wrappedValue = .queue(player.queue, source: player.source)

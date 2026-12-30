@@ -12,7 +12,11 @@ final class SongExtras {
     /// Nil while loading; `.success(nil)` when it has no Related tab.
     private(set) var related: Result<RelatedPage?, any Error>?
     /// Nil while loading; `.success(nil)` when the track has no description/credits.
-    private(set) var trackDescription: Result<String?, any Error>?
+    private(set) var trackDescription: Result<String?, any Error>? {
+        didSet { listed = Chapter.list(in: (try? trackDescription?.get()) ?? "") }
+    }
+    /// The chapters its description lists.
+    private var listed: [Chapter] = []
     /// Nil while loading; `.success(nil)` when the track has no linked album.
     private(set) var albumDetails: Result<CollectionPage?, any Error>?
     /// Nil while loading; `.success(nil)` when the artist has no details page.
@@ -40,6 +44,12 @@ final class SongExtras {
 
     func trackDescription(for videoID: String?) -> Result<String?, any Error>? {
         videoID == self.videoID ? trackDescription : nil
+    }
+
+    /// The chapters of what `player` plays: none until its description is loaded, nor for a live stream (no seeking).
+    func chapters(of player: Player) -> [Chapter] {
+        guard !listed.isEmpty, !player.isLive, player.current?.videoID == videoID else { return [] }
+        return listed.filter { $0.start < player.duration }
     }
 
     func albumDetails(for videoID: String?) -> Result<CollectionPage?, any Error>? {

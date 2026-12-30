@@ -24,6 +24,9 @@ enum MiniPlayerForm: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The cover's window while it shows a video: 16:9.
+    static let video = CGSize(width: 360, height: 203)
+
     /// Next larger form on swipe down: strip → cover → coverWithPanel.
     var expanded: MiniPlayerForm? {
         switch self {

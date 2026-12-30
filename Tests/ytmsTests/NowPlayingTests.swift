@@ -52,6 +52,15 @@ struct NowPlayingTests {
         #expect(layout.controlScale == 1)
     }
 
+    /// As on the canvas's Video boards.
+    @Test func aVideoIsBiggerWithThePanelAway() {
+        let size = CGSize(width: 1280, height: 748)
+        let beside = NowPlayingLayout.fit(in: size, isVideo: true, showsSwitch: true)
+        let alone = NowPlayingLayout.fit(in: size, isVideo: true, showsPanel: false, showsSwitch: true)
+        #expect(beside.coverSize == CGSize(width: 600, height: 338))
+        #expect(abs(alone.coverSize.width - 780) < 12 && abs(alone.coverSize.height - 438) < 7)
+    }
+
     @Test func largeWindowScalesArtworkControlsAndPanelProportionally() {
         let base = NowPlayingLayout.fit(in: CGSize(width: 1280, height: 748), isVideo: false)
         let large = NowPlayingLayout.fit(in: CGSize(width: 1920, height: 1080), isVideo: false)

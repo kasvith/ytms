@@ -246,11 +246,13 @@ enum Pages {
         let duration = detail.lazy.compactMap { $0["text"].string.flatMap(parseDuration) }.first
         let plays = detail.lazy.compactMap(\.["text"].string)
             .first { $0.hasSuffix(" plays") || $0.hasSuffix(" play") }
-        // ATV is a song with album art; OMV (official video) and UGC (upload) are 16:9 videos.
+        // ATV is a song with album art; OMV (official video), UGC (upload) and OFFICIAL_SOURCE_MUSIC (from the artist's
+        // own channel: DJ sets, live sessions) are 16:9 videos.
         let type = watch["watchEndpointMusicSupportedConfigs"]["watchEndpointMusicConfig"]["musicVideoType"].string
         var result = Track(videoID: videoID, title: title, artists: artists, album: album, duration: duration,
                            thumbnails: thumbnails, isExplicit: explicit,
-                           isVideo: type == "MUSIC_VIDEO_TYPE_OMV" || type == "MUSIC_VIDEO_TYPE_UGC")
+                           isVideo: ["MUSIC_VIDEO_TYPE_OMV", "MUSIC_VIDEO_TYPE_UGC",
+                                     "MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC"].contains(type))
         if type == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
             || artists.contains(where: { $0.browseID?.hasPrefix("MPSP") == true }) { result.isEpisode = true }
         result.plays = plays

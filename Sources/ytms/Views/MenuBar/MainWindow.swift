@@ -21,4 +21,8 @@ enum MainWindow {
         }
         NSApp.activate()
     }
+
+    static func toggleFullScreen() {
+        NSApp.windows.first { $0.isVisible && $0.identifier?.rawValue.hasPrefix("main") == true }?.toggleFullScreen(nil)
+    }
 }

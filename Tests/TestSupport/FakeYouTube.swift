@@ -15,6 +15,8 @@ final class FakeYouTube: URLProtocol, @unchecked Sendable {
         var liked: [Song] = []
         var albums: [Card] = []
         var artists: [Card] = []
+        /// What uploaders wrote under them, by song.
+        var descriptions: [String: String] = [:]
         /// More shelves at Home's end: songs, albums and videos in turn.
         var moreHome = 0
         /// Cards and rows on each page of a list.
@@ -110,7 +112,7 @@ extension FakeYouTube {
             // By the filter's `params` (SearchFilter).
             let filter = ["EgWKAQII": "search_songs", "EgWKAQIQ": "search_videos"][params.map { String($0.prefix(8)) } ?? ""]
             return recorded(filter ?? "search")
-        case "player": return player(what)
+        case "player": return player(what, description: library.descriptions[what])
         case "next":
             // A song's comments when asked for by that name, a comment's replies by the token recorded with it.
             return recorded(what == "comments" ? what : what.hasPrefix("Eg0S") ? "comment_replies" : "radio")
@@ -215,14 +217,15 @@ extension FakeYouTube {
     }
 
     /// Any song plays, whichever client asks: `audio`, and where to report that it did.
-    private static func player(_ id: String) -> Object {
+    private static func player(_ id: String, description: String?) -> Object {
         let index = audio.firstRange(of: Data([0x1F, 0x43, 0xB6, 0x75]))?.lowerBound ?? 1   // up to the first cluster
         let opus: Object = ["itag": 251, "mimeType": "audio/webm; codecs=\"opus\"", "bitrate": 130_000,
                             "url": "https://tests.googlevideo.com/videoplayback?itag=251&docid=\(id)",
                             "contentLength": "\(audio.count)", "approxDurationMs": "60000",
                             "indexRange": ["start": "0", "end": "\(index - 1)"]]
         func stats(_ name: String) -> Object { ["baseUrl": "https://music.youtube.com/api/stats/\(name)?docid=\(id)"] }
-        return ["playabilityStatus": ["status": "OK"], "videoDetails": ["videoId": id, "lengthSeconds": "60"],
+        return ["playabilityStatus": ["status": "OK"], "videoDetails": ["videoId": id, "lengthSeconds": "60",
+                                                                                  "shortDescription": description ?? ""],
                 "streamingData": ["adaptiveFormats": [opus]],
                 "playbackTracking": ["videostatsPlaybackUrl": stats("playback"),
                                      "videostatsWatchtimeUrl": stats("watchtime")]]

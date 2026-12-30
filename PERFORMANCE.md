@@ -24,7 +24,7 @@ Each of these has slowed or frozen ytms, or nearly shipped. Look for them in you
 | A request for each row | Hundreds at once | Started by the person, a few at a time, cached, stopped when they leave |
 | Asking for something on every tick of the player | It runs all day | Ask only once the answer could matter (the crossfade's AirPlay check) |
 | Disk, JSON or image work on the main thread | A stall each time | Off it: a queue (`LibraryIndex`) or a `@concurrent` function (`DesktopWidgets`) |
-| An animation that goes on in a covered or hidden window | CPU and battery for nothing | Follow the window's occlusion, as `LivingArtwork` does |
+| An animation that goes on in a covered or hidden window | CPU and battery for nothing | Follow the window's occlusion, as `LivingArtwork` does; a video is let go of (`VideoPicture`) |
 
 Tests catch some of these: hidden menus in rows, a list that creeps, a grid that freezes, a page that slows down with the
 library (`CostTests`, `PageFuzzTests`), hidden glass and an app that never rests (`scripts/e2e.sh`). The others are only

@@ -109,10 +109,23 @@ Look here before writing a new one. They're in `Sources/ytms/Views` unless a pat
 | A title or a line that may be cut short | `helpWhereCut` (NameLine.swift): macOS's own tooltip, with all of it |
 | Like, and Dislike before it for whoever turns it on | `LikeButton`, `DislikeButton`; a dislike from anywhere is `Account.dislike`: on to the next song, and Undo |
 | The playing song's menu, where a player shows it | `PlayingSongMenu` |
+| The video of what plays | A `VideoPicture` of the window's own, kept on it by `.shows(picture)`: `VideoScreen` over the cover, `VideoSwitch` (Audio \| Video), `VideoFailure`. The sound isn't touched: the picture is a second, muted player on its clock |
 | The song's title in the player | `PlayerTitle`: cut short, it moves along to its end under a resting pointer; with Reduce Motion, the tooltip |
 
 Covers have 8 pt corners on a card and 5 pt in a row; artists are round; a video keeps its 16:9 picture. A vertical list
 doesn't snap (`.viewAligned` pulls a slow mouse wheel back), and a `LazyVStack` holds rows of one height only.
+
+Listening or watching is one choice for everything that plays (`VideoPicture.key`, off until it's made). Whatever plays
+is looked at, whatever YouTube calls it: an upload whose video is one still picture isn't offered as one. The picture is
+fetched at about twice the size it's shown at, to 1440p in full screen.
+
+A long upload's chapters come from its description (`Chapter.list`, by YouTube's own rule for what counts). Now Playing's
+seek bar has a gap at each, the name of the one playing is between the two times and opens the list, and Chapters is a tab
+beside Up Next, there only while what plays has some. The mini player has the list in its ⋯ menu; small players' bars have
+no gaps. Under the pointer Now Playing's bar grows, a knob shows where the song is, and a label says where you'd land.
+
+Every small player's bar has the slim `Playhead` where the song is, and it follows a drag. A line that can't be dragged
+along (the toolbar player's, until it's pointed at) has none, nor does a live stream's.
 
 The title bar has rules of its own: `AGENTS.md`, Title bar.
 

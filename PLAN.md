@@ -224,7 +224,9 @@ Each milestone ends with a usable app, not a partly built layer.
       LRCLib, Unison. Per-song offset, translation/romanization when the source has it.
 - [x] Up next / Related / Comments tabs; credits on the cover's back (it flips). Comments: Top or Newest,
       replies in place, like/dislike, comment and reply; a page at a time, shimmering while it loads
-- [ ] Music video mode (AVPlayerView on the video HLS), song ↔ video pairing
+- [x] Video: Audio | Video in Now Playing and the mini player, for videos, episodes and live streams (`VideoPicture`)
+- [x] Chapters (#72)
+- [ ] Song ↔ video pairing
 - [x] Mini player (`NSPanel`, floating) + `MenuBarExtra` controls
 
 **M4 — Sound & playback extras**

@@ -110,6 +110,7 @@ func fixture(_ name: String) throws -> JSON {
         guard case .track(let video) = found.hits[3] else { Issue.record("fourth hit isn't a track"); return }
         #expect(video.videoID == "5pJK0bmEn6Q")
         #expect(video.artists.map(\.name) == ["Nox Vahn", "Marsh"])
+        #expect(video.isVideo, "from the artist's own channel (OFFICIAL_SOURCE_MUSIC)")
 
         #expect(Pages.searchSuggestions(.null) == SearchSuggestions(queries: [], hits: []))
     }

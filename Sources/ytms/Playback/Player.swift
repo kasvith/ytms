@@ -42,6 +42,8 @@ final class Player {
     private(set) var isLive = false {
         didSet { if isLive != oldValue { publishNowPlaying() } }   // known once the stream resolves
     }
+    /// What the song playing plays from, once it's resolved: its video goes by it (`VideoPicture`).
+    private(set) var stream: ResolvedStream?
     private(set) var fade: Fade?
     /// A backward skip may still be resolving its stream before the fade starts.
     private(set) var resolvingPrevious: QueueItem?
@@ -76,6 +78,8 @@ final class Player {
 
     var current: QueueItem? { index.map { queue[$0] } }
     var upNext: QueueItem? { nextIndex().map { queue[$0] } }
+    /// The deck that's heard. Emptied, it's another player: ask each time.
+    var sounding: AVPlayer { decks[active] }
 
     @ObservationIgnored private let resolve: Resolver
     @ObservationIgnored private let musicEdge: MusicEdge?
@@ -95,9 +99,13 @@ final class Player {
     @ObservationIgnored private(set) var decks: [AVPlayer] = []
     /// Each deck's periodic time observer, to take off its player when it's cleared.
     @ObservationIgnored private var tickers: [Any?] = [nil, nil]
-    @ObservationIgnored private var active = 0 { didSet { isLive = live[active] } }
-    /// Whether each deck's stream is live.
-    @ObservationIgnored private var live = [false, false]
+    @ObservationIgnored private var active = 0 {
+        didSet {
+            stream = streams[active]
+            isLive = stream?.isLive == true
+        }
+    }
+    @ObservationIgnored private var streams: [ResolvedStream?] = [nil, nil]
     @ObservationIgnored private var gains: [Float] = [1, 0]
     /// Each deck's song's `loudnessDb`, for Match loudness: a loud song is turned down on its own deck.
     @ObservationIgnored private var loudness: [Double?] = [nil, nil]
@@ -449,6 +457,7 @@ extension Player {
         } else {
             loaders[deck] = nil
             item = AVPlayerItem(url: stream.url)
+            item.preferredMaximumResolution = CGSize(width: 1920, height: 1080)   // a live one's has a picture too
             // YouTube's AAC files are fragmented MP4 whose header also states the full length, and
             // AVFoundation counts both: it reports twice the length and plays on past the end without
             // ever posting didPlayToEndTime. Stopping at the real length fixes both.
@@ -458,8 +467,11 @@ extension Player {
         }
         expiries[deck] = stream.expiresAt
         loudness[deck] = stream.loudnessDb
-        live[deck] = stream.isLive
-        if deck == active { isLive = stream.isLive }
+        streams[deck] = stream
+        if deck == active {
+            self.stream = stream
+            isLive = stream.isLive
+        }
         item.audioTimePitchAlgorithm = .spectral   // keeps the pitch at other speeds; the best for music
         tracking[deck] = stream.tracking
         reported[deck] = false
@@ -627,8 +639,11 @@ extension Player {
     /// until a download that's slow to come lets go, which froze the app while a song was loading.
     private func clear(deck n: Int) {
         expiries[n] = nil
-        live[n] = false
-        if n == active { isLive = false }
+        streams[n] = nil
+        if n == active {
+            stream = nil
+            isLive = false
+        }
         let old = ClearedDeck(player: decks[n], ticker: tickers[n], failure: failures[n])
         failures[n] = nil
         install(deck: n)
@@ -907,9 +922,9 @@ extension Player {
     }
 }
 
-/// A deck's old player, handed whole to a background queue to stop and let go of: nothing on the main actor
-/// keeps it, so it's only ever touched there, one thread at a time.
-private struct ClearedDeck: @unchecked Sendable {
+/// A deck's old player (or a video's: `VideoPicture`), handed whole to a background queue to stop and let go of:
+/// nothing on the main actor keeps it, so it's only ever touched there, one thread at a time.
+struct ClearedDeck: @unchecked Sendable {
     let player: AVPlayer
     let ticker: Any?
     let failure: NSKeyValueObservation?

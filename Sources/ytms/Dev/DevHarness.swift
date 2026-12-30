@@ -198,6 +198,8 @@ extension DevHarness {
         tool("play", "Replace the queue and play: a videoID, or the first song a search finds "
              + "(all: every song it finds).", [
             "videoID": ["type": "string"], "query": ["type": "string"], "all": ["type": "boolean"],
+            "filter": ["type": "string", "enum": SearchFilter.allCases.map(\.rawValue),
+                       "description": "What the search is for: songs, unless it says videos"],
         ]),
         tool("control", "Transport: toggle, next, previous, seek (with seconds), or volume (with level, 0–1).", [
             "action": ["type": "string", "enum": ["toggle", "next", "previous", "seek", "volume"]],
@@ -218,6 +220,7 @@ extension DevHarness {
             "query": ["type": "string", "description": "Search for this, as typing it in the search field and Return"],
             "zoom": ["type": "boolean", "description": "Zoom the main window as its green button does, or back"],
             "tab": ["type": "string", "enum": ["upNext", "lyrics", "related"], "description": "Now Playing's panel"],
+            "video": ["type": "boolean", "description": "Audio | Video, on Video or not"],
             "menuBar": ["type": "boolean", "description": "Click the menu bar item: opens or closes its panel"],
             "fullScreen": ["type": "boolean", "description": "The main window in full screen, or not"],
             "settings": ["type": "string",
@@ -287,7 +290,8 @@ extension DevHarness {
         if let videoID = arguments["videoID"] as? String {
             items = [QueueItem(videoID: videoID, title: videoID, artist: "")]
         } else {
-            let found = try await ytm.search(arguments["query"] as? String ?? "", filter: .songs)
+            let filter = (arguments["filter"] as? String).flatMap(SearchFilter.init(rawValue:)) ?? .songs
+            let found = try await ytm.search(arguments["query"] as? String ?? "", filter: filter)
             let tracks = found.sections.flatMap(\.items).compactMap(\.track)
             guard let first = tracks.first else { throw DevError("no song found") }
             items = (arguments["all"] as? Bool == true ? tracks : [first]).map(QueueItem.init)
@@ -297,6 +301,7 @@ extension DevHarness {
     }
 
     private func ui(_ arguments: [String: Any]) -> Any {
+        if let video = arguments["video"] as? Bool { UserDefaults.standard.set(video, forKey: VideoPicture.key) }
         if arguments["menuBar"] != nil {
             if E2E.isOn { DevHands.showMenuBarPanel(player, account) } else { Self.clickStatusItem() }
         }

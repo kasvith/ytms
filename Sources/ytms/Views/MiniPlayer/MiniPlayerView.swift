@@ -15,6 +15,7 @@ struct MiniPlayerView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var extras = SongExtras()
     @State private var comments = SongComments()
+    @State private var picture = VideoPicture()
     @Namespace private var miniCover
     /// Taken on opening, as in the main window: left to macOS, it went to the first control, ring and all.
     @FocusState private var hasFocus: Bool
@@ -24,7 +25,10 @@ struct MiniPlayerView: View {
     private static let titleBar = NSWindow.frameRect(forContentRect: .zero, styleMask: .titled).height
 
     var body: some View {
-        let defaultSize = form.size
+        // Up Next under it, the window stays as it is: the panel has what a 16:9 picture leaves.
+        let isWide = picture.isWide && form == .cover
+        let defaultSize = isWide ? MiniPlayerForm.video : form.size
+        let smallest = MiniPlayerScreenBounds.minimumWidth
         GeometryReader { geo in
             let width = geo.size.width
             ZStack {
@@ -33,7 +37,7 @@ struct MiniPlayerView: View {
                         .transition(.opacity)
                 } else {
                     VStack(spacing: 0) {
-                        MiniPlayerCover(size: width, extras: extras, coverNamespace: miniCover,
+                        MiniPlayerCover(size: width, picture: picture, extras: extras, coverNamespace: miniCover,
                                         onVerticalSwipe: handleVerticalSwipe)
                         if form == .coverWithPanel {
                             MiniPlayerPanel(extras: extras, comments: comments)
@@ -66,11 +70,13 @@ struct MiniPlayerView: View {
                        value: form)
         }
         .ignoresSafeArea()
+        .shows(picture)
         .frame(
-            minWidth: form == .strip ? defaultSize.width : MiniPlayerScreenBounds.minimumWidth,
+            minWidth: form == .strip ? defaultSize.width : smallest,
             idealWidth: defaultSize.width,
             maxWidth: form == .strip ? defaultSize.width : .infinity,
-            minHeight: (form == .strip ? defaultSize.height : MiniPlayerScreenBounds.minimumWidth) - Self.titleBar,
+            minHeight: (form == .strip ? defaultSize.height : isWide ? VideoPicture.height(for: smallest) : smallest)
+                - Self.titleBar,
             idealHeight: defaultSize.height - Self.titleBar,
             maxHeight: form == .strip ? defaultSize.height - Self.titleBar : .infinity
         )
@@ -79,11 +85,14 @@ struct MiniPlayerView: View {
                 keepsOnTop: keepsOnTop,
                 onAllSpaces: onAllSpaces,
                 form: form,
+                isWide: isWide,
                 reduceMotion: reduceMotion,
                 onFormChange: setForm
             )
         }
         .contextMenu { MiniPlayerMenu() }
+        .environment(\.chapters, extras.chapters(of: player))
+        .task(id: player.current?.videoID) { await extras.loadTrackDescription(for: player.current?.videoID) }
         // Behind it all and out of the mouse's way: the window is dragged by its background.
         .background { Color.clear.holdsFocus($hasFocus, in: MiniPlayer.id).allowsHitTesting(false) }
         .task {
