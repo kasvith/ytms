@@ -35,6 +35,12 @@ import Testing
         #expect(Chapter.list(in: description).isEmpty)
     }
 
+    /// Two tracks mixed into one another, given the same time. The list goes on; the first names it, as on YouTube.
+    @Test func goesOnAfterTwoAtOneTime() {
+        let list = Chapter.list(in: "[00:00] 1. a\n[04:30] 2. b\n[12:25] 3. c\n[12:25] 4. d\n[17:32] 5. e")
+        #expect(list.map(\.title) == ["1. a", "2. b", "3. c", "5. e"])
+    }
+
     /// A second list, or a time in the small print, doesn't join the first.
     @Test func stopsWhereTheTimesGoBack() {
         let list = Chapter.list(in: "0:00 a\n5:00 b\n9:00 c\n\nBonus\n0:00 d\n10:00 e\n20:00 f")

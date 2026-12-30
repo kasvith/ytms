@@ -13,7 +13,7 @@ public struct Chapter: Hashable, Sendable {
 
     /// The chapters listed in an upload's description: lines with a time and a name, the time first ("00:02:40 Name",
     /// "[00:02:50] 2. Name", "3. 4:10 - Name") or last ("Name (4:10)"). By YouTube's own rule for what counts: the
-    /// first at 0:00, at least three, each after the one before.
+    /// first at 0:00, at least three, none before the one above it.
     public static func list(in description: String) -> [Chapter] {
         let timeFirst = #/
             ^[^\p{L}\p{N}]* (?:\d{1,3}[.)]\s+[^\p{L}\p{N}]*)?      # a bullet, a bracket, a number
@@ -41,6 +41,7 @@ public struct Chapter: Hashable, Sendable {
                 if start == 0 { chapters.append(Chapter(title: title, start: 0)) }
                 continue
             }
+            if start == last.start { continue }       // two tracks at once: YouTube has the first
             guard start > last.start else { break }   // another list, or times of something else
             chapters.append(Chapter(title: title, start: start))
         }
