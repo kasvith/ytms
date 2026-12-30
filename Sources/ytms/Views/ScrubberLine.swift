@@ -26,7 +26,7 @@ struct ScrubberLine: View {
 
 /// Where the song is, across the line of each player that can be dragged along.
 struct Playhead: View {
-    static let width: CGFloat = 3
+    nonisolated static let width: CGFloat = 3   // `visualEffect` reads it off the main actor
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {

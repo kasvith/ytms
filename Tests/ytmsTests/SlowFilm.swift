@@ -18,7 +18,7 @@ import Network
         listener.newConnectionHandler = { [weak self] connection in
             MainActor.assumeIsolated {
                 connection.start(queue: .main)
-                connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, _, _ in
+                connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, _, _ in
                     MainActor.assumeIsolated { self?.answer(connection, String(decoding: data ?? Data(), as: UTF8.self)) }
                 }
             }
