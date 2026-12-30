@@ -56,8 +56,8 @@ final class Player {
     var sound = SoundSettings.saved { didSet { sound.save(); applySound() } }
     var repeats = Repeat.off {
         didSet {
-            if repeats == .one, let fade, fade.isNatural, active == fade.fromDeck {
-                leaveFade()   // it was ending: it's the one to repeat
+            if let fade, fade.isNatural, active == fade.fromDeck, repeats == .one || fade.to != nextIndex() {
+                leaveFade()   // it was ending: it's the one to repeat, or now the last
             } else if index == queue.count - 1 {
                 prepareNext()   // on the last song it changes what's next
             } else {
