@@ -104,7 +104,7 @@ struct NowPlayingLCD: View {
         .frame(minWidth: 220, maxWidth: 400)
         .frame(height: 44)
         .overlay(alignment: .bottom) {
-            SeekBar(thickness: 2, height: 9)
+            SeekBar(thickness: 2, height: 9, hasPlayhead: false)
                 .padding(.leading, 47)
                 .padding(.trailing, lineEnd)
                 .allowsHitTesting(false)   // the scrubber is the handle; this only shows the way
@@ -306,7 +306,7 @@ struct PlayingSongMenu: ViewModifier {
     }
 }
 
-/// The playback position as a thin line; click or drag along it to seek, where you let go. Full, and
+/// The playback position as a thin line with its playhead; click or drag along it to seek, where you let go. Full, and
 /// still, for a live stream.
 struct SeekBar: View {
     var thickness: CGFloat = 4
@@ -316,11 +316,15 @@ struct SeekBar: View {
     var previewPosition: Double?
     var fillColor: Color?
     var trackColor: Color?
+    /// Off where the line can't be dragged along, and only shows the way.
+    var hasPlayhead = true
     @Environment(Player.self) private var player
+    /// Where a drag would land, in seconds; nil when none is on.
+    @State private var dragTo: Double?
 
     var body: some View {
         GeometryReader { geo in
-            let pos = previewPosition ?? player.position
+            let pos = dragTo ?? previewPosition ?? player.position
             let fraction = player.isLive ? 1 : player.duration > 0 ? min(1, max(0, pos / player.duration)) : 0
             ZStack(alignment: .leading) {
                 Capsule().fill(trackColor.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.quaternary))
@@ -329,9 +333,14 @@ struct SeekBar: View {
             }
             .frame(height: thickness)
             .frame(maxHeight: .infinity)
+            .overlay(alignment: .leading) {
+                if hasPlayhead, player.duration > 0, !player.isLive {
+                    Playhead().offset(x: (geo.size.width - Playhead.width) * fraction)
+                }
+            }
         }
         .overlay {   // a drag on it never moves the window instead
-            if !player.isLive { ScrubberMouse(onEnd: seek) }
+            if !player.isLive { ScrubberMouse(onChange: { dragTo = player.duration * $0 }, onEnd: seek) }
         }
         .frame(height: height ?? thickness + 8)
         .playbackPositionAccessibility(player)
@@ -339,6 +348,7 @@ struct SeekBar: View {
 
     private func seek(to fraction: Double) {
         if player.duration > 0 { player.seek(to: player.duration * fraction) }
+        dragTo = nil
     }
 }
 
