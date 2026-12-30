@@ -46,6 +46,8 @@ final class VideoPicture {
         didSet { if pixels != oldValue { own?.currentItem?.preferredMaximumResolution = resolution } }
     }
     @ObservationIgnored private var own: AVPlayer?
+    /// How long before the sound gets there the picture is put somewhere, in seconds: longer once that wasn't enough.
+    @ObservationIgnored private var lead = 0.5
     /// What it was showing for.
     @ObservationIgnored private var shown: Need?
     @ObservationIgnored private var found: Found?
@@ -181,20 +183,55 @@ final class VideoPicture {
     }
 
     /// Puts the picture where the sound is, and sets it going on the sound's clock if that's running. It waits on its
-    /// last frame meanwhile, a third of a second.
+    /// last frame meanwhile, a third of a second. Where that can't be done, `keep` tries again in a tenth of one.
     private func start(_ picture: AVPlayer, with sound: Player) async {
         picture.pause()
-        let speed = sound.isPlaying ? sound.sounding.rate : 0
-        let to = sound.isPlaying ? sound.sounding.currentTime().seconds : sound.position
-        if speed == 0 || abs(picture.currentTime().seconds - to) > 0.3 {
-            await picture.seek(to: CMTime(seconds: to + 0.5 * Double(speed), preferredTimescale: 600),
+        let asked = Date.now, speed = sound.isPlaying ? sound.sounding.rate : 0, to = place(of: sound)
+        let watch = Task { await giveUpLoading(picture, onceMoved: sound) }
+        defer { watch.cancel() }
+        if speed == 0 || abs(picture.currentTime().seconds - to) > 0.3 || !has(picture, to) {
+            await picture.seek(to: CMTime(seconds: to + lead * Double(speed), preferredTimescale: 600),
                                toleranceBefore: .zero, toleranceAfter: .zero)
         }
         guard speed != 0, own === picture, picture.status == .readyToPlay else { return }
         _ = await picture.preroll(atRate: speed)
         guard own === picture, let clock = sound.sounding.currentItem?.timebase, clock.rate != 0 else { return }
+        // Set going where it has nothing, it fetches all there is on the way before it shows any of it.
+        guard has(picture, place(of: sound)) else {
+            lead = min(5, Date.now.timeIntervalSince(asked) + 0.5)
+            return
+        }
+        lead = 0.5
         let soon = CMTimeAdd(CMClock.hostTimeClock.time, CMTime(value: 1, timescale: 20))
         picture.setRate(Float(clock.rate), time: CMClock.hostTimeClock.convertTime(soon, to: clock), atHostTime: soon)
+    }
+
+    /// The playhead while paused, not the deck's clock: a seek that's still landing has moved only that.
+    private func place(of sound: Player) -> Double {
+        sound.isPlaying ? sound.sounding.currentTime().seconds : sound.position
+    }
+
+    /// Whether what the picture has loaded reaches where the sound is, or starts so soon after that it can wait there.
+    private func has(_ picture: AVPlayer, _ place: Double) -> Bool {
+        let ahead = picture.currentTime().seconds - place
+        if ahead > 0 { return ahead <= lead * 2 + 0.1 }   // at up to twice the speed
+        return picture.currentItem?.loadedTimeRanges.contains {
+            $0.timeRangeValue.containsTime(CMTime(seconds: place + 0.1, preferredTimescale: 600))
+        } == true
+    }
+
+    /// The sound went elsewhere, to another chapter say, before the picture had loaded: what's coming is for nothing.
+    private func giveUpLoading(_ picture: AVPlayer, onceMoved sound: Player) async {
+        var last = place(of: sound)
+        while true {
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            let now = place(of: sound)
+            if abs(now - last) > 1 {
+                picture.currentItem?.cancelPendingSeeks()
+                return picture.cancelPendingPrerolls()
+            }
+            last = now
+        }
     }
 
     private var resolution: CGSize {

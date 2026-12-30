@@ -53,6 +53,31 @@ final class VideoPictureTests {
         sound.togglePlay()
     }
 
+    /// From one chapter to the next before the first has loaded. The picture was set going at the second place, and first
+    /// fetched all there is between them: still for 39 s.
+    @Test func goesStraightToWhereTheSoundIs() async throws {
+        let film = try SlowFilm(), silence = try silence(seconds: SlowFilm.seconds)
+        try await wait { film.url != nil }
+        let url = film.url
+        let sound = Player(resolve: { _ in .local(silence, duration: SlowFilm.seconds, loudnessDb: nil) })
+        sound.volume = 0
+        sound.play([video("a")])
+        try await wait { sound.sounding.currentTime().seconds > 0 }
+        let picture = VideoPicture(playlist: { _ in url }, isMoving: { _ in true })
+        watch(picture, sound)
+        try await wait { picture.player != nil }
+        let layer = AVPlayerLayer(player: picture.player)   // shown nowhere, a seek in a list of pieces never ends
+        try await wait { picture.state == .showing && self.inStep(picture, sound) }
+
+        sound.seek(to: 100)
+        try await wait { film.asked.contains { $0 > 80 } }   // so early that the sound is well on its way before it's there
+        sound.seek(to: 500)
+        try await wait { sound.sounding.currentTime().seconds > 500 && self.inStep(picture, sound) && self.isLoaded(picture) }
+        #expect(film.asked.filter { (300..<480).contains($0) } == [], "what's between isn't needed")
+        layer.player = nil
+        sound.togglePlay()
+    }
+
     @Test func onlyWhatMovesAndOnlyWhenWanted() async throws {
         let (sound, picture) = try await playing([video("a")])
         await picture.run(with: sound, isSeen: true, isWanted: false)
@@ -184,11 +209,17 @@ final class VideoPictureTests {
         return abs(player.currentTime().seconds - sound.sounding.currentTime().seconds) < 0.08
     }
 
-    private func silence() throws -> URL {
-        let url = files.appending(path: "silence.wav")
+    /// Set going where it has nothing, it says it plays, and stands still.
+    private func isLoaded(_ picture: VideoPicture) -> Bool {
+        guard let player = picture.player, let item = player.currentItem else { return false }
+        return item.loadedTimeRanges.contains { $0.timeRangeValue.containsTime(player.currentTime()) }
+    }
+
+    private func silence(seconds: Double = 60) throws -> URL {
+        let url = files.appending(path: "silence\(Int(seconds)).wav")
         if FileManager.default.fileExists(atPath: url.path) { return url }
         let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 8000, channels: 1))
-        let samples = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8000 * 60))
+        let samples = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(8000 * seconds)))
         samples.frameLength = samples.frameCapacity
         try AVAudioFile(forWriting: url, settings: format.settings).write(from: samples)
         return url
