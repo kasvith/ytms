@@ -2,6 +2,16 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.30] - 2026-12-30
+
+### Features
+
+- Watch what's playing with an Audio | Video switch, and jump between a set's or podcast's chapters in Now Playing (#73)
+
+### Bug Fixes
+
+- Turning off Repeat All as the last song fades out ends the music there, instead of going back to the first song (#75)
+
 ## [0.0.29] - 2026-12-29
 
 ### Features
