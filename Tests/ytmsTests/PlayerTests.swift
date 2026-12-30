@@ -399,6 +399,25 @@ struct PlayerTests {
         }
     }
 
+    /// Repeat All turned off as the last song fades into the first: the music went back there all the same. A Next that's
+    /// on its way there still goes.
+    @Test(arguments: [false, true]) func theLastSongEndsOnceRepeatIsOff(skipped: Bool) async throws {
+        let player = try await makePlayer(["a": 800, "b": skipped ? 900 : 60])
+        keepingDefaults { player.settings.length = 60 }
+        player.repeats = .all
+        player.play(["a", "b"].map(song), startingAt: 1)
+        try await ready(player)
+        if skipped { player.next() } else { try await wait { player.fade != nil } }
+        #expect(player.fade != nil && player.current?.videoID == "b")
+        player.repeats = .off
+        try await hears(skipped ? "a" : "b", player)
+        if !skipped {
+            player.seek(to: 59.9)
+            try await wait { !player.isPlaying }
+            #expect(player.current?.videoID == "b")
+        }
+    }
+
     // MARK: - Helpers
 
     /// The song shown is this one, loaded, and nothing plays.
