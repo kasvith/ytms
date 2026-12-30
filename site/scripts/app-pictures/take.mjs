@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
-import { live, saved, serve } from './demo.mjs';
+import { gorge, live, saved, serve } from './demo.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '../../..'), out = join(here, '../../src/assets/app');
 const app = join(root, 'dist/ytms-e2e.app'), only = process.argv.slice(2);
@@ -94,8 +94,12 @@ const sets = [
   ...['cover', 'coverWithPanel', 'strip'].map((form) => ({ settings: { miniPlayerForm: form, miniPlayerOpen: 'YES' }, title: 'Mini Player', pictures: {
     [`mini-${form.toLowerCase()}`]: async () => { await window('place', 0, 0, 'Mini Player'); await wait(1); },
   } })),
-  ...['toolbar', 'bar', 'sidebar'].map((style) => ({ settings: { playerStyle: style }, seed: { isLive: true }, pictures: {
+  ...['toolbar', 'bar', 'sidebar'].map((style) => ({ settings: { playerStyle: style }, seed: { upload: live }, pictures: {
     [`live-${style}`]: async () => { await window('place', ...big); await wait(0.8); },
+  } })),
+  // No Video to press means there's none, only its cover: it loads while the window can be seen (window.swift's place).
+  ...Object.entries({ video: { nowPlayingShowsPanel: 'NO' }, chapters: { nowPlayingTab: 'chapters' } }).map(([name, settings]) => ({ settings: { showsVideo: 'YES', ...settings }, seed: { upload: gorge }, pictures: {
+    [name]: async () => { await window('place', ...big); await ui({ nowPlaying: true }); await window('press', 'Video'); await wait(3); },
   } })),
   { settings: {}, title: 'Menu Bar', pictures: { 'menu-bar': async () => { await window('place', 1280, 800); await ui({ page: 'liked', menuBar: true }); await window('place', 0, 0, 'Menu Bar'); await wait(0.6); } } },
 ];

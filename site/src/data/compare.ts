@@ -184,7 +184,7 @@ export const competitors: Competitor[] = [
     keep: {
       heading: 'Kaset adds YouTube and Apple Intelligence. ytms is about the music.',
       body: [
-        'Kaset does things ytms doesn’t: YouTube videos alongside the music, a 6-band equalizer, Last.fm scrobbling, Apple Intelligence features on macOS 26, and Shortcuts, Siri, Spotlight and AppleScript. If you want those, it’s a good choice.',
+        `Kaset does things ytms doesn’t: ${shipped('0.0.30') ? 'the rest of YouTube (your subscriptions, Shorts and Watch Later), captions and picture in picture' : 'YouTube videos alongside the music'}, a 6-band equalizer, Last.fm scrobbling, Apple Intelligence features on macOS 26, and Shortcuts, Siri, Spotlight and AppleScript. If you want those, it’s a good choice.`,
         'ytms crossfades between songs, keeps albums gapless and downloads songs, albums and playlists to play offline, none of which Kaset’s documentation lists. It also has a menu bar player, desktop widgets and Discord status. Both are MIT licensed.',
       ],
     },

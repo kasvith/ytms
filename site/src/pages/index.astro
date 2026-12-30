@@ -75,6 +75,10 @@ const sizes = '(width < 64rem) 94vw, 620px';
 const shots: Record<string, { name: string; label: string; alt: string }[]> = {
   gapless: [{ name: 'up-next', label: 'Up Next', alt: 'ytms on a playlist, Night Drive, with Up Next open beside it: Home by Marsh playing, the songs after it, and the Autoplay switch.' }],
   lyrics: [{ name: 'lyrics', label: 'Lyrics', alt: 'Now Playing: the cover of Home by Marsh and its controls over the album’s colours, beside lyrics with the current line lit (placeholder lines, not the song’s), and tabs for Up Next, Lyrics, Comments and Related.' }],
+  video: [
+    { name: 'video', label: 'Video', alt: 'Now Playing on Video: Audio | Video above the picture of James Grant and Jody Wisternoff’s DJ set at The Gorge, with the seek bar split into its chapters and the controls under it.' },
+    { name: 'chapters', label: 'Chapters', alt: 'The same set with Chapters open beside it: its 14 tracks with their times, the one playing marked, and its name under the seek bar.' },
+  ],
   resume: [{ name: 'search', label: 'Search', alt: 'Home, with Recently played, and suggestions open under the search field as “mar” is typed: matches in your library, searches, then YouTube Music’s own.' }],
   playlists: [
     { name: 'save', label: 'One song', alt: 'Save to Playlist, open from the player on Liked Songs, for Home by Marsh: a field to find a playlist, six playlists with a checkmark on the three that have the song, and New Playlist….' },
@@ -99,6 +103,7 @@ const shots: Record<string, { name: string; label: string; alt: string }[]> = {
 
 const h2 = 'text-[clamp(2rem,4.6vw,3.4rem)] font-bold leading-[1.05] tracking-[-0.03em] text-balance';
 const h3 = 'text-[clamp(1.5rem,2.6vw,2rem)] font-bold leading-tight tracking-[-0.02em] text-balance';
+const h3Wide = 'text-[clamp(1.75rem,3.6vw,2.75rem)] font-bold leading-[1.08] tracking-[-0.03em] text-balance';
 const panel = 'relative overflow-hidden rounded-2xl bg-surface p-5 ring-1 ring-line sm:rounded-3xl sm:p-8';
 const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 font-semibold transition';
 ---
@@ -162,14 +167,19 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
       <p class="mt-5 max-w-2xl text-lg leading-relaxed text-muted text-pretty">All of it is in ytms today, free.</p>
 
       <div class="mt-12 flex flex-col gap-16 sm:mt-16 sm:gap-24">
-        {features.map((f, i) => (
-          <article id={f.id} class:list={['grid scroll-mt-20 items-center gap-8 lg:gap-14', i % 2 ? 'lg:grid-cols-[7fr_5fr]' : 'lg:grid-cols-[5fr_7fr]']}>
-            <div class:list={['max-w-lg', { 'lg:order-2': i % 2 }]}>
-              {(f.updated ?? f.since) === release?.version && <p class="mb-3 flex items-center gap-2 text-sm font-semibold text-tint"><span class="size-2 rounded-full bg-tint"></span>New in {release?.version}</p>}
-              <h3 class={h3}>{f.title}</h3>
-              <p class="mt-4 leading-relaxed text-muted text-pretty sm:text-lg"><Keys text={f.body} /></p>
+        {features.map((f, i) => {
+          // Video is there to be looked at: its picture goes across the page, between its words and its points.
+          const wide = f.id === 'video';
+          return (
+          <article id={f.id} class:list={['grid scroll-mt-20 gap-8 lg:gap-x-14', wide ? 'lg:grid-cols-[5fr_7fr] lg:gap-y-10' : ['items-center', i % 2 ? 'lg:grid-cols-[7fr_5fr]' : 'lg:grid-cols-[5fr_7fr]']]}>
+            <div class:list={[wide ? 'contents' : ['max-w-lg', { 'lg:order-2': i % 2 }]]}>
+              <div>
+                {(f.updated ?? f.since) === release?.version && <p class="mb-3 flex items-center gap-2 text-sm font-semibold text-tint"><span class="size-2 rounded-full bg-tint"></span>New in {release?.version}</p>}
+                <h3 class={wide ? h3Wide : h3}>{f.title}</h3>
+              </div>
+              <p class:list={['leading-relaxed text-muted text-pretty sm:text-lg', wide ? 'max-lg:-mt-4' : 'mt-4']}><Keys text={f.body} /></p>
               {f.points && (
-                <ul class="mt-5 space-y-2">
+                <ul class:list={[wide ? 'order-last col-span-full grid gap-x-8 gap-y-2 lg:grid-cols-3' : 'mt-5 space-y-2']}>
                   {f.points.map((p) => <li class="flex gap-2.5"><Icon name="check" class="ic mt-0.5 size-5 text-tint" /><span><Keys text={p} /></span></li>)}
                 </ul>
               )}
@@ -196,11 +206,13 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
                 </div>
               </Desktop>
             )}
-            {shots[f.id] && (shots[f.id].length > 1
+            {wide && <div class="col-span-full text-center"><AppShots id="video-shots" label={f.title} shots={shots.video} sizes="(width < 72rem) 94vw, 1112px" /></div>}
+            {!wide && shots[f.id] && (shots[f.id].length > 1
               ? <AppShots id={`${f.id}-shots`} label={f.title} shots={shots[f.id]} {sizes} />
               : <AppShot name={shots[f.id][0].name} alt={shots[f.id][0].alt} {sizes} class="w-full" />)}
           </article>
-        ))}
+          );
+        })}
       </div>
 
       <ul class="mt-12 grid gap-x-8 gap-y-6 border-t border-line pt-10 sm:grid-cols-2 lg:grid-cols-4">
