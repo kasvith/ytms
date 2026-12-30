@@ -27,10 +27,11 @@ struct ScrubberLine: View {
 /// Where the song is, across the line of each player that can be dragged along.
 struct Playhead: View {
     static let width: CGFloat = 3
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Capsule()
-            .fill(Color.primary)   // not a shade of the line's own color: that would hide it
+            .fill(colorScheme == .dark ? .white : .black)   // on glass `.primary` lets the line show through
             .frame(width: Self.width, height: 12)
     }
 }
