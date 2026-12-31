@@ -2,6 +2,13 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.31] - 2026-12-31
+
+### Features
+
+- Pick how sharp a video is, or leave it to Auto, which goes by your connection (#77)
+- A setting to hide ytms from the Dock while its windows are closed; it plays on from the menu bar (#78)
+
 ## [0.0.30] - 2026-12-30
 
 ### Features
