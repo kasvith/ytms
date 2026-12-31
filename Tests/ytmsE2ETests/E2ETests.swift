@@ -159,7 +159,9 @@ struct E2ETests {
                 try await waitUntil("it's back in the Dock, in front, with its menus") {
                     ytms.isInDock && ytms.isInFront && ytms.hasMenus
                 }
-                #expect(ytms.windows.contains { $0.isOnScreen && $0.frame.width >= 980 && $0.frame.height >= 600 })
+                try await waitUntil("its window is there", saying: { "\(ytms.windows)" }) {
+                    ytms.windows.contains { $0.isOnScreen && $0.frame.width >= 980 && $0.frame.height >= 600 }
+                }
             }
         }
     }
