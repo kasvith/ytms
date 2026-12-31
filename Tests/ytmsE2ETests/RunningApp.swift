@@ -103,12 +103,11 @@ import Testing
         _ = try await NSWorkspace.shared.openApplication(at: Self.bundle, configuration: NSWorkspace.OpenConfiguration())
     }
 
-    var isInDock: Bool { app.activationPolicy == .regular }
-    /// In front, and its menus with it.
-    var isInFront: Bool {
-        [NSWorkspace.shared.frontmostApplication, NSWorkspace.shared.menuBarOwningApplication]
-            .allSatisfy { $0?.processIdentifier == pid }
-    }
+    /// Asked anew each time: `app` keeps what it read first.
+    private var now: NSRunningApplication? { NSRunningApplication(processIdentifier: pid) }
+    var isInDock: Bool { now?.activationPolicy == .regular }
+    var isInFront: Bool { now?.isActive == true }
+    var hasMenus: Bool { now?.ownsMenuBar == true }
 
     // MARK: Asking it
 

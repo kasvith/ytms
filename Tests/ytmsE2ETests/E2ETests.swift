@@ -152,11 +152,13 @@ struct E2ETests {
             for _ in 0..<2 {
                 try await ytms.call("ui", ["close": true])
                 try await waitUntil("it leaves the Dock") { !ytms.isInDock }
-                try await waitUntil("another app is in front") { !ytms.isInFront }
+                try await waitUntil("another app is in front") { !ytms.isInFront && !ytms.hasMenus }
                 let position = try await ytms.state().player.position
                 try await ytms.wait(for: "it plays on") { $0.player.isPlaying && $0.player.position > position }
                 try await ytms.open()
-                try await waitUntil("it's back in the Dock, in front, with its menus") { ytms.isInDock && ytms.isInFront }
+                try await waitUntil("it's back in the Dock, in front, with its menus") {
+                    ytms.isInDock && ytms.isInFront && ytms.hasMenus
+                }
                 #expect(ytms.windows.contains { $0.isOnScreen && $0.frame.width >= 980 && $0.frame.height >= 600 })
             }
         }
