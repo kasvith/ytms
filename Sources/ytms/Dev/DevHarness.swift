@@ -223,7 +223,7 @@ extension DevHarness {
             "video": ["type": "boolean", "description": "Audio | Video, on Video or not"],
             "menuBar": ["type": "boolean", "description": "Click the menu bar item: opens or closes its panel"],
             "fullScreen": ["type": "boolean", "description": "The main window in full screen, or not"],
-            "close": ["type": "boolean", "description": "Close every window, as their close buttons do"],
+            "close": ["type": "boolean", "description": "Close every window"],
             "settings": ["type": "string",
                          "enum": ["general", "appearance", "playback", "sound", "lyrics", "downloads", "account",
                                   "advanced"],
@@ -310,8 +310,8 @@ extension DevHarness {
         if arguments["zoom"] as? Bool == true {   // as the green button or a double-click on the title bar
             main?.zoom(nil)
         }
-        if arguments["close"] as? Bool == true {   // as their close buttons
-            for window in NSApp.windows where DockPresence.isOpen(window) { window.performClose(nil) }
+        if arguments["close"] as? Bool == true {   // performClose does nothing in the background
+            for window in NSApp.windows where DockPresence.isOpen(window) { window.close() }
         }
         if let full = arguments["fullScreen"] as? Bool, let main, main.styleMask.contains(.fullScreen) != full {
             main.toggleFullScreen(nil)
