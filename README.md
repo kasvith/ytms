@@ -41,8 +41,8 @@ Electron and no web view for the interface.
   or a strip, above your other windows and on every Space.
 - **Full screen** with no band across the top, and a Now Playing whose controls fade when the pointer
   rests.
-- **At home in macOS**: media keys and Control Center, AirPlay, a menu bar player, a Dock menu,
-  notifications, a sleep timer and Discord status.
+- **At home in macOS**: media keys and Control Center, AirPlay, a menu bar player (on its own,
+  out of the Dock, if you like), a Dock menu, notifications, a sleep timer and Discord status.
 - **Opus audio**: songs stream anonymously as Opus at about 130 kbps where YouTube has it, otherwise as
   AAC at 128 kbps, with or without Premium. Sign in with Google for your library, History and
   Premium-only songs; the session stays in your Keychain.

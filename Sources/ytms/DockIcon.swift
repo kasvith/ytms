@@ -37,7 +37,8 @@ enum DockIcon {
         var loop: [NSImage] = []
         while !Task.isCancelled {
             let picked = PlayingIcon.chosen()
-            let moves = picked == .movingBars && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            let moves = picked == .movingBars && !DockPresence.isHidden
+                && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
                 && !ProcessInfo.processInfo.isLowPowerModeEnabled && CGDisplayIsAsleep(CGMainDisplayID()) == 0
             if moves, loop.isEmpty {
                 loop = DockBars.loop(on: ground, size: 128).compactMap(\.nsImage)

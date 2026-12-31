@@ -8,6 +8,7 @@ enum UpdateWindow {
     static let id = "update"
 
     static func show(_ openWindow: OpenWindowAction) {
+        DockPresence.comeBack()
         openWindow(id: id)
         NSApp.activate()
     }

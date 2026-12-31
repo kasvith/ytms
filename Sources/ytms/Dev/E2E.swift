@@ -32,6 +32,13 @@ final class E2E: URLProtocol, @unchecked Sendable {
             looksActive()
             staysBehind()
         }
+        if ProcessInfo.processInfo.environment["YTMS_FRONT"] != nil {   // an app like any other: on CI, where nobody is
+            NotificationCenter.default.addObserver(forName: NSApplication.didFinishLaunchingNotification, object: nil,
+                                                   queue: .main) { _ in
+                MainActor.assumeIsolated { _ = NSApp.setActivationPolicy(.regular) }
+            }
+            return stayAwake()
+        }
         // If it's brought to the front all the same it goes at once, and leaves word for the tests (RunningApp.with).
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil,
                                                queue: nil) { _ in
