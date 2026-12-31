@@ -123,6 +123,13 @@ export const features = ([
     body: 'Now Playing fills the window with the album’s own colours, drifting slowly behind lyrics that follow the song line by line, from LRCLib or YouTube Music. Pick the source and the text size in Settings › Lyrics, and see ' + (shipped('0.0.16') ? 'the song’s YouTube comments and related songs, playlists and artists a tab away. Sort comments by Top or Newest, like them, reply in place, and a time in a comment plays the song from there.' : 'related songs, playlists and artists a tab away.'),
   },
   {
+    id: 'video',
+    since: '0.0.30',
+    title: 'Watch it, or just listen',
+    body: 'Podcasts, DJ sets, music videos and live streams can be watched as well as heard. Audio |⁠ Video above the cover in Now Playing switches between the two without losing your place, and ytms remembers your choice. And where the uploader listed a set’s tracks or a podcast’s topics with their times, they’re chapters you can jump between.',
+    points: ['Audio |⁠ Video in Now Playing, a button in the mini player, or ⇧⌘V', 'Full screen fills the display; its controls fade when the pointer rests', 'Chapters: a gap for each in the seek bar, and a list of them beside Up Next'],
+  },
+  {
     id: 'macos',
     title: 'At home everywhere in macOS',
     body: 'ytms plugs into the same parts of macOS that Apple’s own Music app uses, not look-alikes of them, so your media keys, AirPods, Control Center and AirPlay work the way you expect, and the player is never more than a click away.',

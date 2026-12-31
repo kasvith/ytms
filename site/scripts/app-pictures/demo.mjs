@@ -47,6 +47,22 @@ const episodes = [
 ].map(([title, length, id, views]) => ({ id, title: `The Anjunadeep Edition ${title}`, length, views }));
 /** The live radio, and the DJ set a link points to. */
 export const live = { id: 'demo-live-1', title: 'Anjunabeats Radio ⦁ Live 24/7 ⦁ Best of Trance and Progressive', artist: 'Above & Beyond', art: 'anjunabeats-radio' };
+/** The DJ set that's watched: its own tracklist, and its cover where the video would play. */
+export const gorge = { id: 'H8fz3ilXBzQ', title: 'James Grant & Jody Wisternoff | Anjunadeep Open Air: The Gorge Amphitheatre 2026 at #ABGT700', artist: 'Anjunadeep', art: 'ep/H8fz3ilXBzQ', seconds: 3700, at: 1450, tracks: `Tracklist:
+[00:00] 1. ID - ID
+[04:20] 2. Radiohead - Everything in Its Right Place (Maty Owl Bootleg)
+[08:45] 3. kiskadee, Jody Wisternoff & James Grant - Friendly Fire (Ezequiel Arias Remix)
+[14:13] 4. ID vs MOTSA, Jody Wisternoff & James Grant - ID x Feel This Way
+[18:30] 5. ID - ID
+[21:50] 6. Dosem - Hoursound x Hollow Talk
+[26:27] 7. Tinlicker vs Xinobi - Sleepwalker x Far Away Place
+[30:32] 8. ID - ID
+[34:07] 9. ID - ID
+[37:43] 10. ID - ID
+[43:51] 11. Chable & Bonnici - Ride (Mat Zo Edit)
+[49:44] 12. Ezequiel Arias - Age Of Capricorn Remix
+[54:14] 13. deadmau5 vs Lane 8 - Not Exactly (Rinzen Remix) x Diamonds
+[58:46] 14. Dusky - Bindweed` };
 const set = { id: 'yr8bWnnkoDA', title: 'Marsh | Anjunadeep Open Air: London 2025', art: 'open-air-london', seconds: 4803 };
 // Lines that say what they do: real lyrics belong to whoever wrote them.
 const words = ['Lyrics move with the song', 'and light up line by line,', 'the one you’re on burning bright,', 'the rest of the verse', 'waiting in the dim.', 'Click a line to go to it,', 'or scroll to read ahead'];
@@ -156,9 +172,12 @@ const silence = (...how) => execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi'
 const file = `${process.env.TMPDIR ?? '/tmp/'}ytms-demo-silence.webm`;
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', '272', '-c:a', 'libopus', '-b:a', '64k', '-cluster_time_limit', '10000', '-cues_to_front', '1', file]);
 const audio = readFileSync(file), segment = silence('-t', '10', '-c:a', 'aac', '-f', 'mpegts');
+// Ten seconds of the watched set, over and over: a still, in a playlist that says it moves (Video.swift's isMoving).
+const watched = silence('-loop', '1', '-framerate', '25', '-i', here(`../../src/assets/art/${gorge.art}.jpg`), '-t', '10', '-c:v', 'libx264', '-crf', '12', '-tune', 'stillimage', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-f', 'mpegts');
 
 function player(id, port) {
   if (id === live.id) return { playabilityStatus: { status: 'OK' }, videoDetails: { videoId: id, isLive: true, isLiveContent: true, title: live.title, author: live.artist }, streamingData: { hlsManifestUrl: `http://127.0.0.1:${port}/live.m3u8` } };
+  if (id === gorge.id) return { playabilityStatus: { status: 'OK' }, videoDetails: { videoId: id, lengthSeconds: `${gorge.seconds}`, title: gorge.title, author: gorge.artist, shortDescription: gorge.tracks }, streamingData: { hlsManifestUrl: `http://127.0.0.1:${port}/set.m3u8` } };
   const index = audio.indexOf(Buffer.from([0x1f, 0x43, 0xb6, 0x75])), length = id === set.id ? set.seconds : 272;
   return { playabilityStatus: { status: 'OK' },
     videoDetails: { videoId: id, lengthSeconds: `${length}`, ...(id === set.id && { title: set.title, author: 'Anjunadeep', thumbnail: { thumbnails: [{ url: url(set.art, 400, 225), width: 400, height: 225 }] } }) },
@@ -210,6 +229,9 @@ export const serve = () => new Promise((ready) => {
       const now = Math.floor(Date.now() / 10000);
       return send(200, 'application/vnd.apple.mpegurl', Buffer.from(`#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:10\n#EXT-X-MEDIA-SEQUENCE:${now}\n#EXT-X-DISCONTINUITY-SEQUENCE:${now}\n${'#EXT-X-DISCONTINUITY\n#EXTINF:10,\nlive.ts\n'.repeat(6)}`));
     }
+    if (request.url === '/set.ts') return send(200, 'video/mp2t', watched);
+    if (request.url === '/set.m3u8') return send(200, 'application/vnd.apple.mpegurl', Buffer.from('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=4700000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2"\nset-1080.m3u8\n'));
+    if (request.url === '/set-1080.m3u8') return send(200, 'application/vnd.apple.mpegurl', Buffer.from(`#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:10\n#EXT-X-PLAYLIST-TYPE:VOD\n${'#EXT-X-DISCONTINUITY\n#EXTINF:10,\nset.ts\n'.repeat(gorge.seconds / 10)}#EXT-X-ENDLIST\n`));
     const to = new URL(request.headers['x-url'] ?? 'https://nowhere.invalid/');
     if (/(googleusercontent|ytimg|ggpht)\.com$/.test(to.host)) {
       const image = await cover(to.href);
@@ -243,21 +265,21 @@ export const serve = () => new Promise((ready) => {
 // MARK: What the app has saved: Up Next, the place in the song, Recently played, searches
 
 /** As SQL for ytms.sqlite, for the account `serve` signs in. */
-export function saved(account, { isLive = false } = {}) {
+export function saved(account, { upload } = {}) {
   const seconds = (s) => s.length.split(':').reduce((m, x) => m * 60 + +x, 0);
   const pictures = (art) => [120, 226, 544].map((n) => ({ url: url(art, n), width: n, height: n }));
   const by = (s) => [{ name: s.artist, browseID: artistID(s.artist) }];
   const queued = (s) => ({ videoID: s.id, title: s.title, artist: s.artist, artists: by(s), artistID: artistID(s.artist), albumID: s.album.id, album: s.album.title, artworkURL: url(s.art, 120), duration: seconds(s), isVideo: false, isAutoplay: false });
   const track = (title) => { const s = song(title); return [s.id, { track: { _0: { videoID: s.id, title, artists: by(s), album: { name: s.album.title, browseID: s.album.id }, duration: seconds(s), thumbnails: pictures(s.art), isExplicit: false, isVideo: false } } }]; };
   const list = (n) => { const l = playlists[n]; return [`VL${l.id}`, { playlist: { _0: { browseID: `VL${l.id}`, title: l.name, subtitle: `Playlist • ${l.songs.length} songs`, thumbnails: pictures(l.art), isEditable: true } } }]; };
-  const radio = { videoID: live.id, title: live.title, artist: live.artist, artists: [{ name: live.artist }], artworkURL: url(live.art, 400, 225), isVideo: true, isAutoplay: false };
+  const only = upload && { videoID: upload.id, title: upload.title, artist: upload.artist, artists: [{ name: upload.artist }], artworkURL: url(upload.art, 400, 225), duration: upload.seconds, isVideo: true, isAutoplay: false };
   const recent = [track('Home'), track('Next to Me'), list(0), [linkinPark.id, { artist: { _0: { browseID: linkinPark.id, name: linkinPark.name, subtitle: 'Artist', thumbnails: pictures(linkinPark.art) } } }], track('Wide Awake'), track('Borderline'), list(1), track('As It Was'), track('Florence'), list(2)];
   const quote = (v) => `'${(typeof v === 'string' ? v : JSON.stringify(v)).replaceAll("'", "''")}'`;
   return [
     'DELETE FROM queue; DELETE FROM playback; DELETE FROM recently_played; DELETE FROM recent_search;',
-    ...(isLive ? [`INSERT INTO queue VALUES (0, ${quote(radio)});`] : []),
-    ...(isLive ? [] : ['Home', 'Next to Me', 'On My Knees', 'As It Was', 'Florence', 'New Sky', 'Borderline', 'Wide Awake', 'Black Hole', 'Innerbloom', 'Breathing', 'Underwater']).map((t, n) => `INSERT INTO queue VALUES (${n}, ${quote(queued(song(t)))});`),
-    `INSERT INTO playback VALUES (1, 0, ${isLive ? 0 : 103}, ${isLive ? 'NULL' : "'Night Drive'"});`,
+    ...(only ? [`INSERT INTO queue VALUES (0, ${quote(only)});`] : []),
+    ...(only ? [] : ['Home', 'Next to Me', 'On My Knees', 'As It Was', 'Florence', 'New Sky', 'Borderline', 'Wide Awake', 'Black Hole', 'Innerbloom', 'Breathing', 'Underwater']).map((t, n) => `INSERT INTO queue VALUES (${n}, ${quote(queued(song(t)))});`),
+    `INSERT INTO playback VALUES (1, 0, ${only ? upload.at ?? 0 : 103}, ${only ? 'NULL' : "'Night Drive'"});`,
     ...recent.reverse().map(([id, item]) => `INSERT INTO recently_played VALUES (${quote(account)}, ${quote(id)}, ${quote(item)});`),
     ...['fred again actual life', 'ben böhmer breathing'].map((q) => `INSERT INTO recent_search VALUES (${quote(account)}, ${quote(q)});`),
   ].join('\n');
