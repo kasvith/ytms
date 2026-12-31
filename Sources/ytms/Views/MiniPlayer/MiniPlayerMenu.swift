@@ -10,10 +10,15 @@ struct MiniPlayerMenu: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.chapters) private var chapters
+    @Environment(\.videoPicture) private var picture
 
     var body: some View {
         if !chapters.isEmpty {
             ChaptersSubmenu()
+            Divider()
+        }
+        if let picture, picture.hasSizes {
+            VideoQualityMenu(picture: picture)
             Divider()
         }
         Picker("Form", selection: $form) {

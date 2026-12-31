@@ -70,7 +70,6 @@ struct MiniPlayerView: View {
                        value: form)
         }
         .ignoresSafeArea()
-        .shows(picture)
         .frame(
             minWidth: form == .strip ? defaultSize.width : smallest,
             idealWidth: defaultSize.width,
@@ -91,6 +90,7 @@ struct MiniPlayerView: View {
             )
         }
         .contextMenu { MiniPlayerMenu() }
+        .shows(picture)
         .environment(\.chapters, extras.chapters(of: player))
         .task(id: player.current?.videoID) { await extras.loadTrackDescription(for: player.current?.videoID) }
         // Behind it all and out of the mouse's way: the window is dragged by its background.

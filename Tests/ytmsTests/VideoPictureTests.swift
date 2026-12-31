@@ -1,4 +1,5 @@
 import AVFoundation
+import SwiftUI
 import Testing
 import YTMKit
 @testable import ytms
@@ -8,6 +9,8 @@ import YTMKit
 final class VideoPictureTests {
     private let files = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     private var running: Task<Void, Never>?
+    /// The film's own, and what else a video has.
+    private nonisolated static let sizes = [(3840, 2160), (1920, 1080), (1280, 720), (640, 360), (426, 240)].map(VideoSize.init)
 
     init() throws { try FileManager.default.createDirectory(at: files, withIntermediateDirectories: true) }
     deinit {
@@ -63,7 +66,7 @@ final class VideoPictureTests {
         sound.volume = 0
         sound.play([video("a")])
         try await wait { sound.sounding.currentTime().seconds > 0 }
-        let picture = VideoPicture(playlist: { _ in url }, isMoving: { _ in true })
+        let picture = VideoPicture(playlist: { _ in url }, sizes: { _ in Self.sizes })
         watch(picture, sound)
         try await wait { picture.player != nil }
         let layer = AVPlayerLayer(player: picture.player)   // shown nowhere, a seek in a list of pieces never ends
@@ -85,7 +88,7 @@ final class VideoPictureTests {
         await picture.run(with: sound, isSeen: false, isWanted: true)
         #expect(picture.state == .off && picture.player == nil, "fetched where nobody sees it")
 
-        let still = VideoPicture(playlist: { _ in URL(filePath: "/still") }, isMoving: { _ in false })
+        let still = VideoPicture(playlist: { _ in URL(filePath: "/still") }, sizes: { _ in [] })
         #expect(still.mayShow(sound.current))
         await still.run(with: sound, isSeen: true, isWanted: true)
         #expect(still.isAvailable == false && still.state == .off && !still.mayShow(sound.current))
@@ -95,7 +98,7 @@ final class VideoPictureTests {
     /// Whatever YouTube calls it: a DJ set in a queue saved as a song has its video too.
     @Test func aVideoThatIsCalledASong() async throws {
         let sound = try await playingSong(), film = try await film()
-        let picture = VideoPicture(playlist: { _ in film }, isMoving: { _ in true })
+        let picture = VideoPicture(playlist: { _ in film }, sizes: { _ in Self.sizes })
         #expect(!picture.mayShow(sound.current), "room kept for what's likely only a song")
         watch(picture, sound)
         try await wait { picture.state == .showing && self.inStep(picture, sound) }
@@ -106,7 +109,7 @@ final class VideoPictureTests {
     /// A song has a playlist too, with its cover for a picture. Looking at that never shows, nor that it failed.
     @Test func aSongStaysASong() async throws {
         let sound = try await playingSong()
-        let still = VideoPicture(playlist: { _ in URL(filePath: "/still") }, isMoving: { _ in false })
+        let still = VideoPicture(playlist: { _ in URL(filePath: "/still") }, sizes: { _ in [] })
         await still.run(with: sound, isSeen: true, isWanted: true)
         #expect(still.isAvailable == false && still.state == .off && !still.mayShow(sound.current))
 
@@ -135,9 +138,61 @@ final class VideoPictureTests {
     }
 
     /// The picture's height on the display, in pixels, and the one fetched for it.
-    @Test(arguments: [(158, 360), (338, 720), (440, 1080), (676, 1080), (1080, 1080), (1440, 1440), (1701, 1440)])
+    @Test(arguments: [(158, 360), (338, 720), (440, 1080), (676, 1080), (1080, 1080), (1440, 1440), (1701, 2160)])
     func sharpEnough(_ shown: CGFloat, _ fetched: CGFloat) {
         #expect(VideoPicture.sharpness(for: shown) == fetched)
+    }
+
+    /// A sharper one takes over by itself. All that's loaded of the sharp one would play on first, so a softer one is
+    /// loaded anew. The film is 360p.
+    @Test func showsTheSizePicked() async throws {
+        let (sound, picture) = try await playing([video("a")])
+        picture.pixels = CGSize(width: 780, height: 439)
+        watch(picture, sound)
+        try await wait { picture.state == .showing && picture.lines == 360 }
+        let first = try #require(picture.player), item = try #require(first.currentItem)
+        #expect(picture.hasSizes && item.preferredMaximumResolution == CGSize(width: 1920, height: 1080), "Auto, by its size")
+
+        picture.quality = 720
+        #expect(item.preferredMaximumResolution == CGSize(width: 1280, height: 720))
+        picture.quality = 1440   // it hasn't got that: its next one down
+        #expect(item.preferredMaximumResolution == CGSize(width: 1920, height: 1080))
+        picture.pixels = CGSize(width: 280, height: 158)   // a small window's
+        #expect(item.preferredMaximumResolution == CGSize(width: 1920, height: 1080), "it's picked, whatever it's shown at")
+        picture.quality = 0
+        #expect(item.preferredMaximumResolution == CGSize(width: 640, height: 360))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(picture.player === first, "loaded anew for nothing")
+
+        picture.quality = 240
+        try await wait { picture.player !== first && picture.state == .showing && self.inStep(picture, sound) }
+        #expect(picture.player?.currentItem?.preferredMaximumResolution == CGSize(width: 426, height: 240))
+        #expect(sound.isPlaying)
+        sound.togglePlay()
+    }
+
+    /// Auto says what it has got to; what's picked is ticked, or the size that's shown for it.
+    @Test func theMenuSaysWhatShows() async throws {
+        let (sound, picture) = try await playing([video("a")])
+        watch(picture, sound)
+        try await wait { picture.lines != nil }
+        let before = UserDefaults.standard.object(forKey: VideoPicture.qualityKey)
+        defer { UserDefaults.standard.set(before, forKey: VideoPicture.qualityKey) }
+        func items(_ quality: Int) throws -> [NSMenuItem] {
+            UserDefaults.standard.set(quality, forKey: VideoPicture.qualityKey)
+            let menu = NSHostingMenu(rootView: VideoQualityMenu(picture: picture))
+            menu.update()
+            let sub = try #require(menu.items.first?.submenu)
+            sub.update()
+            return sub.items
+        }
+        #expect(try items(0).map(\.title) == ["Auto (360p)", "", "2160p", "1080p", "720p", "360p"])
+        #expect(try items(0).filter { $0.state == .on }.map(\.title) == ["Auto (360p)"])
+        #expect(try items(720).filter { $0.state == .on }.map(\.title) == ["720p"])
+        #expect(try items(720).first?.title == "Auto")
+        #expect(try items(1440).filter { $0.state == .on }.map(\.title) == ["1080p"], "the next one down")
+        #expect(try items(0).compactMap(\.badge?.stringValue) == ["4K"])
+        sound.togglePlay()
     }
 
     /// The sound plays on, and trying again asks for the video anew.
@@ -147,7 +202,7 @@ final class VideoPictureTests {
         let asked = Counter()
         let picture = VideoPicture(playlist: { _ in
             await asked.add() == 1 ? URL(filePath: "/not-there.mov") : film
-        }, isMoving: { _ in true })
+        }, sizes: { _ in Self.sizes })
         await picture.run(with: sound, isSeen: true, isWanted: true)
         #expect(picture.state == .failed && sound.isPlaying)
         watch(picture, sound)
@@ -187,7 +242,7 @@ final class VideoPictureTests {
         sound.volume = 0
         sound.play(songs)
         try await wait { sound.sounding.currentTime().seconds > 0 }
-        return (sound, VideoPicture(playlist: { _ in film }, isMoving: { _ in true }))
+        return (sound, VideoPicture(playlist: { _ in film }, sizes: { _ in Self.sizes }))
     }
 
     /// As the view does: run again each time what it needs has changed.
@@ -232,7 +287,7 @@ final class VideoPictureTests {
         if FileManager.default.fileExists(atPath: url.path) { return url }
         let writer = try AVAssetWriter(url: url, fileType: .mov)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
-            AVVideoCodecKey: AVVideoCodecType.jpeg, AVVideoWidthKey: 64, AVVideoHeightKey: 36
+            AVVideoCodecKey: AVVideoCodecType.jpeg, AVVideoWidthKey: 640, AVVideoHeightKey: 360
         ])
         let pictures = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
         writer.add(input)
@@ -248,7 +303,7 @@ final class VideoPictureTests {
         writer.startWriting()
         writer.startSession(atSourceTime: .zero)
         var grey: CVPixelBuffer?
-        CVPixelBufferCreate(nil, 64, 36, kCVPixelFormatType_32BGRA, nil, &grey)
+        CVPixelBufferCreate(nil, 640, 360, kCVPixelFormatType_32BGRA, nil, &grey)
         let picture = try #require(grey)
         var next = samples.copyNextSampleBuffer()
         for n in 0..<240 {

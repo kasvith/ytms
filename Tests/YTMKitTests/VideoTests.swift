@@ -21,8 +21,26 @@ struct VideoTests {
         #expect(YTMClient.isMoving(playlist) == moves, "\(name)")
     }
 
+    /// A music video's, both codecs of each size and two of the sounds.
+    @Test func sizesToPickFrom() {
+        let playlist = [
+            ("426x240", "avc1.4D4015,mp4a.40.2"), ("426x240", "avc1.4D4015,mp4a.40.5"), ("640x360", "vp09.00.21.08,mp4a.40.2"),
+            ("640x360", "avc1.4D401E,mp4a.40.2"), ("1920x1080", "avc1.640028,mp4a.40.2"), ("1920x1080", "vp09.00.40.08,mp4a.40.2"),
+            ("2560x1440", "vp09.00.50.08,mp4a.40.2"), ("3840x2160", "vp09.00.50.08,mp4a.40.2"), ("7680x4320", "av01.0.17M.08")
+        ].map { "#EXT-X-STREAM-INF:BANDWIDTH=9000000,CODECS=\"\($1)\",RESOLUTION=\($0),FRAME-RATE=24\nhttps://example.invalid/a" }
+            .joined(separator: "\n")
+        #expect(YTMClient.sizes(playlist, vp9: true).map(\.lines) == [2160, 1440, 1080, 360, 240])
+        #expect(YTMClient.sizes(playlist, vp9: false).map(\.lines) == [1080, 360, 240], "an Intel Mac plays H.264 only")
+    }
+
+    @Test(arguments: [(1920, 1080, 1080), (854, 480, 480), (426, 240, 240), (1080, 1080, 1080), (1920, 804, 1080),
+                      (1440, 1080, 1080), (1080, 1920, 1080), (4096, 2160, 2160)])
+    func calledAsYouTubeDoes(_ width: Int, _ height: Int, _ lines: Int) {
+        #expect(VideoSize(width: width, height: height).lines == lines)
+    }
+
     @Test func nothingToWatch() {
-        #expect(!YTMClient.isMoving(""))
+        #expect(!YTMClient.isMoving("") && YTMClient.sizes("").isEmpty)
         #expect(!YTMClient.isMoving("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=130000,CODECS=\"mp4a.40.2\"\nhttps://example.invalid/a"))
         // A variant's average isn't its bandwidth.
         #expect(!YTMClient.isMoving("#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=9000000,BANDWIDTH=300000,CODECS=\"avc1\",RESOLUTION=1920x1080"))

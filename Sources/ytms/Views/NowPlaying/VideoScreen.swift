@@ -83,6 +83,7 @@ private struct ShowsVideo: ViewModifier {
     let picture: VideoPicture
     @Environment(Player.self) private var player
     @AppStorage(VideoPicture.key) private var isWanted = false
+    @AppStorage(VideoPicture.qualityKey) private var quality = 0
     @State private var isSeen = false
 
     func body(content: Content) -> some View {
@@ -91,5 +92,8 @@ private struct ShowsVideo: ViewModifier {
             .task(id: picture.need(player, isSeen: isSeen, isWanted: isWanted)) {
                 await picture.run(with: player, isSeen: isSeen, isWanted: isWanted)
             }
+            .onChange(of: quality, initial: true) { picture.quality = quality }
+            .environment(\.videoPicture, picture)
+            .focusedSceneValue(\.videoPicture, picture)
     }
 }

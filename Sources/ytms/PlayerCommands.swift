@@ -13,6 +13,7 @@ struct PlayerCommands: Commands {
     @FocusedValue(\.nowPlaying) private var nowPlaying
     @FocusedValue(\.showsSidebar) private var showsSidebar
     @FocusedValue(\.newPlaylist) private var newPlaylist
+    @FocusedValue(\.videoPicture) private var videoPicture
     @AppStorage(VideoPicture.key) private var showsVideo = false
     @AppStorage("sidebarHoverReveal") private var sidebarHoverReveal = false
     @Environment(\.openWindow) private var openWindow
@@ -38,6 +39,9 @@ struct PlayerCommands: Commands {
             }
             .keyboardShortcut("v", modifiers: [.command, .shift])
             .disabled(player.current?.mayHaveVideo != true)
+            if let videoPicture, videoPicture.hasSizes {
+                VideoQualityMenu(picture: videoPicture).labelStyle(.titleOnly)
+            }
             Divider()
             Button("Save Queue as Playlist…") {
                 newPlaylist?.wrappedValue = .queue(player.queue, source: player.source)
