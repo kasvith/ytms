@@ -36,8 +36,8 @@ func element(_ name: String, _ skip: Int = 0) -> AXUIElement {
 }
 
 switch verb {
-case "place":   // width height [title]: on the sharpest display, its top left corner a little in from the display's: under
-                // a maximised window's rounded corner, so macOS still calls it seen, and the app's video loads
+case "place":   // width height [title]: on the sharpest display, its top left corner a little in from the display's:
+                // under a maximised window's rounded corner, so macOS still calls it seen, and the app's video loads
     let screen = NSScreen.screens.max { $0.backingScaleFactor < $1.backingScaleFactor }!
     guard screen.backingScaleFactor > 1 else { fail("This needs a Retina display.") }
     let top = NSScreen.screens[0].frame.maxY - screen.visibleFrame.maxY

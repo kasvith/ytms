@@ -13,6 +13,8 @@ import YTMKit
 final class VideoPicture {
     /// The one choice between listening and watching, for everything that plays. Off until it's made.
     static let key = "showsVideo"
+    /// The one choice of how sharp, for everything too: 1080 for 1080p, 0 for Auto.
+    static let qualityKey = "videoQuality"
 
     enum State { case off, loading, showing, failed }
 
@@ -24,6 +26,7 @@ final class VideoPicture {
         let isSeen: Bool
         let isWanted: Bool
         let tries: Int
+        let softenings: Int
     }
 
     /// The song `isAvailable` is about, and its video, found on which try.
@@ -40,10 +43,27 @@ final class VideoPicture {
     private(set) var isWide = false
     /// What to show: nothing of it shows before `state` says so.
     private(set) var player: AVPlayer?
+    /// The sizes this one has, sharpest first.
+    private(set) var sizes: [VideoSize] = []
+    /// It's being watched, and there are sizes to pick from.
+    var hasSizes: Bool { state != .off && !sizes.isEmpty }
+    /// The size it's showing in, as YouTube calls it.
+    private(set) var lines: Int?
     private var tries = 0
-    /// How many pixels it's shown in: how sharp a picture to fetch goes by that.
+    /// How often a softer picture was picked than the one showing.
+    private var softenings = 0
+    /// How many pixels it's shown in: how sharp a picture Auto fetches goes by that.
     @ObservationIgnored var pixels = CGSize.zero {
-        didSet { if pixels != oldValue { own?.currentItem?.preferredMaximumResolution = resolution } }
+        didSet { if pixels != oldValue { fit() } }
+    }
+    /// What's picked (`qualityKey`). A sharper picture takes over by itself within two seconds. A softer one wouldn't
+    /// for minutes, all that's loaded of the sharp one: that's let go of, and it's loaded anew.
+    @ObservationIgnored var quality = 0 {
+        didSet {
+            guard quality != oldValue else { return }
+            fit()
+            if own != nil, let lines, lines > VideoSize(limit).lines { softenings += 1 }
+        }
     }
     @ObservationIgnored private var own: AVPlayer?
     /// How long before the sound gets there the picture is put somewhere, in seconds: longer once that wasn't enough.
@@ -52,12 +72,12 @@ final class VideoPicture {
     @ObservationIgnored private var shown: Need?
     @ObservationIgnored private var found: Found?
     @ObservationIgnored private let playlist: @Sendable (String) async throws -> URL?
-    @ObservationIgnored private let isMoving: @Sendable (URL) async throws -> Bool
+    @ObservationIgnored private let sizesIn: @Sendable (URL) async throws -> [VideoSize]
 
     init(playlist: @escaping @Sendable (String) async throws -> URL? = { try await ytm.videoPlaylist(videoID: $0) },
-         isMoving: @escaping @Sendable (URL) async throws -> Bool = { try await ytm.isMoving($0) }) {
+         sizes: @escaping @Sendable (URL) async throws -> [VideoSize] = { try await ytm.videoSizes($0) }) {
         self.playlist = playlist
-        self.isMoving = isMoving
+        sizesIn = sizes
     }
 
     nonisolated static func height(for width: CGFloat) -> CGFloat { (width * 9 / 16).rounded() }
@@ -70,7 +90,8 @@ final class VideoPicture {
 
     func need(_ sound: Player, isSeen: Bool, isWanted: Bool) -> Need {
         Need(song: sound.current?.id, stream: sound.stream?.hlsURL,
-             isResolving: sound.isPlaying && sound.stream == nil, isSeen: isSeen, isWanted: isWanted, tries: tries)
+             isResolving: sound.isPlaying && sound.stream == nil, isSeen: isSeen, isWanted: isWanted, tries: tries,
+             softenings: softenings)
     }
 
     func tryAgain() { tries += 1 }
@@ -89,13 +110,13 @@ final class VideoPicture {
             let old = ClearedDeck(player: own, ticker: nil, failure: nil)
             DispatchQueue.global(qos: .utility).async { old.empty() }   // may wait for a download: Player.clear
         }
-        (own, player, state) = (nil, nil, .off)
+        (own, player, state, lines) = (nil, nil, .off, nil)
         guard isSeen else { return }
         guard let song = sound.current else {
             (isAvailable, isWide) = (false, false)
             return
         }
-        if found?.song != song.id { (found, isAvailable) = (nil, nil) }
+        if found?.song != song.id { (found, isAvailable, sizes) = (nil, nil, []) }
         // Whatever plays is looked at, whatever it's called; one that's likely only a song, without a word.
         let isLikely = mayShow(song)
         if !isLikely { isWide = false }
@@ -111,6 +132,8 @@ final class VideoPicture {
             shown = need
             if sound.stream?.isHLS == true {
                 (player, state, isWide) = (sound.sounding, .showing, true)
+                fit()
+                await follow(sound)
             } else {
                 try await show(url, with: sound)
             }
@@ -125,9 +148,13 @@ final class VideoPicture {
         if let found, found.tries == tries { return found.url }
         var url = tries == 0 ? sound.stream?.hlsURL : nil   // the one there was may be what failed
         if url == nil { url = try await playlist(song.videoID) }
-        if let there = url, try await !isMoving(there) { url = nil }
+        var sizes: [VideoSize] = []
+        if let there = url { sizes = try await sizesIn(there) }
+        if sizes.isEmpty { url = nil }
         try Task.checkCancellation()
-        (found, isAvailable) = (Found(song: song.id, url: url, tries: tries), url != nil)
+        // Above 1080p there's only VP9, and a deck may have loaded its live stream before that was asked for.
+        if sound.stream?.isHLS == true { sizes.removeAll { $0.lines > 1080 } }
+        (found, isAvailable, self.sizes) = (Found(song: song.id, url: url, tries: tries), url != nil, sizes)
         return url
     }
 
@@ -138,11 +165,11 @@ final class VideoPicture {
         _ = Self.playsVP9
         #endif
         let asked = Date.now, item = AVPlayerItem(url: url), picture = AVPlayer(playerItem: item)
-        item.preferredMaximumResolution = resolution
         picture.isMuted = true
         picture.allowsExternalPlayback = false   // AirPlay has the sound, not this
         picture.automaticallyWaitsToMinimizeStalling = false   // it starts when it's told to
         (own, player) = (picture, picture)
+        fit()
         for _ in 0..<300 where item.status == .unknown { try await Task.sleep(for: .milliseconds(50)) }
         guard item.status == .readyToPlay else { throw item.error ?? URLError(.timedOut) }
         // Without its own sound: starting that held the picture back, 0.1 s at 1.5×.
@@ -155,8 +182,12 @@ final class VideoPicture {
     }
 
     private func follow(_ sound: Player) async {
-        guard let own else { return }   // a deck's own picture has no other sound to follow
-        await observeChanges { (sound.isPlaying, sound.position) } _: { _ in await keep(own, with: sound) }
+        await observeChanges { (sound.isPlaying, sound.position) } _: { _ in
+            let size = player?.currentItem?.presentationSize ?? .zero
+            let now = size == .zero ? nil : VideoSize(size).lines
+            if lines != now { lines = now }
+            if let own { await keep(own, with: sound) }   // a deck's own picture has no other sound to follow
+        }
     }
 
     /// Looks, ten times a second and after each seek, whether the picture is where the sound is.
@@ -234,17 +265,27 @@ final class VideoPicture {
         }
     }
 
-    private var resolution: CGSize {
-        let height = Self.sharpness(for: pixels.height)
+    // MARK: - How sharp
+
+    /// The size that's picked or, where this video hasn't that one, its next one down. Nil for Auto.
+    func size(picked quality: Int) -> VideoSize? {
+        quality == 0 ? nil : sizes.first { $0.lines <= quality } ?? sizes.last
+    }
+
+    /// The sharpest to fetch. AVPlayer takes less where the connection can't carry it, so the picture doesn't stop.
+    private var limit: CGSize {
+        if let picked = size(picked: quality) { return CGSize(width: picked.width, height: picked.height) }
+        let height = own == nil ? 1080 : Self.sharpness(for: pixels.height)   // a live stream's: Player.load
         return CGSize(width: (height * 16 / 9).rounded(.up), height: height)
     }
 
+    private func fit() { player?.currentItem?.preferredMaximumResolution = limit }
+
     /// YouTube's step for a picture so many pixels high. Up to 1080p, one of twice that: its small ones are squeezed so
     /// hard (0.8 Mbps at 360p) that they look soft at their own size.
-    /// ponytail: 1440p at most. Its 4K takes twice the data (19 Mbps), which only a full-screen Retina display shows.
     nonisolated static func sharpness(for pixels: CGFloat) -> CGFloat {
         let least = max(min(pixels * 2, 1080), pixels) * 0.9
-        return [360, 480, 720, 1080].first { $0 >= least } ?? 1440
+        return [360, 480, 720, 1080, 1440].first { $0 >= least } ?? 2160
     }
 
     #if arch(arm64)
@@ -252,4 +293,8 @@ final class VideoPicture {
     /// the processor's work.
     private static let playsVP9: Void = VTRegisterSupplementalVideoDecoderIfAvailable(kCMVideoCodecType_VP9)
     #endif
+}
+
+private extension VideoSize {
+    init(_ size: CGSize) { self.init(width: Int(size.width), height: Int(size.height)) }
 }

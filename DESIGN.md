@@ -116,8 +116,12 @@ Covers have 8 pt corners on a card and 5 pt in a row; artists are round; a video
 doesn't snap (`.viewAligned` pulls a slow mouse wheel back), and a `LazyVStack` holds rows of one height only.
 
 Listening or watching is one choice for everything that plays (`VideoPicture.key`, off until it's made). Whatever plays
-is looked at, whatever YouTube calls it: an upload whose video is one still picture isn't offered as one. The picture is
-fetched at about twice the size it's shown at, to 1440p in full screen.
+is looked at, whatever YouTube calls it: an upload whose video is one still picture isn't offered as one.
+
+How sharp is one choice too (`VideoQualityMenu`: Now Playing's ⋯, the mini player's and Controls, only while a video is
+watched). Auto fetches about twice the size it's shown at, to 4K, or less where the connection can't carry that, and says
+what it has got to. A picked size is the most that's fetched, whatever it's shown at; a video without it shows its next one
+down.
 
 A long upload's chapters come from its description (`Chapter.list`, by YouTube's own rule for what counts). Now Playing's
 seek bar has a gap at each, the name of the one playing is between the two times and opens the list, and Chapters is a tab

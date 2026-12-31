@@ -77,6 +77,7 @@ struct NowPlayingMoreMenu: View {
     @Environment(Downloads.self) private var downloads
     @Environment(\.page) private var page
     @Environment(\.showsNowPlaying) private var showsNowPlaying
+    @Environment(\.videoPicture) private var picture
 
     var body: some View {
         Menu {
@@ -84,6 +85,10 @@ struct NowPlayingMoreMenu: View {
                 let track = Track(item)
                 Button("Start Radio", systemImage: "dot.radiowaves.left.and.right", action: startRadio)
                 Divider()
+                if let picture, picture.hasSizes {
+                    VideoQualityMenu(picture: picture)
+                    Divider()
+                }
                 if account.isSignedIn {
                     let liked = account.likedIDs.contains(item.videoID)
                     let disliked = account.dislikedIDs.contains(item.videoID)
