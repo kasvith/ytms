@@ -131,6 +131,10 @@ no gaps. Under the pointer Now Playing's bar grows, a knob shows where the song 
 Every small player's bar has the slim `Playhead` where the song is, and it follows a drag. A line that can't be dragged
 along (the toolbar player's, until it's pointed at) has none, nor does a live stream's.
 
+With Settings › General › Hide from the Dock on (`DockPresence`, off by default), ytms is out of the Dock while none of
+its windows is open; the mini player, Settings and Software Update are windows too. It needs the menu bar icon, which is
+then the way in. Whatever opens a window from there calls `DockPresence.comeBack()` first, or ytms's menus stay away.
+
 The title bar has rules of its own: `AGENTS.md`, Title bar.
 
 ## Checklist

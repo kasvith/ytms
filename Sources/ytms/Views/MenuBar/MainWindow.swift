@@ -10,6 +10,7 @@ enum MainWindow {
     static let title = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "ytms"
 
     static func show(_ openWindow: OpenWindowAction) {
+        DockPresence.comeBack()
         if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
             if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)

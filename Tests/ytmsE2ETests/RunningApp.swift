@@ -9,21 +9,28 @@ import Testing
     /// What scripts/e2e.sh made for the run: the app's homes and the list of what it launched, all deleted after it.
     nonisolated static let folder = ProcessInfo.processInfo.environment["YTMS_E2E_FOLDER"].map { URL(filePath: $0) }
     private static let harness = URL(string: "http://127.0.0.1:47812/mcp")!
+    private static let packaged = URL(filePath: #filePath).deletingLastPathComponent()
+        .appending(path: "../../dist/ytms-e2e.app").standardized
+    nonisolated static let onCI = ProcessInfo.processInfo.environment["CI"] != nil
 
     let home: URL
+    /// An app like any other, in the Dock and in front when it's opened: on CI alone, where nobody is at the Mac.
+    private let mayBeInFront: Bool
+    private let bundle: URL
     private let app: NSRunningApplication
     var pid: pid_t { app.processIdentifier }
 
     /// Runs `body` with the app open on a new home, its window up; then stops it, however it went.
-    static func with(_ server: PretendServer, home: URL? = nil, _ body: (RunningApp) async throws -> Void) async throws {
-        let ytms = try await RunningApp(server, home: home)
+    static func with(_ server: PretendServer, home: URL? = nil, mayBeInFront: Bool = false, settings: [String: Any] = [:],
+                     _ body: (RunningApp) async throws -> Void) async throws {
+        let ytms = try await RunningApp(server, home: home, mayBeInFront: mayBeInFront, settings: settings)
         let result: Result<Void, any Error>
         do {
             // The harness starts with the window.
             try await waitUntil("its window opens") { (try? await ytms.state()) != nil }
             try await ytms.call("control", ["action": "volume", "level": 0])
             let windows = ytms.windows
-            #expect(windows.contains { $0.level < 0 } && windows.allSatisfy { $0.level < 0 || !$0.isOnScreen },
+            #expect(mayBeInFront || windows.contains { $0.level < 0 } && windows.allSatisfy { $0.level < 0 || !$0.isOnScreen },
                     "over the person's windows: \(windows)")
             result = .success(try await body(ytms))
         } catch {
@@ -37,8 +44,10 @@ import Testing
         try result.get()
     }
 
-    private init(_ server: PretendServer, home given: URL?) async throws {
+    private init(_ server: PretendServer, home given: URL?, mayBeInFront: Bool, settings: [String: Any]) async throws {
+        self.mayBeInFront = mayBeInFront
         let folder = try #require(Self.folder)
+        bundle = try mayBeInFront ? Self.ordinaryApp(in: folder) : Self.packaged
         guard NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).isEmpty else {
             throw Failure("Another ytms-e2e is running: one at a time, as they share their settings and port.")
         }
@@ -46,6 +55,7 @@ import Testing
         if given == nil {
             // Settings go by the bundle id, not the home: a new home starts without any.
             UserDefaults.standard.removePersistentDomain(forName: Self.bundleID)
+            if !settings.isEmpty { UserDefaults.standard.setPersistentDomain(settings, forName: Self.bundleID) }
             // What the challenge solver makes of YouTube's player script and keeps (ChallengeSolver), so the app can ask as
             // the account's web player, which says where to report a play.
             let solver = home.appending(path: "Library/Caches/ytms/player")
@@ -58,28 +68,40 @@ import Testing
         how.addsToRecentItems = false
         how.createsNewApplicationInstance = true
         how.environment = ["CFFIXED_USER_HOME": home.path, "YTMS_E2E": "http://127.0.0.1:\(server.port)"]
+        if mayBeInFront { how.environment["YTMS_FRONT"] = "1" }
         // The same on every Mac: English, a window's size, scroll bars that take room (they've frozen pages), no slowing
         // down behind other windows, and no windows brought back by macOS after a crash. Now Playing's artwork stands
         // still: it drifts whether or not a song plays, which would hide anything else that never rests. And nothing of it
         // in the person's menu bar.
         how.arguments = ["-AppleLanguages", "(en)", "-NSWindow Frame main-AppWindow-1", "0 0 1800 1000 0 0 1920 1080 ",
                          "-AppleShowScrollBars", "Always", "-NSAppSleepDisabled", "YES", "-ApplePersistenceIgnoreState", "YES",
-                         "-livingArtwork", "NO", "-menuBarExtra", "NO"]
-        let bundle = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../dist/ytms-e2e.app").standardized
+                         "-livingArtwork", "NO"] + (mayBeInFront ? [] : ["-menuBarExtra", "NO"])
         app = try await NSWorkspace.shared.openApplication(at: bundle, configuration: how)
         let pids = folder.appending(path: "pids")
         try ((try? String(contentsOf: pids, encoding: .utf8)) ?? "").appending("\(app.processIdentifier)\n")
             .write(to: pids, atomically: true, encoding: .utf8)
     }
 
+    /// A copy that package.sh hasn't made a background app of: macOS never gives one of those its menus.
+    private static func ordinaryApp(in folder: URL) throws -> URL {
+        let copy = folder.appending(path: packaged.lastPathComponent)
+        try FileManager.default.copyItem(at: packaged, to: copy)
+        for (tool, words) in [("/usr/libexec/PlistBuddy", ["-c", "Delete :LSBackgroundOnly", copy.path + "/Contents/Info.plist"]),
+                              ("/usr/bin/codesign", ["--force", "--sign", "-", copy.path])] {
+            let run = try Process.run(URL(filePath: tool), arguments: words)
+            run.waitUntilExit()
+            guard run.terminationStatus == 0 else { throw Failure("\(tool) failed") }
+        }
+        return copy
+    }
+
     /// What each of its threads is doing, kept with its log for whoever looks into a failure. CI's Macs let only root look.
     private func sample() {
         let file = home.deletingLastPathComponent().appending(path: home.lastPathComponent + ".sample.txt").path
         let look = ["/usr/bin/sample", "\(pid)", "1", "-file", file]
-        let onCI = ProcessInfo.processInfo.environment["CI"] != nil
         let sample = Process()
-        sample.executableURL = URL(filePath: onCI ? "/usr/bin/sudo" : look[0])
-        sample.arguments = onCI ? ["-n"] + look : Array(look.dropFirst())
+        sample.executableURL = URL(filePath: Self.onCI ? "/usr/bin/sudo" : look[0])
+        sample.arguments = Self.onCI ? ["-n"] + look : Array(look.dropFirst())
         sample.standardOutput = FileHandle.nullDevice
         sample.standardError = FileHandle.nullDevice
         if (try? sample.run()) != nil { sample.waitUntilExit() }
@@ -90,6 +112,17 @@ import Testing
         app.terminate()
         try await waitUntil("ytms quits") { self.app.isTerminated }
     }
+
+    /// Opens it as a double-click in Finder does: again, as it's running.
+    func open() async throws {
+        _ = try await NSWorkspace.shared.openApplication(at: bundle, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    /// Asked anew each time: `app` keeps what it read first.
+    private var now: NSRunningApplication? { NSRunningApplication(processIdentifier: pid) }
+    var isInDock: Bool { now?.activationPolicy == .regular }
+    var isInFront: Bool { now?.isActive == true }
+    var hasMenus: Bool { now?.ownsMenuBar == true }
 
     // MARK: Asking it
 
@@ -105,7 +138,7 @@ import Testing
     /// Calls one of the dev harness's tools; its answer, as JSON or plain words. It answers on the main thread, so an app
     /// that's stuck doesn't.
     @discardableResult func call(_ tool: String, _ arguments: [String: Any] = [:]) async throws -> Data {
-        if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid { throw Failure("ytms-e2e is in front") }
+        if !mayBeInFront, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid { throw Failure("ytms-e2e is in front") }
         var request = URLRequest(url: Self.harness, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.httpBody = try JSONSerialization.data(withJSONObject: [

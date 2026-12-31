@@ -223,6 +223,7 @@ extension DevHarness {
             "video": ["type": "boolean", "description": "Audio | Video, on Video or not"],
             "menuBar": ["type": "boolean", "description": "Click the menu bar item: opens or closes its panel"],
             "fullScreen": ["type": "boolean", "description": "The main window in full screen, or not"],
+            "close": ["type": "boolean", "description": "Close every window"],
             "settings": ["type": "string",
                          "enum": ["general", "appearance", "playback", "sound", "lyrics", "downloads", "account",
                                   "advanced"],
@@ -305,13 +306,14 @@ extension DevHarness {
         if arguments["menuBar"] != nil {
             if E2E.isOn { DevHands.showMenuBarPanel(player, account) } else { Self.clickStatusItem() }
         }
-        if arguments["zoom"] as? Bool == true,   // as the green button or a double-click on the title bar
-           let main = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
-            main.zoom(nil)
+        let main = NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true }
+        if arguments["zoom"] as? Bool == true {   // as the green button or a double-click on the title bar
+            main?.zoom(nil)
         }
-        if let full = arguments["fullScreen"] as? Bool,
-           let main = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }),
-           main.styleMask.contains(.fullScreen) != full {
+        if arguments["close"] as? Bool == true {   // performClose does nothing in the background
+            for window in NSApp.windows where DockPresence.isOpen(window) { window.close() }
+        }
+        if let full = arguments["fullScreen"] as? Bool, let main, main.styleMask.contains(.fullScreen) != full {
             main.toggleFullScreen(nil)
         }
         if let pane = arguments["settings"] as? String {
@@ -323,7 +325,7 @@ extension DevHarness {
                 menu.performActionForItem(at: i)
             }
         }
-        if let main = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
+        if let main {
             if let point = arguments["click"] as? [Double], point.count == 2 {
                 DevHands.click(point, with: arguments["with"] as? [String] ?? [], in: main)
             }

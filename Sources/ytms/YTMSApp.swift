@@ -183,6 +183,7 @@ struct YTMSApp: App {
         appDelegate.account = account
         appDelegate.updates = updates
         appDelegate.openWindow = openWindow
+        DockPresence.watch()
         #if DEBUG
         DevHarness.start(player: player, account: account)
         #endif

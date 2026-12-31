@@ -144,6 +144,28 @@ struct E2ETests {
         }
     }
 
+    /// Settings › General › Hide from the Dock when its windows are closed. On CI alone: opened again, ytms is in front.
+    @Test(.enabled(if: RunningApp.onCI, "It comes to the front")) func playsOnOutOfTheDock() async throws {
+        try await RunningApp.with(server, mayBeInFront: true, settings: ["hidesFromDock": true]) { ytms in
+            try await play(ytms)
+            #expect(ytms.isInDock)
+            for _ in 0..<2 {
+                try await ytms.call("ui", ["close": true])
+                try await waitUntil("it leaves the Dock") { !ytms.isInDock }
+                try await waitUntil("another app is in front") { !ytms.isInFront && !ytms.hasMenus }
+                let position = try await ytms.state().player.position
+                try await ytms.wait(for: "it plays on") { $0.player.isPlaying && $0.player.position > position }
+                try await ytms.open()
+                try await waitUntil("it's back in the Dock, in front, with its menus") {
+                    ytms.isInDock && ytms.isInFront && ytms.hasMenus
+                }
+                try await waitUntil("its window is there", saying: { "\(ytms.windows)" }) {
+                    ytms.windows.contains { $0.isOnScreen && $0.frame.width >= 980 && $0.frame.height >= 600 }
+                }
+            }
+        }
+    }
+
     // MARK: When things go wrong, and when nothing happens
 
     @Test(arguments: PretendServer.Trouble.allCases) func saysWhatsWrong(_ trouble: PretendServer.Trouble) async throws {

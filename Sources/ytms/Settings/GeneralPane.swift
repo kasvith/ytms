@@ -5,6 +5,7 @@ struct GeneralPane: View {
     @AppStorage(LaunchPage.key) private var openOn = LaunchPage.home
     @AppStorage("menuBarExtra") private var showsMenuBarExtra = true
     @AppStorage("menuBarTitle") private var showsMenuBarTitle = false
+    @AppStorage(DockPresence.key) private var hidesFromDock = false
     @AppStorage(SongNotifications.key) private var notifiesSongChanges = false
     /// Why notifications are off when the toggle was turned on: shown in its caption.
     @State private var notificationProblem: String?
@@ -22,13 +23,18 @@ struct GeneralPane: View {
                 }
                 .tint(.primary)
             }
-            Section("Menu bar and notifications") {
+            Section("Menu bar, Dock and notifications") {
                 Toggle(isOn: $showsMenuBarExtra) {
                     Text("Show ytms in the menu bar")
                     Text("Now playing, Up Next and crossfade, one click away.")
                 }
                 Toggle("Show the song's title next to it", isOn: $showsMenuBarTitle)
                     .disabled(!showsMenuBarExtra)
+                Toggle(isOn: $hidesFromDock) {
+                    Text("Hide from the Dock when its windows are closed")
+                    Text("ytms plays on. Its menu bar icon opens it again.")
+                }
+                .disabled(!showsMenuBarExtra)
                 Toggle(isOn: $notifiesSongChanges) {
                     Text("Notify when the song changes")
                     Text(notificationProblem ?? "Only while ytms is in the background.")
