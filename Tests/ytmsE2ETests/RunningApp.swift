@@ -9,13 +9,14 @@ import Testing
     /// What scripts/e2e.sh made for the run: the app's homes and the list of what it launched, all deleted after it.
     nonisolated static let folder = ProcessInfo.processInfo.environment["YTMS_E2E_FOLDER"].map { URL(filePath: $0) }
     private static let harness = URL(string: "http://127.0.0.1:47812/mcp")!
-    private static let bundle = URL(filePath: #filePath).deletingLastPathComponent()
+    private static let packaged = URL(filePath: #filePath).deletingLastPathComponent()
         .appending(path: "../../dist/ytms-e2e.app").standardized
     nonisolated static let onCI = ProcessInfo.processInfo.environment["CI"] != nil
 
     let home: URL
     /// An app like any other, in the Dock and in front when it's opened: on CI alone, where nobody is at the Mac.
     private let mayBeInFront: Bool
+    private let bundle: URL
     private let app: NSRunningApplication
     var pid: pid_t { app.processIdentifier }
 
@@ -46,6 +47,7 @@ import Testing
     private init(_ server: PretendServer, home given: URL?, mayBeInFront: Bool, settings: [String: Any]) async throws {
         self.mayBeInFront = mayBeInFront
         let folder = try #require(Self.folder)
+        bundle = try mayBeInFront ? Self.ordinaryApp(in: folder) : Self.packaged
         guard NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).isEmpty else {
             throw Failure("Another ytms-e2e is running: one at a time, as they share their settings and port.")
         }
@@ -74,10 +76,23 @@ import Testing
         how.arguments = ["-AppleLanguages", "(en)", "-NSWindow Frame main-AppWindow-1", "0 0 1800 1000 0 0 1920 1080 ",
                          "-AppleShowScrollBars", "Always", "-NSAppSleepDisabled", "YES", "-ApplePersistenceIgnoreState", "YES",
                          "-livingArtwork", "NO"] + (mayBeInFront ? [] : ["-menuBarExtra", "NO"])
-        app = try await NSWorkspace.shared.openApplication(at: Self.bundle, configuration: how)
+        app = try await NSWorkspace.shared.openApplication(at: bundle, configuration: how)
         let pids = folder.appending(path: "pids")
         try ((try? String(contentsOf: pids, encoding: .utf8)) ?? "").appending("\(app.processIdentifier)\n")
             .write(to: pids, atomically: true, encoding: .utf8)
+    }
+
+    /// A copy that package.sh hasn't made a background app of: macOS never gives one of those its menus.
+    private static func ordinaryApp(in folder: URL) throws -> URL {
+        let copy = folder.appending(path: packaged.lastPathComponent)
+        try FileManager.default.copyItem(at: packaged, to: copy)
+        for (tool, words) in [("/usr/libexec/PlistBuddy", ["-c", "Delete :LSBackgroundOnly", copy.path + "/Contents/Info.plist"]),
+                              ("/usr/bin/codesign", ["--force", "--sign", "-", copy.path])] {
+            let run = try Process.run(URL(filePath: tool), arguments: words)
+            run.waitUntilExit()
+            guard run.terminationStatus == 0 else { throw Failure("\(tool) failed") }
+        }
+        return copy
     }
 
     /// What each of its threads is doing, kept with its log for whoever looks into a failure. CI's Macs let only root look.
@@ -100,7 +115,7 @@ import Testing
 
     /// Opens it as a double-click in Finder does: again, as it's running.
     func open() async throws {
-        _ = try await NSWorkspace.shared.openApplication(at: Self.bundle, configuration: NSWorkspace.OpenConfiguration())
+        _ = try await NSWorkspace.shared.openApplication(at: bundle, configuration: NSWorkspace.OpenConfiguration())
     }
 
     /// Asked anew each time: `app` keeps what it read first.
